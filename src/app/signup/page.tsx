@@ -7,7 +7,6 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
-  BookMarked,
   Eye,
   EyeOff,
   Loader2,
@@ -16,6 +15,7 @@ import {
   User,
   Target,
 } from "lucide-react";
+import { SolveDeskLogo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
@@ -220,8 +220,8 @@ export default function SignupPage() {
         {/* Brand */}
         <div className="flex flex-col items-center gap-2">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-primary-foreground shadow-sm">
-              <BookMarked className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center shadow-sm">
+              <SolveDeskLogo size={22} />
             </div>
             <span className="font-extrabold text-lg tracking-tight">
               SolveDesk

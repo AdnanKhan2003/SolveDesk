@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160" role="img" aria-labelledby="sd-ribbon-v-title sd-ribbon-v-desc">
+  <title id="sd-ribbon-v-title">SolveDesk Logo Vertical</title>
+  <desc id="sd-ribbon-v-desc">SolveDesk logo vertical lockup featuring the Ribbon Leaf icon</desc>
+  <defs>
+    <linearGradient id="sd-v-warm" x1="20" y1="15" x2="80" y2="85" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F59E0B" />
+      <stop offset="60%" stop-color="#EF4444" />
+      <stop offset="100%" stop-color="#8B5CF6" />
+    </linearGradient>
+    <linearGradient id="sd-v-cool" x1="80" y1="15" x2="20" y2="85" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6366F1" />
+      <stop offset="100%" stop-color="#3B82F6" />
+    </linearGradient>
+    <style>
+      .wordmark-v-bold { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 22px; font-weight: 800; fill: #0F172A; text-anchor: middle; letter-spacing: -0.5px; }
+      .wordmark-v-accent { font-weight: 400; fill: #7C3AED; }
+      @media (prefers-color-scheme: dark) {
+        .wordmark-v-bold { fill: #F8FAFC; }
+      }
+    </style>
+  </defs>
+
+  <!-- Centered Icon (Scale: 0.8x) -->
+  <g id="icon" transform="translate(40, 16) scale(0.8)">
+    <path d="M32 38C26 28 34 16 48 16H66C76 16 84 24 82 34C80 44 70 52 58 54L40 48L32 38Z" fill="url(#sd-v-warm)" />
+    <path d="M68 62C74 72 66 84 52 84H34C24 84 16 76 18 66C20 56 30 48 42 46L60 52L68 62Z" fill="url(#sd-v-cool)" />
+    <path d="M40 48L60 52L48 58L32 54L40 48Z" fill="#FFFFFF" opacity="0.35" />
+  </g>
+
+  <!-- Wordmark -->
+  <g id="wordmark" transform="translate(80, 126)">
+    <text class="wordmark-v-bold">Solve<tspan class="wordmark-v-accent">Desk</tspan></text>
+  </g>
+</svg>

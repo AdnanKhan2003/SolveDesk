@@ -26,6 +26,8 @@ import { SearchFilterBar } from "@/components/common/search-filter-bar";
 import { ProgressBar } from "@/components/common/progress-bar";
 import { StatusBadge } from "@/components/common/status-badge";
 import { EmptyState } from "@/components/common/empty-state";
+import { PapersSkeleton } from "@/components/common/skeletons";
+import { Skeleton } from "@/components/ui/skeleton";
 import { PaperRecord } from "@/lib/store";
 
 export default function PapersPage() {
@@ -62,10 +64,20 @@ export default function PapersPage() {
     }
   };
 
+  if (isLoading) {
+    return <PapersSkeleton />;
+  }
+
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
-      {/* Reusable Page Header */}
-      <PageHeader title="Question Papers" badge="Library">
+      {/* Reusable Page Header with Breadcrumbs */}
+      <PageHeader
+        title={[
+          { label: "Dashboard", href: "/dashboard" },
+          { label: "Question Papers" },
+        ]}
+        badge="Library"
+      >
         <AddPaperModal />
       </PageHeader>
 

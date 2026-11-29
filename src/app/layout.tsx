@@ -13,6 +13,11 @@ export const metadata: Metadata = {
   title: "SolveDesk | Intelligent PYQ & Revision Workspace",
   description:
     "A clean, minimal workspace for solving Previous Year Questions (PYQs), linking formulas, and crafting revision-ready notes.",
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+    ],
+  },
 };
 
 export default function RootLayout({

@@ -18,10 +18,15 @@ import { PageHeader } from "@/components/common/page-header";
 import { StatCard } from "@/components/common/stat-card";
 import { ProgressBar } from "@/components/common/progress-bar";
 import { StatusBadge } from "@/components/common/status-badge";
+import { DashboardSkeleton } from "@/components/common/skeletons";
 import { usePapersQuery } from "@/hooks/use-papers-query";
 
 export default function DashboardPage() {
   const { data: papers = [], isLoading } = usePapersQuery();
+
+  if (isLoading) {
+    return <DashboardSkeleton />;
+  }
 
   const totalSolved = papers.reduce((acc, p) => acc + (p.solvedCount || 0), 0);
   const totalDoubts = papers.reduce((acc, p) => acc + (p.doubtCount || 0), 0);
@@ -40,10 +45,16 @@ export default function DashboardPage() {
 
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
-      {/* Reusable Page Header */}
-      <PageHeader title="Study Dashboard" badge="Overview">
+      {/* Reusable Page Header with Breadcrumbs */}
+      <PageHeader
+        title={[
+          { label: "Dashboard", href: "/dashboard" },
+          { label: "Overview" },
+        ]}
+        badge="Active"
+      >
         <Link href="/papers">
-          <Button size="xs" className="gap-1.5 text-xs font-semibold">
+          <Button size="xs" className="gap-1.5 text-xs font-semibold cursor-pointer">
             <BookOpen className="w-3.5 h-3.5" />
             <span>Go to Question Papers</span>
           </Button>
@@ -54,51 +65,37 @@ export default function DashboardPage() {
       <div className="flex-1 overflow-auto p-6 max-w-7xl w-full mx-auto space-y-6">
         {/* Top Stat Cards (Reusable StatCard) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {isLoading ? (
-            Array.from({ length: 4 }).map((_, i) => (
-              <div
-                key={i}
-                className="h-24 bg-card rounded-xl border border-border p-4 animate-pulse"
-              >
-                <div className="h-4 bg-muted rounded w-24 mb-2" />
-                <div className="h-6 bg-muted rounded w-16" />
-              </div>
-            ))
-          ) : (
-            <>
-              <StatCard
-                title="Questions Solved"
-                value={totalSolved}
-                subtitle={`${overallPercent}% of ${totalQuestions} questions`}
-                icon={CheckCircle2}
-                variant="success"
-              />
+          <StatCard
+            title="Questions Solved"
+            value={totalSolved}
+            subtitle={`${overallPercent}% of ${totalQuestions} questions`}
+            icon={CheckCircle2}
+            variant="success"
+          />
 
-              <StatCard
-                title="Pending Doubts"
-                value={totalDoubts}
-                subtitle="Concept review queue"
-                icon={HelpCircle}
-                variant="danger"
-              />
+          <StatCard
+            title="Pending Doubts"
+            value={totalDoubts}
+            subtitle="Concept review queue"
+            icon={HelpCircle}
+            variant="danger"
+          />
 
-              <StatCard
-                title="Marked for Revision"
-                value={totalRevision}
-                subtitle="High-yield formula triggers"
-                icon={Clock}
-                variant="warning"
-              />
+          <StatCard
+            title="Marked for Revision"
+            value={totalRevision}
+            subtitle="High-yield formula triggers"
+            icon={Clock}
+            variant="warning"
+          />
 
-              <StatCard
-                title="Total Exam Papers"
-                value={papers.length}
-                subtitle="Available PYQs"
-                icon={FileText}
-                variant="primary"
-              />
-            </>
-          )}
+          <StatCard
+            title="Total Exam Papers"
+            value={papers.length}
+            subtitle="Available PYQs"
+            icon={FileText}
+            variant="primary"
+          />
         </div>
 
         {/* 2-Column Section: Active Paper & Revision Queue */}

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 60" width="240" height="60" role="img" aria-labelledby="sd-ribbon-md-title sd-ribbon-md-desc">
+  <title id="sd-ribbon-md-title">SolveDesk Ribbon Leaf Monochrome Dark</title>
+  <desc id="sd-ribbon-md-desc">Monochrome dark version of SolveDesk Ribbon Leaf logo</desc>
+  <defs>
+    <style>
+      .mono-d { fill: #0F172A; }
+      .wordmark-md-bold { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 26px; font-weight: 800; fill: #0F172A; letter-spacing: -0.5px; }
+      .wordmark-md-accent { font-weight: 400; opacity: 0.8; }
+    </style>
+  </defs>
+
+  <g id="icon" transform="translate(8, 7) scale(0.46)">
+    <path class="mono-d" d="M32 38C26 28 34 16 48 16H66C76 16 84 24 82 34C80 44 70 52 58 54L40 48L32 38Z" />
+    <path class="mono-d" d="M68 62C74 72 66 84 52 84H34C24 84 16 76 18 66C20 56 30 48 42 46L60 52L68 62Z" opacity="0.8" />
+    <path d="M40 48L60 52L48 58L32 54L40 48Z" fill="#FFFFFF" opacity="0.3" />
+  </g>
+
+  <g id="wordmark" transform="translate(64, 39)">
+    <text class="wordmark-md-bold">Solve<tspan class="wordmark-md-accent">Desk</tspan></text>
+  </g>
+</svg>

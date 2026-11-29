@@ -19,10 +19,11 @@ import { Badge } from "@/components/ui/badge";
 import { useSession, signOut } from "@/lib/auth-client";
 import { PageHeader } from "@/components/common/page-header";
 import { UserAvatar } from "@/components/common/user-avatar";
+import { ProfileSkeleton } from "@/components/common/skeletons";
 
 export default function ProfilePage() {
   const router = useRouter();
-  const { data: session } = useSession();
+  const { data: session, isPending } = useSession();
   const [name, setName] = useState("Adnan");
   const [email, setEmail] = useState("adnan@solvedesk.app");
   const [examTarget, setExamTarget] = useState("GATE CSE 2025");
@@ -66,10 +67,20 @@ export default function ProfilePage() {
     setTimeout(() => setSaved(false), 2000);
   };
 
+  if (isPending) {
+    return <ProfileSkeleton />;
+  }
+
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
-      {/* Reusable Page Header */}
-      <PageHeader title="Account & Exam Settings" badge="Profile">
+      {/* Reusable Page Header with Breadcrumbs */}
+      <PageHeader
+        title={[
+          { label: "Dashboard", href: "/dashboard" },
+          { label: "Profile & Settings" },
+        ]}
+        badge="Account"
+      >
         {session?.user ? (
           <Button
             variant="outline"

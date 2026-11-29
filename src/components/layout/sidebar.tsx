@@ -7,12 +7,12 @@ import {
   LayoutDashboard,
   FileText,
   User,
-  BookMarked,
   Settings,
   LogOut,
   LogIn,
   Loader2,
 } from "lucide-react";
+import { SolveDeskLogo } from "@/components/brand/logo";
 import { useSidebar, SidebarTrigger } from "@/components/ui/sidebar";
 import { useSession, signOut } from "@/lib/auth-client";
 import { UserAvatar } from "@/components/common/user-avatar";
@@ -98,8 +98,8 @@ export function Sidebar() {
           {open ? (
             <>
               <div className="flex items-center gap-2.5 overflow-hidden">
-                <div className="w-6 h-6 rounded-md bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shadow-sm shrink-0">
-                  <BookMarked className="w-3.5 h-3.5" />
+                <div className="w-7 h-7 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center shadow-sm shrink-0">
+                  <SolveDeskLogo size={18} />
                 </div>
                 <div className="flex items-center gap-1.5 truncate">
                   <span className="text-xs font-bold tracking-tight text-foreground truncate">
@@ -120,11 +120,11 @@ export function Sidebar() {
                     variant="ghost"
                     size="icon-xs"
                     onClick={toggleSidebar}
-                    className="text-primary hover:bg-primary/10 rounded-md h-8 w-8 cursor-pointer"
+                    className="text-primary hover:bg-primary/10 rounded-md h-8 w-8 cursor-pointer flex items-center justify-center"
                   />
                 }
               >
-                <BookMarked className="w-4 h-4" />
+                <SolveDeskLogo size={20} />
               </TooltipTrigger>
               <TooltipContent side="right">
                 Expand Sidebar (Ctrl+B)

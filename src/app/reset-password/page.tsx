@@ -13,9 +13,9 @@ import {
   CheckCircle2,
   AlertTriangle,
   Loader2,
-  BookMarked,
   ArrowLeft,
 } from "lucide-react";
+import { SolveDeskLogo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -259,8 +259,8 @@ export default function ResetPasswordPage() {
       <div className="w-full max-w-sm space-y-6">
         {/* Brand Header */}
         <div className="flex flex-col items-center justify-center space-y-2 text-center">
-          <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shadow-sm">
-            <BookMarked className="w-5 h-5" />
+          <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shadow-sm">
+            <SolveDeskLogo size={26} />
           </div>
           <div className="flex items-center gap-1.5 justify-center">
             <span className="text-base font-bold tracking-tight text-foreground">

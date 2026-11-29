@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { Loader2 } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { setActiveQuestionId } from "@/store/slices/workspace-slice";
 import {
@@ -15,6 +14,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { RevisionCheatSheetModal } from "@/components/workspace/revision-cheat-sheet-modal";
 import { PdfPane } from "@/components/workspace/pdf-pane";
 import { NotesPane } from "@/components/workspace/notes-pane";
+import { WorkspaceSkeleton } from "@/components/common/skeletons";
 import { QuestionRecord } from "@/lib/store";
 import { QuestionStatus } from "@/lib/validations/question";
 
@@ -77,12 +77,7 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
   };
 
   if (paperLoading || questionsLoading) {
-    return (
-      <div className="flex flex-col h-full items-center justify-center p-8 text-muted-foreground gap-3">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
-        <span className="text-xs font-medium">Opening Exam Workspace...</span>
-      </div>
-    );
+    return <WorkspaceSkeleton />;
   }
 
   const solvedCount = questions.filter((q) => q.status === "solved").length;
@@ -94,7 +89,8 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
       {/* Reusable Page Header with Title as Navigational Breadcrumb */}
       <PageHeader
         title={[
-          { label: "Papers", href: "/papers" },
+          { label: "Dashboard", href: "/dashboard" },
+          { label: "Question Papers", href: "/papers" },
           { label: paper?.title || "Question Paper" },
           ...(activeQuestion ? [{ label: activeQuestion.questionNumber }] : []),
         ]}

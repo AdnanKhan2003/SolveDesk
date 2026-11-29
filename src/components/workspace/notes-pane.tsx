@@ -163,29 +163,29 @@ export function NotesPane({
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
       {/* Question Header & Status Switcher */}
-      <div className="h-14 px-4 border-b border-border bg-card flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-2">
-          <span className="font-extrabold text-base text-primary">
+      <div className="h-14 px-3 sm:px-4 border-b border-border bg-card flex items-center justify-between shrink-0 gap-1.5">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <span className="font-extrabold text-sm sm:text-base text-primary">
             {activeQuestion.questionNumber}
           </span>
-          <span className="text-xs text-muted-foreground font-mono">
-            Page {activeQuestion.pageNumber}
+          <span className="text-[11px] sm:text-xs text-muted-foreground font-mono">
+            P.{activeQuestion.pageNumber}
           </span>
         </div>
 
         {/* Status buttons */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <Button
             size="xs"
             variant={activeQuestion.status === "doubt" ? "default" : "outline"}
             className={
               activeQuestion.status === "doubt"
-                ? "bg-amber-500 hover:bg-amber-600 text-white"
-                : ""
+                ? "bg-amber-500 hover:bg-amber-600 text-white h-7 px-2 text-xs"
+                : "h-7 px-2 text-xs"
             }
             onClick={() => onUpdateStatus("doubt")}
           >
-            Mark Doubt
+            <span className="hidden xs:inline">Mark </span>Doubt
           </Button>
           <Button
             size="xs"
@@ -194,65 +194,68 @@ export function NotesPane({
             }
             className={
               activeQuestion.status === "revision"
-                ? "bg-purple-500 hover:bg-purple-600 text-white"
-                : ""
+                ? "bg-purple-500 hover:bg-purple-600 text-white h-7 px-2 text-xs"
+                : "h-7 px-2 text-xs"
             }
             onClick={() => onUpdateStatus("revision")}
           >
-            Mark Revise
+            <span className="hidden xs:inline">Mark </span>Revise
           </Button>
           <Button
             size="xs"
             variant={activeQuestion.status === "solved" ? "default" : "outline"}
             className={
               activeQuestion.status === "solved"
-                ? "bg-emerald-500 hover:bg-emerald-600 text-white"
-                : ""
+                ? "bg-emerald-500 hover:bg-emerald-600 text-white h-7 px-2 text-xs"
+                : "h-7 px-2 text-xs"
             }
             onClick={() => onUpdateStatus("solved")}
           >
-            Mark Solved
+            <span className="hidden xs:inline">Mark </span>Solved
           </Button>
         </div>
       </div>
 
       {/* Tabs navigation: Notes vs LMR vs Formulas */}
-      <div className="h-10 px-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-1">
+      <div className="h-10 px-2 sm:px-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0 gap-1 overflow-x-auto scrollbar-none">
+        <div className="flex items-center gap-1 shrink-0">
           <button
             onClick={() => setActiveTab("notes")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
+            className={`flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
               activeTab === "notes"
                 ? "bg-background text-foreground shadow-xs border border-border"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            <FileText className="w-3.5 h-3.5 text-primary" />
-            <span>Solution Notes</span>
+            <FileText className="w-3.5 h-3.5 text-primary shrink-0" />
+            <span className="hidden sm:inline">Solution Notes</span>
+            <span className="sm:hidden">Notes</span>
           </button>
 
           <button
             onClick={() => setActiveTab("lmr")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
+            className={`flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
               activeTab === "lmr"
                 ? "bg-background text-foreground shadow-xs border border-border"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            <Bookmark className="w-3.5 h-3.5 text-amber-500" />
-            <span>LMR Cheat Sheet</span>
+            <Bookmark className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+            <span className="hidden sm:inline">LMR Cheat Sheet</span>
+            <span className="sm:hidden">LMR</span>
           </button>
 
           <button
             onClick={() => setActiveTab("formula")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
+            className={`flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
               activeTab === "formula"
                 ? "bg-background text-foreground shadow-xs border border-border"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            <Sigma className="w-3.5 h-3.5 text-purple-500" />
-            <span>Formulas ({formulas.length})</span>
+            <Sigma className="w-3.5 h-3.5 text-purple-500 shrink-0" />
+            <span className="hidden sm:inline">Formulas ({formulas.length})</span>
+            <span className="sm:hidden">Formulas ({formulas.length})</span>
           </button>
         </div>
 
@@ -266,14 +269,14 @@ export function NotesPane({
               saveNoteMutation.isPending ||
               saveLmrMutation.isPending
             }
-            className="gap-1.5 text-xs"
+            className="gap-1 sm:gap-1.5 text-xs shrink-0 h-7 px-2 sm:px-2.5"
           >
             {saveNoteMutation.isPending || saveLmrMutation.isPending ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
             ) : (
               <Save className="w-3.5 h-3.5" />
             )}
-            <span>
+            <span className="hidden xs:inline">
               {saveNoteMutation.isPending || saveLmrMutation.isPending
                 ? "Saving..."
                 : isSaved

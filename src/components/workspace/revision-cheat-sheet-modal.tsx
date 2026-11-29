@@ -60,17 +60,18 @@ export function RevisionCheatSheetModal({
         variant="outline"
         size="xs"
         onClick={() => setOpen(true)}
-        className="gap-1.5 text-xs font-semibold border-primary/30 text-primary hover:bg-primary/10 shrink-0 shadow-xs"
+        className="gap-1 sm:gap-1.5 text-xs font-semibold border-primary/30 text-primary hover:bg-primary/10 shrink-0 shadow-xs h-7 px-2 sm:px-2.5"
         title="Open Last Minute Revision Cheat Sheet"
       >
         <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-        <span>Revision Sheet</span>
+        <span className="hidden sm:inline">Revision Sheet</span>
+        <span className="sm:hidden">Revision</span>
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-3xl bg-card max-h-[85vh] flex flex-col p-6 overflow-hidden">
+        <DialogContent className="sm:max-w-3xl bg-card max-h-[85vh] flex flex-col p-4 sm:p-6 overflow-hidden">
           {/* Header */}
-          <DialogHeader className="pb-3 border-b border-border flex flex-row items-center justify-between">
+          <DialogHeader className="pb-3 border-b border-border flex flex-col xs:flex-row xs:items-center justify-between gap-2.5">
             <div>
               <div className="flex items-center gap-2">
                 <DialogTitle className="text-base font-bold text-foreground">
@@ -91,7 +92,7 @@ export function RevisionCheatSheetModal({
               variant="outline"
               size="xs"
               onClick={() => window.print()}
-              className="gap-1.5 text-xs mr-6 print:hidden"
+              className="gap-1.5 text-xs mr-6 print:hidden self-start xs:self-auto"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>Print Sheet</span>

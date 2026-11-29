@@ -44,7 +44,7 @@ export function PdfPane({
     <div className="flex flex-col h-full bg-background border-r border-border overflow-hidden select-none">
       {/* Question Selector Strip + Exam Palette */}
       <div className="px-3 py-1.5 border-b border-border bg-card/60 flex items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-1.5 overflow-x-auto text-xs py-0.5">
+        <div className="flex items-center gap-1.5 overflow-x-auto text-xs py-0.5 min-w-0 scrollbar-none">
           {/* Quick Filter Pill Buttons */}
           <div className="flex items-center gap-1 border-r border-border/80 pr-2 mr-1 shrink-0">
             <button

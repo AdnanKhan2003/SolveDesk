@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { FileText, Bookmark } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { setActiveQuestionId } from "@/store/slices/workspace-slice";
 import {
@@ -17,6 +18,7 @@ import { NotesPane } from "@/components/workspace/notes-pane";
 import { WorkspaceSkeleton } from "@/components/common/skeletons";
 import { QuestionRecord } from "@/lib/store";
 import { QuestionStatus } from "@/lib/validations/question";
+import { cn } from "@/lib/utils";
 
 interface PaperWorkspaceClientProps {
   paperId: string;
@@ -35,6 +37,7 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
   const createQuestionMutation = useCreateQuestionMutation(paperId);
 
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
+  const [mobileTab, setMobileTab] = useState<"pdf" | "notes">("pdf");
 
   const activeQuestion =
     questions.find(
@@ -70,6 +73,9 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
 
       if (newQuestion) {
         handleSelectQuestion(newQuestion);
+        if (typeof window !== "undefined" && window.innerWidth < 1024) {
+          setMobileTab("notes");
+        }
       }
     } catch (err) {
       console.error("Failed to snip question:", err);
@@ -96,16 +102,23 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
         ]}
         badge={paper?.examYear}
       >
-        <div className="flex items-center gap-2.5 text-xs">
-          <span className="text-muted-foreground font-medium">Progress:</span>
-          <span className="font-bold text-emerald-500">
-            {solvedCount} / {paper?.totalQuestions || questions.length} Solved
+        <div className="flex items-center gap-1.5 sm:gap-2.5 text-xs">
+          <span className="text-muted-foreground font-medium hidden sm:inline">Progress:</span>
+          <span className="font-bold text-emerald-500 whitespace-nowrap">
+            <span className="hidden sm:inline">
+              {solvedCount} / {paper?.totalQuestions || questions.length} Solved
+            </span>
+            <span className="sm:hidden">
+              {solvedCount}/{paper?.totalQuestions || questions.length}
+            </span>
           </span>
 
-          {doubtCount > 0 && <StatusBadge status="doubt" size="xs" />}
-          {revisionCount > 0 && <StatusBadge status="revision" size="xs" />}
+          <span className="hidden md:inline-flex items-center gap-1.5">
+            {doubtCount > 0 && <StatusBadge status="doubt" size="xs" />}
+            {revisionCount > 0 && <StatusBadge status="revision" size="xs" />}
+          </span>
 
-          <span className="text-border">|</span>
+          <span className="text-border hidden xs:inline">|</span>
 
           <RevisionCheatSheetModal
             paperId={paperId}
@@ -116,10 +129,47 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
         </div>
       </PageHeader>
 
-      {/* Main 2-Panel Split: Left (PDF) + Right (3 Tabs) */}
-      <div className="flex-1 flex overflow-hidden">
+      {/* Mobile / Tablet Segmented Tab Bar (< lg) */}
+      <div className="lg:hidden px-3 py-1.5 border-b border-border bg-card/70 flex items-center shrink-0">
+        <div className="flex items-center bg-muted/60 p-0.5 rounded-lg border border-border w-full">
+          <button
+            type="button"
+            onClick={() => setMobileTab("pdf")}
+            className={cn(
+              "flex-1 py-1 px-3 text-xs font-semibold rounded-md transition-all flex items-center justify-center gap-1.5 cursor-pointer",
+              mobileTab === "pdf"
+                ? "bg-card text-foreground shadow-xs font-bold"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <FileText className="w-3.5 h-3.5 text-primary" />
+            <span>Question Paper</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileTab("notes")}
+            className={cn(
+              "flex-1 py-1 px-3 text-xs font-semibold rounded-md transition-all flex items-center justify-center gap-1.5 cursor-pointer",
+              mobileTab === "notes"
+                ? "bg-card text-foreground shadow-xs font-bold"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <Bookmark className="w-3.5 h-3.5 text-amber-500" />
+            <span>Solution & Formulas</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Main 2-Panel Split: Desktop Side-by-Side (lg+) | Mobile/Tablet Tab Switch (< lg) */}
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden min-h-0">
         {/* Left Panel: Question Paper (PDF) */}
-        <div className="w-[55%] h-full min-w-[400px]">
+        <div
+          className={cn(
+            "h-full w-full lg:w-[55%] lg:min-w-[380px] lg:border-r border-border min-h-0",
+            mobileTab === "pdf" ? "flex flex-col" : "hidden lg:flex lg:flex-col"
+          )}
+        >
           <PdfPane
             paperId={paperId}
             questions={questions}
@@ -130,7 +180,12 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
         </div>
 
         {/* Right Panel: Notes + LMR + Formula Tabs */}
-        <div className="flex-1 h-full min-w-[380px]">
+        <div
+          className={cn(
+            "h-full w-full flex-1 lg:min-w-[360px] min-h-0",
+            mobileTab === "notes" ? "flex flex-col" : "hidden lg:flex lg:flex-col"
+          )}
+        >
           <NotesPane
             paperId={paperId}
             activeQuestion={activeQuestion}

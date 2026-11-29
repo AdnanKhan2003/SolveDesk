@@ -86,14 +86,15 @@ export function AddPaperModal({ onPaperAdded }: AddPaperModalProps) {
     <>
       <Button
         onClick={() => setOpen(true)}
-        className="gap-2 text-xs font-semibold"
+        className="gap-1.5 sm:gap-2 text-xs font-semibold h-7 sm:h-8 px-2.5 sm:px-3"
       >
-        <Plus className="w-4 h-4" />
-        Add Question Paper
+        <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+        <span className="hidden sm:inline">Add Question Paper</span>
+        <span className="sm:hidden">Add Paper</span>
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-md bg-card">
+        <DialogContent className="sm:max-w-md bg-card max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-foreground">
               Add Question Paper

@@ -72,19 +72,26 @@ export function MarkdownMathEditor({
       </div>
 
       {/* Editor Panes */}
-      <div className="flex-1 overflow-hidden flex flex-row">
+      <div
+        className={cn(
+          "flex-1 overflow-hidden flex",
+          mode === "split" ? "flex-col md:flex-row" : "flex-row"
+        )}
+      >
         {(mode === "edit" || mode === "split") && (
           <div
             className={cn(
-              "h-full flex flex-col border-r border-border bg-background",
-              mode === "split" ? "w-1/2" : "w-full"
+              "flex flex-col border-border bg-background min-h-0",
+              mode === "split"
+                ? "h-1/2 md:h-full w-full md:w-1/2 border-b md:border-b-0 md:border-r"
+                : "h-full w-full"
             )}
           >
             <textarea
               value={value}
               onChange={(e) => onChange(e.target.value)}
               placeholder={placeholder}
-              className="flex-1 p-4 bg-transparent text-foreground font-mono text-xs leading-relaxed outline-none resize-none overflow-auto"
+              className="flex-1 p-3 sm:p-4 bg-transparent text-foreground font-mono text-xs leading-relaxed outline-none resize-none overflow-auto"
             />
           </div>
         )}
@@ -92,8 +99,10 @@ export function MarkdownMathEditor({
         {(mode === "preview" || mode === "split") && (
           <div
             className={cn(
-              "h-full overflow-auto p-5 bg-card/30",
-              mode === "split" ? "w-1/2" : "w-full"
+              "overflow-auto p-3.5 sm:p-5 bg-card/30 min-h-0",
+              mode === "split"
+                ? "h-1/2 md:h-full w-full md:w-1/2"
+                : "h-full w-full"
             )}
           >
             {value ? (

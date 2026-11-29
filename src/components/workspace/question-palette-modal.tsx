@@ -42,11 +42,12 @@ export function QuestionPaletteModal({
         title="Open Question Palette Grid"
       >
         <LayoutGrid className="w-3.5 h-3.5 text-primary" />
-        <span>Palette ({questions.length})</span>
+        <span className="hidden sm:inline">Palette ({questions.length})</span>
+        <span className="sm:hidden font-mono">({questions.length})</span>
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-xl bg-card max-h-[85vh] flex flex-col p-6">
+        <DialogContent className="sm:max-w-xl bg-card max-h-[85vh] flex flex-col p-4 sm:p-6">
           <DialogHeader className="pb-3 border-b border-border">
             <div className="flex items-center justify-between">
               <div>
@@ -60,7 +61,7 @@ export function QuestionPaletteModal({
             </div>
 
             {/* Status Legend */}
-            <div className="flex flex-wrap items-center gap-2 pt-3">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 pt-3">
               <StatusBadge status="solved" label={`${solvedCount} Solved`} size="xs" />
               <StatusBadge status="doubt" label={`${doubtCount} Doubt`} size="xs" />
               <StatusBadge status="revision" label={`${revisionCount} Revision`} size="xs" />
@@ -74,7 +75,7 @@ export function QuestionPaletteModal({
 
           {/* Grid of Questions */}
           <div className="flex-1 overflow-auto py-4">
-            <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-2">
+            <div className="grid grid-cols-4 xs:grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-2">
               {questions.map((q) => {
                 const isSelected = activeQuestion?.id === q.id;
 

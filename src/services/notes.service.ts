@@ -115,7 +115,7 @@ export async function saveNoteService(
         lmrMarkdown: updated.lmrMarkdown,
       })
       .onConflictDoUpdate({
-        target: notesTable.id,
+        target: notesTable.questionId,
         set: { solutionMarkdown, updatedAt: new Date() },
       });
   } catch {
@@ -157,7 +157,7 @@ export async function saveLmrService(
         lmrMarkdown,
       })
       .onConflictDoUpdate({
-        target: notesTable.id,
+        target: notesTable.questionId,
         set: { lmrMarkdown, updatedAt: new Date() },
       });
   } catch {

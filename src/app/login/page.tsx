@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, Suspense } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { BookMarked, ArrowLeft, Loader2, Lock, Mail } from "lucide-react";
+import { BookMarked, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
@@ -20,9 +20,12 @@ const loginSchema = z.object({
 
 type LoginInput = z.infer<typeof loginSchema>;
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const callbackUrl = searchParams.get("callbackUrl") || "/papers";
   const [authError, setAuthError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
@@ -47,7 +50,7 @@ export default function LoginPage() {
       if (res.error) {
         setAuthError(res.error.message || "Invalid email or password");
       } else {
-        router.push("/papers");
+        router.push(callbackUrl);
         router.refresh();
       }
     } catch (err: any) {
@@ -56,6 +59,104 @@ export default function LoginPage() {
   };
 
   return (
+    <Card className="border-border/80 shadow-md">
+      <form onSubmit={handleSubmit(onSubmit)}>
+        <CardContent className="pt-6 space-y-4">
+          <div className="space-y-1 text-center">
+            <h1 className="text-xl font-bold tracking-tight">Welcome Back</h1>
+            <p className="text-xs text-muted-foreground">
+              Sign in to your account to continue revision & solving
+            </p>
+          </div>
+
+          {authError && (
+            <div className="p-3 rounded-md bg-destructive/10 text-destructive text-xs border border-destructive/20 leading-relaxed">
+              {authError}
+            </div>
+          )}
+
+          <div className="space-y-1">
+            <label className="text-xs font-medium block">Email address</label>
+            <div className="relative">
+              <Mail className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                type="email"
+                placeholder="aspirant@solvedesk.dev"
+                {...register("email")}
+                className="pl-9 text-xs"
+              />
+            </div>
+            {errors.email && (
+              <p className="text-[11px] text-destructive">
+                {errors.email.message}
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-medium block">Password</label>
+            <div className="relative">
+              <Lock className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                type={showPassword ? "text" : "password"}
+                placeholder="••••••••"
+                {...register("password")}
+                className="pl-9 pr-9 text-xs"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors focus:outline-none cursor-pointer"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? (
+                  <EyeOff className="w-3.5 h-3.5" />
+                ) : (
+                  <Eye className="w-3.5 h-3.5" />
+                )}
+              </button>
+            </div>
+            {errors.password && (
+              <p className="text-[11px] text-destructive">
+                {errors.password.message}
+              </p>
+            )}
+          </div>
+
+          <Button
+            type="submit"
+            className="w-full text-xs font-semibold"
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />
+                Signing in...
+              </>
+            ) : (
+              "Sign In"
+            )}
+          </Button>
+        </CardContent>
+
+        <CardFooter className="pb-6 pt-0 flex flex-col gap-3 text-center border-t border-border/50 mt-4">
+          <p className="text-xs text-muted-foreground mt-3">
+            Don&apos;t have an account?{" "}
+            <Link
+              href="/signup"
+              className="font-semibold text-primary hover:underline"
+            >
+              Create one
+            </Link>
+          </p>
+        </CardFooter>
+      </form>
+    </Card>
+  );
+}
+
+export default function LoginPage() {
+  return (
     <div className="min-h-screen flex flex-col justify-center items-center p-4 bg-background relative select-none">
       <div className="absolute top-4 right-4">
         <ThemeToggle />
@@ -63,107 +164,29 @@ export default function LoginPage() {
 
       <div className="w-full max-w-sm space-y-6">
         {/* Brand */}
-        <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 text-primary shadow-sm mb-1">
-            <BookMarked className="w-5 h-5" />
+        <div className="flex flex-col items-center gap-2">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-primary-foreground shadow-sm">
+              <BookMarked className="w-4 h-4" />
+            </div>
+            <span className="font-extrabold text-lg tracking-tight">
+              SolveDesk
+            </span>
           </div>
-          <h1 className="text-lg font-bold tracking-tight text-foreground">
-            Sign in to SolveDesk
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            Your personal PYQ solving & revision workspace
-          </p>
+          <span className="text-[11px] font-mono text-muted-foreground uppercase tracking-widest">
+            Distraction-Free PYQ Engine
+          </span>
         </div>
 
-        {/* Card */}
-        <Card className="bg-card shadow-sm border-border">
-          <form onSubmit={handleSubmit(onSubmit)}>
-            <CardContent className="pt-6 space-y-4">
-              {authError && (
-                <div className="p-3 text-xs rounded-lg bg-destructive/10 border border-destructive/20 text-destructive">
-                  {authError}
-                </div>
-              )}
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-foreground block">
-                  Email address
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    type="email"
-                    placeholder="aspirant@solvedesk.app"
-                    {...register("email")}
-                    className="pl-9 text-xs"
-                  />
-                </div>
-                {errors.email && (
-                  <p className="text-[11px] text-destructive">
-                    {errors.email.message}
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-medium text-foreground block">
-                    Password
-                  </label>
-                </div>
-                <div className="relative">
-                  <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    type="password"
-                    placeholder="••••••••"
-                    {...register("password")}
-                    className="pl-9 text-xs"
-                  />
-                </div>
-                {errors.password && (
-                  <p className="text-[11px] text-destructive">
-                    {errors.password.message}
-                  </p>
-                )}
-              </div>
-
-              <Button
-                type="submit"
-                className="w-full text-xs font-semibold"
-                disabled={isSubmitting}
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />
-                    Signing in...
-                  </>
-                ) : (
-                  "Sign In"
-                )}
-              </Button>
-            </CardContent>
-
-            <CardFooter className="pb-6 pt-0 flex flex-col gap-3 text-center border-t border-border/50 mt-4">
-              <p className="text-xs text-muted-foreground mt-3">
-                Don&apos;t have an account?{" "}
-                <Link
-                  href="/signup"
-                  className="font-semibold text-primary hover:underline"
-                >
-                  Create one
-                </Link>
-              </p>
-
-              <Link
-                href="/papers"
-                className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1"
-              >
-                <ArrowLeft className="w-3 h-3" />
-                <span>Continue as Guest</span>
-              </Link>
-            </CardFooter>
-          </form>
-        </Card>
+        <Suspense
+          fallback={
+            <div className="flex justify-center p-8">
+              <Loader2 className="w-6 h-6 animate-spin text-primary" />
+            </div>
+          }
+        >
+          <LoginForm />
+        </Suspense>
       </div>
     </div>
   );

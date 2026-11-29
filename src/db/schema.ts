@@ -7,6 +7,7 @@ import {
   jsonb,
   varchar,
   index,
+  unique,
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 
@@ -106,11 +107,13 @@ export const questions = pgTable(
       height: number;
     }>(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (table) => [
     index("questions_paper_id_idx").on(table.paperId),
     index("questions_status_idx").on(table.status),
     index("questions_page_num_idx").on(table.pageNumber),
+    unique("questions_paper_number_unique").on(table.paperId, table.questionNumber),
   ]
 );
 
@@ -120,6 +123,7 @@ export const notes = pgTable(
     id: text("id").primaryKey(),
     questionId: text("question_id")
       .notNull()
+      .unique()
       .references(() => questions.id, { onDelete: "cascade" }),
     paperId: text("paper_id")
       .notNull()
@@ -149,6 +153,7 @@ export const formulas = pgTable(
     latexFormula: text("latex_formula").notNull(),
     description: text("description").default(""),
     createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (table) => [
     index("formulas_paper_id_idx").on(table.paperId),

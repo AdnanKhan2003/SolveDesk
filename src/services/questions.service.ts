@@ -55,7 +55,7 @@ export async function updateQuestionStatusService(
   try {
     await db
       .update(questionsTable)
-      .set({ status })
+      .set({ status, updatedAt: new Date() })
       .where(eq(questionsTable.id, questionId));
   } catch {
     // Fallback updated in memory

@@ -1,0 +1,22 @@
+import axios from "axios";
+
+export const apiClient = axios.create({
+  baseURL: "/api/v1",
+  timeout: 15000,
+  headers: {
+    "Content-Type": "application/json",
+  },
+});
+
+// Response interceptor to extract data and normalize errors
+apiClient.interceptors.response.use(
+  (response) => response.data,
+  (error) => {
+    const message =
+      error.response?.data?.message ||
+      error.message ||
+      "An unexpected error occurred";
+    const errors = error.response?.data?.errors || null;
+    return Promise.reject({ message, errors, statusCode: error.response?.status || 500 });
+  }
+);

@@ -10,6 +10,7 @@ import {
   getPapersService,
   createPaperService,
 } from "@/services/papers.service";
+import { getAuthSession } from "@/lib/auth-session";
 import { withErrorHandling } from "@/lib/with-error-handling";
 
 export const GET = withErrorHandling(async (request: NextRequest) => {
@@ -28,7 +29,8 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
     return queryResult.errorResponse;
   }
 
-  const papers = await getPapersService(queryResult.data);
+  const authContext = await getAuthSession(request);
+  const papers = await getPapersService(queryResult.data, authContext);
   return apiResponse(papers, {
     message: "Question papers retrieved successfully",
   });
@@ -47,7 +49,8 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
     return bodyResult.errorResponse;
   }
 
-  const newPaper = await createPaperService(bodyResult.data);
+  const authContext = await getAuthSession(request);
+  const newPaper = await createPaperService(bodyResult.data, authContext);
   return apiResponse(newPaper, {
     status: 201,
     message: "Question paper created successfully",

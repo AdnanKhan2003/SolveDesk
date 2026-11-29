@@ -3,20 +3,18 @@ import {
   QuestionStatus,
 } from "@/lib/validations/question";
 import { defaultQuestions, QuestionRecord } from "@/lib/store";
-import { db } from "@/db";
-import { questions as questionsTable } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { questionsRepository } from "@/repositories/questions.repository";
 
 let memoryQuestions: QuestionRecord[] = [...defaultQuestions];
 
+/**
+ * Service: Retrieves questions for a specific paper with fallback resolution
+ */
 export async function getQuestionsByPaperService(
   paperId: string
 ): Promise<QuestionRecord[]> {
   try {
-    const dbQuestions = await db
-      .select()
-      .from(questionsTable)
-      .where(eq(questionsTable.paperId, paperId));
+    const dbQuestions = await questionsRepository.findByPaperId(paperId);
 
     if (dbQuestions && dbQuestions.length > 0) {
       return dbQuestions.map((q) => ({
@@ -26,44 +24,72 @@ export async function getQuestionsByPaperService(
         pageNumber: q.pageNumber,
         promptText: q.promptText || "",
         status: (q.status as QuestionStatus) || "unattempted",
-        snipCoords: q.snipCoords || undefined,
+        snipCoords: (q.snipCoords as any) || undefined,
       }));
     }
-  } catch {
-    // Graceful fallback to memory store
+  } catch (err) {
+    console.error("[QuestionsService] Error fetching questions from repository:", err);
   }
 
-  return memoryQuestions.filter((q) => q.paperId === paperId);
+  // Fallback: check in-memory store
+  const matched = memoryQuestions.filter((q) => q.paperId === paperId);
+  if (matched.length > 0) return matched;
+
+  // Starter paper fallback mapping
+  if (paperId.startsWith("paper-gate-2024")) {
+    return defaultQuestions.map((q) => ({
+      ...q,
+      id: `${q.id}-${paperId}`,
+      paperId,
+    }));
+  }
+
+  return [];
 }
 
+/**
+ * Service: Updates question status
+ */
 export async function updateQuestionStatusService(
   questionId: string,
   status: QuestionStatus
 ): Promise<QuestionRecord | null> {
+  let updatedRecord: QuestionRecord | null = null;
   const questionIndex = memoryQuestions.findIndex((q) => q.id === questionId);
 
-  if (questionIndex === -1) {
-    return null;
+  if (questionIndex !== -1) {
+    const updated: QuestionRecord = {
+      ...memoryQuestions[questionIndex],
+      status,
+    };
+    memoryQuestions[questionIndex] = updated;
+    updatedRecord = updated;
   }
-
-  const updated: QuestionRecord = {
-    ...memoryQuestions[questionIndex],
-    status,
-  };
-  memoryQuestions[questionIndex] = updated;
 
   try {
-    await db
-      .update(questionsTable)
-      .set({ status, updatedAt: new Date() })
-      .where(eq(questionsTable.id, questionId));
-  } catch {
-    // Fallback updated in memory
+    const q = await questionsRepository.updateStatus(questionId, status);
+
+    if (q) {
+      return {
+        id: q.id,
+        paperId: q.paperId,
+        questionNumber: q.questionNumber,
+        pageNumber: q.pageNumber,
+        promptText: q.promptText || "",
+        status: (q.status as QuestionStatus) || "unattempted",
+        snipCoords: (q.snipCoords as any) || undefined,
+      };
+    }
+  } catch (err) {
+    console.error("[QuestionsService] Error updating status in repository:", err);
   }
 
-  return updated;
+  return updatedRecord;
 }
 
+/**
+ * Service: Creates a new question (e.g. from snipping)
+ */
 export async function createQuestionService(
   input: CreateQuestionInput
 ): Promise<QuestionRecord> {
@@ -80,7 +106,7 @@ export async function createQuestionService(
   memoryQuestions = [...memoryQuestions, newQuestion];
 
   try {
-    await db.insert(questionsTable).values({
+    await questionsRepository.create({
       id: newQuestion.id,
       paperId: newQuestion.paperId,
       questionNumber: newQuestion.questionNumber,
@@ -89,8 +115,8 @@ export async function createQuestionService(
       status: newQuestion.status,
       snipCoords: newQuestion.snipCoords,
     });
-  } catch {
-    // Fallback updated in memory
+  } catch (err) {
+    console.error("[QuestionsService] Error creating question in repository:", err);
   }
 
   return newQuestion;

@@ -1,13 +1,17 @@
 "use client";
 
-import React, { useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { useState, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   FileText,
   ArrowRight,
   RefreshCw,
   AlertCircle,
   Trash2,
+  Eye,
+  ShieldCheck,
+  UserCheck,
+  User as UserIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -27,16 +31,39 @@ import { ProgressBar } from "@/components/common/progress-bar";
 import { StatusBadge } from "@/components/common/status-badge";
 import { EmptyState } from "@/components/common/empty-state";
 import { PapersSkeleton } from "@/components/common/skeletons";
-import { Skeleton } from "@/components/ui/skeleton";
 import { PaperRecord } from "@/lib/store";
+import { useSession } from "@/lib/auth-client";
+import { cn } from "@/lib/utils";
 
-export default function PapersPage() {
+function PapersContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const { data: session } = useSession();
+
+  const userAny = session?.user as Record<string, unknown> | undefined;
+  const role = (userAny?.role as string) || "user";
+  const isAdmin = role === "admin";
+
+  const initialWatcher = searchParams.get("watcher") === "true";
+  const [watcherMode, setWatcherMode] = useState<boolean>(
+    isAdmin ? (initialWatcher || true) : false
+  );
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedSubject, setSelectedSubject] = useState("All");
   const [paperToDelete, setPaperToDelete] = useState<PaperRecord | null>(null);
 
-  const { data: papers = [], isLoading, isError, error, refetch } = usePapersQuery();
+  const {
+    data: papers = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = usePapersQuery({
+    watcherAll: isAdmin ? watcherMode : undefined,
+    search: searchQuery,
+    subject: selectedSubject,
+  });
+
   const deleteMutation = useDeletePaperMutation();
 
   const subjects = [
@@ -48,7 +75,9 @@ export default function PapersPage() {
     const matchesSearch =
       paper.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       paper.examYear.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      paper.subject.toLowerCase().includes(searchQuery.toLowerCase());
+      paper.subject.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (paper.userEmail && paper.userEmail.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      (paper.userName && paper.userName.toLowerCase().includes(searchQuery.toLowerCase()));
     const matchesSubject =
       selectedSubject === "All" || paper.subject === selectedSubject;
     return matchesSearch && matchesSubject;
@@ -76,13 +105,67 @@ export default function PapersPage() {
           { label: "Dashboard", href: "/dashboard" },
           { label: "Question Papers" },
         ]}
-        badge="Library"
+        badge={isAdmin && watcherMode ? "Watcher Active" : "Library"}
       >
         <AddPaperModal />
       </PageHeader>
 
       {/* Main Content Area */}
       <div className="flex-1 overflow-auto p-6 max-w-7xl w-full mx-auto space-y-6">
+        {/* Admin Watcher Control Toolbar */}
+        {isAdmin && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200 shadow-xs">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-500/30 flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-foreground">
+                    Superuser Watcher Mode
+                  </span>
+                  <Badge className="bg-amber-500 text-white text-[9px] font-mono uppercase h-4 px-1.5">
+                    Admin
+                  </Badge>
+                </div>
+                <span className="text-[11px] text-muted-foreground block">
+                  {watcherMode
+                    ? "Observing all question papers and progress across all registered student tenants."
+                    : "Viewing only your personal administrator workspace."}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 bg-background p-1 rounded-lg border border-border shrink-0 self-start sm:self-center">
+              <button
+                type="button"
+                onClick={() => setWatcherMode(false)}
+                className={cn(
+                  "px-3 py-1 text-xs rounded-md font-medium transition-all cursor-pointer",
+                  !watcherMode
+                    ? "bg-primary text-primary-foreground shadow-xs font-semibold"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                My Workspace
+              </button>
+              <button
+                type="button"
+                onClick={() => setWatcherMode(true)}
+                className={cn(
+                  "px-3 py-1 text-xs rounded-md font-medium transition-all cursor-pointer flex items-center gap-1.5",
+                  watcherMode
+                    ? "bg-amber-500 text-white shadow-xs font-semibold dark:bg-amber-600"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <Eye className="w-3.5 h-3.5" />
+                All Students (Watcher)
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Error State Banner */}
         {isError && (
           <div className="p-4 rounded-xl border border-destructive/30 bg-destructive/10 flex items-center justify-between text-xs text-destructive shadow-sm">
@@ -97,7 +180,7 @@ export default function PapersPage() {
               variant="outline"
               size="xs"
               onClick={() => refetch()}
-              className="gap-1.5 text-xs text-foreground"
+              className="gap-1.5 text-xs text-foreground cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               Retry
@@ -105,11 +188,15 @@ export default function PapersPage() {
           </div>
         )}
 
-        {/* Reusable Search & Filter Bar */}
+        {/* Search & Filter Bar */}
         <SearchFilterBar
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
-          placeholder="Search papers by name or exam..."
+          placeholder={
+            isAdmin && watcherMode
+              ? "Search by paper title, exam, or student name/email..."
+              : "Search papers by name or exam..."
+          }
           categories={subjects}
           selectedCategory={selectedSubject}
           onCategoryChange={setSelectedSubject}
@@ -122,6 +209,9 @@ export default function PapersPage() {
               <thead>
                 <tr className="border-b border-border bg-muted/40 text-muted-foreground font-semibold">
                   <th className="py-3 px-4">Paper Title</th>
+                  {isAdmin && watcherMode && (
+                    <th className="py-3 px-4">Student / Owner</th>
+                  )}
                   <th className="py-3 px-4">Exam / Year</th>
                   <th className="py-3 px-4">Subject</th>
                   <th className="py-3 px-4">Progress</th>
@@ -130,31 +220,7 @@ export default function PapersPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
-                {isLoading ? (
-                  // Loading Skeleton Rows
-                  Array.from({ length: 4 }).map((_, idx) => (
-                    <tr key={idx} className="animate-pulse">
-                      <td className="py-4 px-4">
-                        <div className="h-4 bg-muted rounded w-48" />
-                      </td>
-                      <td className="py-4 px-4">
-                        <div className="h-4 bg-muted rounded w-20" />
-                      </td>
-                      <td className="py-4 px-4">
-                        <div className="h-4 bg-muted rounded w-28" />
-                      </td>
-                      <td className="py-4 px-4">
-                        <div className="h-3 bg-muted rounded w-32" />
-                      </td>
-                      <td className="py-4 px-4">
-                        <div className="h-4 bg-muted rounded w-16" />
-                      </td>
-                      <td className="py-4 px-4 text-right">
-                        <div className="h-4 bg-muted rounded w-24 ml-auto" />
-                      </td>
-                    </tr>
-                  ))
-                ) : filteredPapers.length > 0 ? (
+                {filteredPapers.length > 0 ? (
                   filteredPapers.map((paper) => (
                     <tr
                       key={paper.id}
@@ -169,6 +235,29 @@ export default function PapersPage() {
                         </div>
                       </td>
 
+                      {/* Student / Owner (Watcher Mode only) */}
+                      {isAdmin && watcherMode && (
+                        <td className="py-4 px-4">
+                          {paper.userEmail ? (
+                            <div className="flex items-center gap-1.5">
+                              <UserIcon className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                              <div className="truncate max-w-[150px]">
+                                <span className="font-medium text-foreground block truncate">
+                                  {paper.userName || paper.userEmail.split("@")[0]}
+                                </span>
+                                <span className="text-[10px] text-muted-foreground block truncate">
+                                  {paper.userEmail}
+                                </span>
+                              </div>
+                            </div>
+                          ) : (
+                            <Badge variant="outline" className="text-[10px] text-muted-foreground font-mono">
+                              Starter Template
+                            </Badge>
+                          )}
+                        </td>
+                      )}
+
                       {/* Exam / Year */}
                       <td className="py-4 px-4">
                         <Badge variant="outline" className="text-[11px] font-mono">
@@ -181,7 +270,7 @@ export default function PapersPage() {
                         {paper.subject}
                       </td>
 
-                      {/* Progress Bar (Reusable) */}
+                      {/* Progress Bar */}
                       <td className="py-4 px-4">
                         <div className="w-36">
                           <ProgressBar
@@ -193,7 +282,7 @@ export default function PapersPage() {
                         </div>
                       </td>
 
-                      {/* Doubts and Revision (Reusable StatusBadge) */}
+                      {/* Doubts and Revision */}
                       <td className="py-4 px-4">
                         <div className="flex items-center gap-2">
                           {paper.doubtCount > 0 ? (
@@ -220,7 +309,7 @@ export default function PapersPage() {
                             variant="ghost"
                             size="xs"
                             onClick={() => router.push(`/papers/${paper.id}`)}
-                            className="text-xs group-hover:text-primary gap-1 font-medium"
+                            className="text-xs group-hover:text-primary gap-1 font-medium cursor-pointer"
                           >
                             Open
                             <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
@@ -229,7 +318,7 @@ export default function PapersPage() {
                             variant="ghost"
                             size="icon-xs"
                             onClick={() => setPaperToDelete(paper)}
-                            className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-md transition-colors"
+                            className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-md transition-colors cursor-pointer"
                             title="Delete paper"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -240,11 +329,18 @@ export default function PapersPage() {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={6} className="p-8">
+                    <td
+                      colSpan={isAdmin && watcherMode ? 7 : 6}
+                      className="p-8"
+                    >
                       <EmptyState
                         icon={FileText}
                         title="No question papers found"
-                        description="Try adjusting your search query or subject filter to find papers."
+                        description={
+                          isAdmin && watcherMode
+                            ? "No question papers found matching your watcher search query."
+                            : "Try adjusting your search query or subject filter to find papers."
+                        }
                         action={
                           <Button
                             variant="outline"
@@ -253,6 +349,7 @@ export default function PapersPage() {
                               setSearchQuery("");
                               setSelectedSubject("All");
                             }}
+                            className="cursor-pointer"
                           >
                             Reset Filters
                           </Button>
@@ -293,6 +390,7 @@ export default function PapersPage() {
               size="xs"
               onClick={() => setPaperToDelete(null)}
               disabled={deleteMutation.isPending}
+              className="cursor-pointer"
             >
               Cancel
             </Button>
@@ -301,6 +399,7 @@ export default function PapersPage() {
               size="xs"
               onClick={handleConfirmDelete}
               disabled={deleteMutation.isPending}
+              className="cursor-pointer"
             >
               {deleteMutation.isPending ? "Deleting..." : "Delete Paper"}
             </Button>
@@ -308,5 +407,13 @@ export default function PapersPage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+export default function PapersPage() {
+  return (
+    <Suspense fallback={<PapersSkeleton />}>
+      <PapersContent />
+    </Suspense>
   );
 }

@@ -7,6 +7,7 @@ import {
   getPaperByIdService,
   deletePaperService,
 } from "@/services/papers.service";
+import { getAuthSession } from "@/lib/auth-session";
 import { withErrorHandling } from "@/lib/with-error-handling";
 
 export const GET = withErrorHandling<{ id: string }>(
@@ -24,11 +25,12 @@ export const GET = withErrorHandling<{ id: string }>(
       return apiError("Too many requests.", { status: 429 });
     }
 
-    const paper = await getPaperByIdService(id);
+    const authContext = await getAuthSession(request);
+    const paper = await getPaperByIdService(id, authContext);
     if (!paper) {
       return apiError(`Paper with ID "${id}" was not found`, {
         status: 404,
-        errors: [{ field: "id", message: "Question paper does not exist" }],
+        errors: [{ field: "id", message: "Question paper does not exist or access denied" }],
       });
     }
 
@@ -51,10 +53,11 @@ export const DELETE = withErrorHandling<{ id: string }>(
       return apiError("Too many requests.", { status: 429 });
     }
 
-    const deleted = await deletePaperService(id);
+    const authContext = await getAuthSession(request);
+    const deleted = await deletePaperService(id, authContext);
     if (!deleted) {
       return apiError(`Paper with ID "${id}" could not be deleted`, {
-        status: 404,
+        status: 403,
       });
     }
 

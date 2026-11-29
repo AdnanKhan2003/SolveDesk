@@ -7,11 +7,33 @@ import {
   CreateQuestionInput,
 } from "@/lib/validations/question";
 
-export function usePapersQuery() {
+export interface PapersQueryFilters {
+  watcherAll?: boolean;
+  studentId?: string;
+  search?: string;
+  subject?: string;
+}
+
+export function usePapersQuery(filters?: PapersQueryFilters) {
   return useQuery<PaperRecord[]>({
-    queryKey: ["papers"],
+    queryKey: ["papers", filters],
     queryFn: async () => {
-      const res = await apiClient.get<unknown, ApiResponseEnvelope<PaperRecord[]>>("/papers");
+      const params = new URLSearchParams();
+      if (filters?.watcherAll !== undefined) {
+        params.set("watcherAll", String(filters.watcherAll));
+      }
+      if (filters?.studentId) {
+        params.set("studentId", filters.studentId);
+      }
+      if (filters?.search) {
+        params.set("search", filters.search);
+      }
+      if (filters?.subject && filters.subject !== "All") {
+        params.set("subject", filters.subject);
+      }
+      const qs = params.toString();
+      const endpoint = qs ? `/papers?${qs}` : "/papers";
+      const res = await apiClient.get<unknown, ApiResponseEnvelope<PaperRecord[]>>(endpoint);
       return res.data || [];
     },
   });

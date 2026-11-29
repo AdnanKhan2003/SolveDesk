@@ -28,6 +28,11 @@ export const updatePaperSchema = createPaperSchema.partial();
 export const paperQuerySchema = z.strictObject({
   search: z.string().trim().max(100).optional(),
   subject: z.string().trim().max(80).optional(),
+  studentId: z.string().trim().max(100).optional(),
+  watcherAll: z
+    .string()
+    .optional()
+    .transform((val) => (val === undefined ? undefined : val === "true" || val === "1")),
 });
 
 export const paperIdParamSchema = z.strictObject({

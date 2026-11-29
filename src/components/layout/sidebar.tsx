@@ -59,8 +59,12 @@ export function Sidebar() {
   }
 
   const isAuthenticated = !!session?.user;
+  const userAny = session?.user as Record<string, unknown> | undefined;
   const userName = session?.user?.name || "Adnan";
-  const userSubtitle = session?.user?.email || "GATE 2025 Aspirant";
+  const role = (userAny?.role as string) || "user";
+  const isAdmin = role === "admin";
+  const targetExam = (userAny?.targetExam as string) || "GATE 2025 Aspirant";
+  const userSubtitle = targetExam;
 
   const navItems = [
     {
@@ -195,12 +199,19 @@ export function Sidebar() {
         {open ? (
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 overflow-hidden">
-              <UserAvatar name={userName} email={userSubtitle} size="sm" />
+              <UserAvatar name={userName} email={session?.user?.email || userName} size="sm" />
               <div className="truncate">
-                <div className="text-xs font-semibold text-foreground truncate">
-                  {userName}
+                <div className="flex items-center gap-1.5 truncate">
+                  <span className="text-xs font-semibold text-foreground truncate">
+                    {userName}
+                  </span>
+                  {isAdmin && (
+                    <span className="px-1 py-0.5 bg-amber-500/20 text-amber-600 dark:text-amber-400 font-mono text-[9px] rounded font-bold uppercase shrink-0">
+                      ADMIN
+                    </span>
+                  )}
                 </div>
-                <div className="text-[10px] text-muted-foreground font-mono truncate">
+                <div className="text-[10px] text-muted-foreground truncate" title={userSubtitle}>
                   {userSubtitle}
                 </div>
               </div>

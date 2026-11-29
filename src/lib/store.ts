@@ -1,5 +1,8 @@
 export interface PaperRecord {
   id: string;
+  userId?: string;
+  userEmail?: string;
+  userName?: string;
   title: string;
   examYear: string;
   subject: string;

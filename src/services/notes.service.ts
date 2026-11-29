@@ -9,47 +9,45 @@ import {
   NoteRecord,
   FormulaRecord,
 } from "@/lib/store";
-import { db } from "@/db";
-import { notes as notesTable, formulas as formulasTable } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { notesRepository } from "@/repositories/notes.repository";
 
 const memoryNotes: Record<string, NoteRecord> = { ...defaultNotes };
 let memoryFormulas: FormulaRecord[] = [...defaultFormulas];
 
+/**
+ * Service: Retrieves a note by question ID with default note fallback
+ */
 export async function getNoteByQuestionService(
   questionId: string,
   paperId: string = ""
 ): Promise<NoteRecord> {
   try {
-    const dbNote = await db
-      .select()
-      .from(notesTable)
-      .where(eq(notesTable.questionId, questionId))
-      .limit(1);
+    const dbNote = await notesRepository.findNoteByQuestionId(questionId);
 
-    if (dbNote && dbNote.length > 0) {
-      const n = dbNote[0];
+    if (dbNote) {
       return {
-        id: n.id,
-        questionId: n.questionId,
-        paperId: n.paperId,
-        solutionMarkdown: n.solutionMarkdown || "",
-        lmrMarkdown: n.lmrMarkdown || "",
-        updatedAt: n.updatedAt.toISOString(),
+        id: dbNote.id,
+        questionId: dbNote.questionId,
+        paperId: dbNote.paperId,
+        solutionMarkdown: dbNote.solutionMarkdown || "",
+        lmrMarkdown: dbNote.lmrMarkdown || "",
+        updatedAt: dbNote.updatedAt.toISOString(),
       };
     }
-  } catch {
-    // Fallback to memory
+  } catch (err) {
+    console.error("[NotesService] Error fetching note from repository:", err);
   }
 
   let note = memoryNotes[questionId];
   if (!note) {
+    const baseQId = questionId.split("-").slice(0, 2).join("-");
+    const defNote = defaultNotes[baseQId];
     note = {
       id: `note-${Date.now()}`,
       questionId,
       paperId,
-      solutionMarkdown: "",
-      lmrMarkdown: "",
+      solutionMarkdown: defNote ? defNote.solutionMarkdown : "",
+      lmrMarkdown: defNote ? defNote.lmrMarkdown : "",
       updatedAt: new Date().toISOString(),
     };
     memoryNotes[questionId] = note;
@@ -57,14 +55,14 @@ export async function getNoteByQuestionService(
   return note;
 }
 
+/**
+ * Service: Retrieves all notes for a specific paper
+ */
 export async function getNotesByPaperService(
   paperId: string
 ): Promise<NoteRecord[]> {
   try {
-    const dbNotes = await db
-      .select()
-      .from(notesTable)
-      .where(eq(notesTable.paperId, paperId));
+    const dbNotes = await notesRepository.findNotesByPaperId(paperId);
 
     if (dbNotes && dbNotes.length > 0) {
       return dbNotes.map((n) => ({
@@ -76,13 +74,16 @@ export async function getNotesByPaperService(
         updatedAt: n.updatedAt.toISOString(),
       }));
     }
-  } catch {
-    // Fallback to memory
+  } catch (err) {
+    console.error("[NotesService] Error fetching notes from repository:", err);
   }
 
   return Object.values(memoryNotes).filter((n) => n.paperId === paperId);
 }
 
+/**
+ * Service: Saves solution notes for a question
+ */
 export async function saveNoteService(
   input: SaveNoteInput
 ): Promise<NoteRecord> {
@@ -105,26 +106,23 @@ export async function saveNoteService(
   memoryNotes[questionId] = updated;
 
   try {
-    await db
-      .insert(notesTable)
-      .values({
-        id: updated.id,
-        questionId,
-        paperId,
-        solutionMarkdown,
-        lmrMarkdown: updated.lmrMarkdown,
-      })
-      .onConflictDoUpdate({
-        target: notesTable.questionId,
-        set: { solutionMarkdown, updatedAt: new Date() },
-      });
-  } catch {
-    // Fallback updated in memory
+    await notesRepository.upsertSolution(
+      updated.id,
+      questionId,
+      paperId,
+      solutionMarkdown,
+      existing.lmrMarkdown
+    );
+  } catch (err) {
+    console.error("[NotesService] Error saving solution note to repository:", err);
   }
 
   return updated;
 }
 
+/**
+ * Service: Saves Last-Minute Revision (LMR) notes for a question
+ */
 export async function saveLmrService(
   input: SaveLmrInput
 ): Promise<NoteRecord> {
@@ -147,34 +145,28 @@ export async function saveLmrService(
   memoryNotes[questionId] = updated;
 
   try {
-    await db
-      .insert(notesTable)
-      .values({
-        id: updated.id,
-        questionId,
-        paperId,
-        solutionMarkdown: updated.solutionMarkdown,
-        lmrMarkdown,
-      })
-      .onConflictDoUpdate({
-        target: notesTable.questionId,
-        set: { lmrMarkdown, updatedAt: new Date() },
-      });
-  } catch {
-    // Fallback in memory
+    await notesRepository.upsertLmr(
+      updated.id,
+      questionId,
+      paperId,
+      lmrMarkdown,
+      existing.solutionMarkdown
+    );
+  } catch (err) {
+    console.error("[NotesService] Error saving LMR note to repository:", err);
   }
 
   return updated;
 }
 
+/**
+ * Service: Retrieves all pinned formulas for a paper
+ */
 export async function getFormulasByPaperService(
   paperId: string
 ): Promise<FormulaRecord[]> {
   try {
-    const dbFormulas = await db
-      .select()
-      .from(formulasTable)
-      .where(eq(formulasTable.paperId, paperId));
+    const dbFormulas = await notesRepository.findFormulasByPaperId(paperId);
 
     if (dbFormulas && dbFormulas.length > 0) {
       return dbFormulas.map((f) => ({
@@ -186,13 +178,16 @@ export async function getFormulasByPaperService(
         description: f.description || "",
       }));
     }
-  } catch {
-    // Fallback to memory
+  } catch (err) {
+    console.error("[NotesService] Error fetching formulas from repository:", err);
   }
 
   return memoryFormulas.filter((f) => f.paperId === paperId);
 }
 
+/**
+ * Service: Pins a new formula to a paper
+ */
 export async function saveFormulaService(
   input: SaveFormulaInput
 ): Promise<FormulaRecord> {
@@ -208,7 +203,7 @@ export async function saveFormulaService(
   memoryFormulas = [newFormula, ...memoryFormulas];
 
   try {
-    await db.insert(formulasTable).values({
+    await notesRepository.createFormula({
       id: newFormula.id,
       paperId: newFormula.paperId,
       questionId: newFormula.questionId,
@@ -216,21 +211,24 @@ export async function saveFormulaService(
       latexFormula: newFormula.latexFormula,
       description: newFormula.description,
     });
-  } catch {
-    // Fallback in memory
+  } catch (err) {
+    console.error("[NotesService] Error saving formula to repository:", err);
   }
 
   return newFormula;
 }
 
+/**
+ * Service: Deletes a pinned formula
+ */
 export async function deleteFormulaService(id: string): Promise<boolean> {
   const exists = memoryFormulas.some((f) => f.id === id);
   memoryFormulas = memoryFormulas.filter((f) => f.id !== id);
 
   try {
-    await db.delete(formulasTable).where(eq(formulasTable.id, id));
-  } catch {
-    // Fallback in memory
+    await notesRepository.deleteFormulaById(id);
+  } catch (err) {
+    console.error("[NotesService] Error deleting formula from repository:", err);
   }
 
   return exists;

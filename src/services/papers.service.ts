@@ -1,27 +1,105 @@
 import { CreatePaperInput } from "@/lib/validations/paper";
-import { defaultPapers, PaperRecord } from "@/lib/store";
-import { db } from "@/db";
-import { papers as papersTable } from "@/db/schema";
-import { desc, eq } from "drizzle-orm";
+import { defaultPapers, defaultQuestions, defaultNotes, PaperRecord } from "@/lib/store";
+import { AuthContext } from "@/lib/auth-session";
+import { papersRepository, PaperQueryCriteria } from "@/repositories/papers.repository";
+import { questionsRepository } from "@/repositories/questions.repository";
+import { notesRepository } from "@/repositories/notes.repository";
 
-// In-memory array for session continuity and offline fallback
+// In-memory array fallback
 let memoryPapers: PaperRecord[] = [...defaultPapers];
 
-export async function getPapersService(filters?: {
+export interface PaperFilters {
   search?: string;
   subject?: string;
-}): Promise<PaperRecord[]> {
+  studentId?: string;
+  watcherAll?: boolean;
+}
+
+/**
+ * Service: Retrieves papers with strict tenant isolation:
+ * - Normal user: retrieves only papers owned by this user
+ * - Admin (watcher): retrieves all papers across all students (or filtered by studentId / my workspace)
+ */
+export async function getPapersService(
+  filters?: PaperFilters,
+  authContext?: AuthContext | null
+): Promise<PaperRecord[]> {
+  const isAdmin = authContext?.role === "admin";
+  const userId = authContext?.userId;
+
   let papers: PaperRecord[] = [];
 
   try {
-    const dbPapers = await db
-      .select()
-      .from(papersTable)
-      .orderBy(desc(papersTable.createdAt));
+    // 1. Auto-seed starter exam papers for a student with zero papers
+    if (userId) {
+      const count = await papersRepository.countByUserId(userId);
+      if (count === 0) {
+        for (const def of defaultPapers) {
+          const personalId = `${def.id}-${userId.slice(-6)}`;
+          await papersRepository.insertIfNotExist({
+            id: personalId,
+            userId: userId,
+            title: def.title,
+            examYear: def.examYear,
+            subject: def.subject,
+            totalQuestions: def.totalQuestions,
+            pdfUrl: def.pdfUrl,
+          });
 
-    if (dbPapers && dbPapers.length > 0) {
-      papers = dbPapers.map((p) => ({
+          // Auto-seed starter questions and notes for the starter GATE paper
+          if (def.id === "paper-gate-2024") {
+            for (const q of defaultQuestions) {
+              const personalQId = `${q.id}-${userId.slice(-6)}`;
+              await questionsRepository.insertIfNotExist({
+                id: personalQId,
+                paperId: personalId,
+                questionNumber: q.questionNumber,
+                pageNumber: q.pageNumber,
+                promptText: q.promptText,
+                status: q.status,
+                snipCoords: q.snipCoords,
+              });
+
+              const note = defaultNotes[q.id];
+              if (note) {
+                await notesRepository.insertIfNotExist({
+                  id: `note-${personalQId}`,
+                  questionId: personalQId,
+                  paperId: personalId,
+                  solutionMarkdown: note.solutionMarkdown,
+                  lmrMarkdown: note.lmrMarkdown,
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // 2. Build Repository Query Criteria with Tenant Isolation
+    let criteria: PaperQueryCriteria | undefined;
+
+    if (isAdmin) {
+      if (filters?.studentId) {
+        criteria = { studentId: filters.studentId };
+      } else if (filters?.watcherAll === false && userId) {
+        // Admin viewing only their own papers
+        criteria = { userId };
+      }
+      // If watcherAll is true / default, criteria remains undefined (all papers)
+    } else if (userId) {
+      // Normal Student: Strictly isolate to their own records
+      criteria = { userId };
+    }
+
+    const rows = await papersRepository.findPapers(criteria);
+
+    if (rows && rows.length > 0) {
+      papers = rows.map(({ paper: p, userName, userEmail }) => ({
         id: p.id,
+        userId: p.userId || undefined,
+        userName: userName || undefined,
+        userEmail: userEmail || undefined,
         title: p.title,
         examYear: p.examYear,
         subject: p.subject,
@@ -32,21 +110,24 @@ export async function getPapersService(filters?: {
         revisionCount: 0,
         createdAt: p.createdAt.toISOString(),
       }));
-    } else {
+    } else if (!userId) {
       papers = [...memoryPapers];
     }
-  } catch {
-    // Graceful fallback to memory store if DB is offline or connecting
+  } catch (err) {
+    console.error("[PapersService] Repository Query error:", err);
     papers = [...memoryPapers];
   }
 
+  // Client-side text/subject filtering
   if (filters?.search) {
     const s = filters.search.toLowerCase();
     papers = papers.filter(
       (p) =>
         p.title.toLowerCase().includes(s) ||
         p.examYear.toLowerCase().includes(s) ||
-        p.subject.toLowerCase().includes(s)
+        p.subject.toLowerCase().includes(s) ||
+        (p.userEmail && p.userEmail.toLowerCase().includes(s)) ||
+        (p.userName && p.userName.toLowerCase().includes(s))
     );
   }
 
@@ -59,20 +140,33 @@ export async function getPapersService(filters?: {
   return papers;
 }
 
+/**
+ * Service: Retrieves a single paper by ID, enforcing tenant isolation
+ */
 export async function getPaperByIdService(
-  paperId: string
+  paperId: string,
+  authContext?: AuthContext | null
 ): Promise<PaperRecord | null> {
-  try {
-    const dbResult = await db
-      .select()
-      .from(papersTable)
-      .where(eq(papersTable.id, paperId))
-      .limit(1);
+  const isAdmin = authContext?.role === "admin";
+  const userId = authContext?.userId;
 
-    if (dbResult && dbResult.length > 0) {
-      const p = dbResult[0];
+  try {
+    const result = await papersRepository.findById(paperId);
+
+    if (result) {
+      const { paper: p, userName, userEmail } = result;
+
+      // Tenant check: Normal student cannot access another student's paper
+      if (!isAdmin && userId && p.userId && p.userId !== userId) {
+        console.warn(`[PapersService] Access denied to paper ${paperId} for user ${userId}`);
+        return null;
+      }
+
       return {
         id: p.id,
+        userId: p.userId || undefined,
+        userName: userName || undefined,
+        userEmail: userEmail || undefined,
         title: p.title,
         examYear: p.examYear,
         subject: p.subject,
@@ -84,19 +178,29 @@ export async function getPaperByIdService(
         createdAt: p.createdAt.toISOString(),
       };
     }
-  } catch {
-    // Fallback to memory
+  } catch (err) {
+    console.error("[PapersService] Error fetching paper by ID:", err);
   }
 
   const paper = memoryPapers.find((p) => p.id === paperId);
   return paper || null;
 }
 
+/**
+ * Service: Creates a paper tagged with the authenticated user's ID
+ */
 export async function createPaperService(
-  input: CreatePaperInput
+  input: CreatePaperInput,
+  authContext?: AuthContext | null
 ): Promise<PaperRecord> {
+  const userId = authContext?.userId || null;
+  const newPaperId = `paper-${Date.now()}`;
+
   const newPaper: PaperRecord = {
-    id: `paper-${Date.now()}`,
+    id: newPaperId,
+    userId: userId || undefined,
+    userEmail: authContext?.email,
+    userName: authContext?.name,
     title: input.title,
     examYear: input.examYear,
     subject: input.subject,
@@ -111,30 +215,52 @@ export async function createPaperService(
   memoryPapers = [newPaper, ...memoryPapers];
 
   try {
-    await db.insert(papersTable).values({
+    await papersRepository.create({
       id: newPaper.id,
+      userId: userId,
       title: newPaper.title,
       examYear: newPaper.examYear,
       subject: newPaper.subject,
       totalQuestions: newPaper.totalQuestions,
       pdfUrl: newPaper.pdfUrl,
     });
-  } catch {
-    // Memory store already holds the record
+  } catch (err) {
+    console.error("[PapersService] Error inserting paper into repository:", err);
   }
 
   return newPaper;
 }
 
-export async function deletePaperService(paperId: string): Promise<boolean> {
-  const exists = memoryPapers.some((p) => p.id === paperId);
-  memoryPapers = memoryPapers.filter((p) => p.id !== paperId);
+/**
+ * Service: Deletes a paper only if owned by the user, or if caller is an Admin
+ */
+export async function deletePaperService(
+  paperId: string,
+  authContext?: AuthContext | null
+): Promise<boolean> {
+  const isAdmin = authContext?.role === "admin";
+  const userId = authContext?.userId;
 
   try {
-    await db.delete(papersTable).where(eq(papersTable.id, paperId));
-  } catch {
-    // Memory store updated
+    const existing = await papersRepository.findById(paperId);
+
+    if (existing) {
+      const p = existing.paper;
+      // Normal user cannot delete another user's paper
+      if (!isAdmin && userId && p.userId && p.userId !== userId) {
+        console.warn(`[PapersService] User ${userId} unauthorized to delete paper ${paperId}`);
+        return false;
+      }
+
+      await papersRepository.deleteById(paperId);
+      memoryPapers = memoryPapers.filter((p) => p.id !== paperId);
+      return true;
+    }
+  } catch (err) {
+    console.error("[PapersService] Error deleting paper via repository:", err);
   }
 
+  const exists = memoryPapers.some((p) => p.id === paperId);
+  memoryPapers = memoryPapers.filter((p) => p.id !== paperId);
   return exists;
 }

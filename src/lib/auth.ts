@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { createAuthMiddleware, APIError } from "better-auth/api";
+import { admin } from "better-auth/plugins";
 import nodemailer from "nodemailer";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
@@ -115,9 +116,36 @@ export const auth = betterAuth({
       }
     },
   },
+  user: {
+    additionalFields: {
+      targetExam: {
+        type: "string",
+        required: false,
+        defaultValue: "GATE CSE 2025",
+        input: true,
+      },
+      targetScore: {
+        type: "string",
+        required: false,
+        defaultValue: "Top 100 Rank / 85+ Marks",
+        input: true,
+      },
+      examDate: {
+        type: "date",
+        required: false,
+        input: true,
+      },
+    },
+  },
   session: {
     expiresIn: 60 * 60 * 24 * 7, // 7 days
     updateAge: 60 * 60 * 24, // 1 day
   },
-  plugins: [nextCookies()],
+  plugins: [
+    nextCookies(),
+    admin({
+      defaultRole: "user",
+      adminRole: "admin",
+    }),
+  ],
 });

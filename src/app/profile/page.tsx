@@ -2,14 +2,15 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
-  Mail,
   Target,
   Database,
   Save,
   CheckCircle2,
   LogOut,
   LogIn,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,12 +21,37 @@ import { PageHeader } from "@/components/common/page-header";
 import { UserAvatar } from "@/components/common/user-avatar";
 
 export default function ProfilePage() {
+  const router = useRouter();
   const { data: session } = useSession();
   const [name, setName] = useState("Adnan");
   const [email, setEmail] = useState("adnan@solvedesk.app");
   const [examTarget, setExamTarget] = useState("GATE CSE 2025");
   const [targetScore, setTargetScore] = useState("Top 100 Rank / 85+ Marks");
   const [saved, setSaved] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
+
+  const handleSignOut = async () => {
+    try {
+      setIsSigningOut(true);
+      await signOut({
+        fetchOptions: {
+          onSuccess: () => {
+            // Hard replace to purge client-side session store, cache, and force clean proxy check
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+            window.location.replace("/login");
+          },
+        },
+      });
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.replace("/login");
+    } catch (err) {
+      console.error("Sign out error:", err);
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.replace("/login");
+    } finally {
+      setIsSigningOut(false);
+    }
+  };
 
   useEffect(() => {
     if (session?.user) {
@@ -48,15 +74,20 @@ export default function ProfilePage() {
           <Button
             variant="outline"
             size="xs"
-            onClick={() => signOut()}
-            className="gap-1 text-xs text-destructive hover:text-destructive"
+            onClick={handleSignOut}
+            disabled={isSigningOut}
+            className="gap-1 text-xs text-destructive hover:text-destructive cursor-pointer"
           >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>Sign Out</span>
+            {isSigningOut ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <LogOut className="w-3.5 h-3.5" />
+            )}
+            <span>{isSigningOut ? "Signing out..." : "Sign Out"}</span>
           </Button>
         ) : (
           <Link href="/login">
-            <Button size="xs" variant="outline" className="gap-1 text-xs">
+            <Button size="xs" variant="outline" className="gap-1 text-xs cursor-pointer">
               <LogIn className="w-3.5 h-3.5" />
               <span>Sign In</span>
             </Button>

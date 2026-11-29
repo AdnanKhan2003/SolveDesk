@@ -136,8 +136,14 @@ export function withErrorHandling<T = Record<string, string | string[]>>(
 
       // 2. Better Auth API errors
       if (isBetterAuthError(error)) {
+        const authStatus =
+          "statusCode" in error && typeof error.statusCode === "number"
+            ? error.statusCode
+            : "status" in error && typeof error.status === "number"
+            ? error.status
+            : BAD_REQUEST;
         return apiError(error.message, {
-          status: (error as any).statusCode || BAD_REQUEST,
+          status: authStatus,
         });
       }
 

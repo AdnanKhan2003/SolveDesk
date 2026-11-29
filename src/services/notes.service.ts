@@ -13,7 +13,7 @@ import { db } from "@/db";
 import { notes as notesTable, formulas as formulasTable } from "@/db/schema";
 import { eq } from "drizzle-orm";
 
-let memoryNotes: Record<string, NoteRecord> = { ...defaultNotes };
+const memoryNotes: Record<string, NoteRecord> = { ...defaultNotes };
 let memoryFormulas: FormulaRecord[] = [...defaultFormulas];
 
 export async function getNoteByQuestionService(

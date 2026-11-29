@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { apiClient } from "@/lib/axios";
+import { apiClient, ApiResponseEnvelope } from "@/lib/axios";
 import { PaperRecord, QuestionRecord } from "@/lib/store";
 import { CreatePaperInput } from "@/lib/validations/paper";
 import {
@@ -11,7 +11,7 @@ export function usePapersQuery() {
   return useQuery<PaperRecord[]>({
     queryKey: ["papers"],
     queryFn: async () => {
-      const res: any = await apiClient.get("/papers");
+      const res = await apiClient.get<unknown, ApiResponseEnvelope<PaperRecord[]>>("/papers");
       return res.data || [];
     },
   });
@@ -21,7 +21,7 @@ export function usePaperQuery(id: string) {
   return useQuery<PaperRecord>({
     queryKey: ["papers", id],
     queryFn: async () => {
-      const res: any = await apiClient.get(`/papers/${id}`);
+      const res = await apiClient.get<unknown, ApiResponseEnvelope<PaperRecord>>(`/papers/${id}`);
       return res.data;
     },
     enabled: !!id,
@@ -33,7 +33,7 @@ export function useCreatePaperMutation() {
 
   return useMutation({
     mutationFn: async (input: CreatePaperInput) => {
-      const res: any = await apiClient.post("/papers", input);
+      const res = await apiClient.post<unknown, ApiResponseEnvelope<PaperRecord>>("/papers", input);
       return res.data;
     },
     onSuccess: () => {
@@ -47,7 +47,7 @@ export function useDeletePaperMutation() {
 
   return useMutation({
     mutationFn: async (id: string) => {
-      const res: any = await apiClient.delete(`/papers/${id}`);
+      const res = await apiClient.delete<unknown, ApiResponseEnvelope<{ id: string }>>(`/papers/${id}`);
       return res.data;
     },
     onSuccess: () => {
@@ -60,7 +60,7 @@ export function useQuestionsQuery(paperId: string) {
   return useQuery<QuestionRecord[]>({
     queryKey: ["questions", paperId],
     queryFn: async () => {
-      const res: any = await apiClient.get(`/questions?paperId=${paperId}`);
+      const res = await apiClient.get<unknown, ApiResponseEnvelope<QuestionRecord[]>>(`/questions?paperId=${paperId}`);
       return res.data || [];
     },
     enabled: !!paperId,
@@ -72,8 +72,8 @@ export function useCreateQuestionMutation(paperId: string) {
 
   return useMutation({
     mutationFn: async (input: CreateQuestionInput) => {
-      const res: any = await apiClient.post("/questions", input);
-      return res.data as QuestionRecord;
+      const res = await apiClient.post<unknown, ApiResponseEnvelope<QuestionRecord>>("/questions", input);
+      return res.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["questions", paperId] });
@@ -93,7 +93,7 @@ export function useUpdateQuestionStatusMutation(paperId: string) {
       questionId: string;
       status: QuestionStatus;
     }) => {
-      const res: any = await apiClient.patch("/questions", {
+      const res = await apiClient.patch<unknown, ApiResponseEnvelope<QuestionRecord>>("/questions", {
         questionId,
         status,
       });

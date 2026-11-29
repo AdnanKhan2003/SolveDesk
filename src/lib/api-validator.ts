@@ -119,14 +119,14 @@ export async function validateJsonBody<T>(
   let parsedJson: unknown;
   try {
     parsedJson = JSON.parse(rawBodyText);
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const errorMessage =
+      err instanceof Error ? err.message : "Invalid JSON syntax";
     return {
       success: false,
       errorResponse: apiError("Syntactic error: Malformed JSON payload", {
         status: 400,
-        errors: [
-          { field: "body", message: err?.message || "Invalid JSON syntax" },
-        ],
+        errors: [{ field: "body", message: errorMessage }],
       }),
     };
   }

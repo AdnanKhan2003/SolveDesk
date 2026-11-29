@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { apiClient } from "@/lib/axios";
+import { apiClient, ApiResponseEnvelope } from "@/lib/axios";
 import { NoteRecord, FormulaRecord } from "@/lib/store";
 import {
   SaveNoteInput,
@@ -14,7 +14,7 @@ export function useNoteQuery(questionId: string, paperId: string) {
   return useQuery<NoteRecord>({
     queryKey: ["note", questionId, paperId],
     queryFn: async () => {
-      const res: any = await apiClient.get(
+      const res = await apiClient.get<unknown, ApiResponseEnvelope<NoteRecord>>(
         `/notes?questionId=${questionId}&paperId=${paperId}`
       );
       return res.data;
@@ -30,7 +30,7 @@ export function useNotesByPaperQuery(paperId: string, enabled: boolean = true) {
   return useQuery<NoteRecord[]>({
     queryKey: ["notes", paperId],
     queryFn: async () => {
-      const res: any = await apiClient.get(`/notes?paperId=${paperId}`);
+      const res = await apiClient.get<unknown, ApiResponseEnvelope<NoteRecord[]>>(`/notes?paperId=${paperId}`);
       return res.data || [];
     },
     enabled: !!paperId && enabled,
@@ -45,8 +45,8 @@ export function useSaveNoteMutation() {
 
   return useMutation({
     mutationFn: async (input: SaveNoteInput) => {
-      const res: any = await apiClient.post("/notes", input);
-      return res.data as NoteRecord;
+      const res = await apiClient.post<unknown, ApiResponseEnvelope<NoteRecord>>("/notes", input);
+      return res.data;
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({
@@ -65,8 +65,8 @@ export function useSaveLmrMutation() {
 
   return useMutation({
     mutationFn: async (input: SaveLmrInput) => {
-      const res: any = await apiClient.post("/notes", input);
-      return res.data as NoteRecord;
+      const res = await apiClient.post<unknown, ApiResponseEnvelope<NoteRecord>>("/notes", input);
+      return res.data;
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({
@@ -84,7 +84,7 @@ export function useFormulasQuery(paperId: string, enabled: boolean = true) {
   return useQuery<FormulaRecord[]>({
     queryKey: ["formulas", paperId],
     queryFn: async () => {
-      const res: any = await apiClient.get(`/formulas?paperId=${paperId}`);
+      const res = await apiClient.get<unknown, ApiResponseEnvelope<FormulaRecord[]>>(`/formulas?paperId=${paperId}`);
       return res.data || [];
     },
     enabled: !!paperId && enabled,
@@ -99,8 +99,8 @@ export function useSaveFormulaMutation(paperId: string) {
 
   return useMutation({
     mutationFn: async (input: SaveFormulaInput) => {
-      const res: any = await apiClient.post("/formulas", input);
-      return res.data as FormulaRecord;
+      const res = await apiClient.post<unknown, ApiResponseEnvelope<FormulaRecord>>("/formulas", input);
+      return res.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["formulas", paperId] });
@@ -116,7 +116,7 @@ export function useDeleteFormulaMutation(paperId: string) {
 
   return useMutation({
     mutationFn: async (id: string) => {
-      const res: any = await apiClient.delete(`/formulas?id=${id}`);
+      const res = await apiClient.delete<unknown, ApiResponseEnvelope<{ id: string }>>(`/formulas?id=${id}`);
       return res.data;
     },
     onSuccess: () => {

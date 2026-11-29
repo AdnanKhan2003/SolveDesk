@@ -1,48 +1,22 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import dynamic from "next/dynamic";
+import React, { useState } from "react";
 import { Loader2 } from "lucide-react";
-import { PageHeader } from "@/components/common/page-header";
-import { StatusBadge } from "@/components/common/status-badge";
-import { RevisionCheatSheetModal } from "@/components/workspace/revision-cheat-sheet-modal";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { setActiveQuestionId } from "@/store/slices/workspace-slice";
 import {
   usePaperQuery,
   useQuestionsQuery,
   useUpdateQuestionStatusMutation,
   useCreateQuestionMutation,
 } from "@/hooks/use-papers-query";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { setActiveQuestionId } from "@/store/slices/workspace-slice";
+import { PageHeader } from "@/components/common/page-header";
+import { StatusBadge } from "@/components/common/status-badge";
+import { RevisionCheatSheetModal } from "@/components/workspace/revision-cheat-sheet-modal";
+import { PdfPane } from "@/components/workspace/pdf-pane";
+import { NotesPane } from "@/components/workspace/notes-pane";
 import { QuestionRecord } from "@/lib/store";
 import { QuestionStatus } from "@/lib/validations/question";
-
-// Dynamic Code-Splitting for Heavy Workspace Panes
-const PdfPane = dynamic(
-  () => import("@/components/workspace/pdf-pane").then((mod) => mod.PdfPane),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="flex flex-col items-center justify-center h-full text-muted-foreground gap-2 bg-card/20">
-        <Loader2 className="w-6 h-6 animate-spin text-primary" />
-        <span className="text-xs">Loading PDF Canvas...</span>
-      </div>
-    ),
-  }
-);
-
-const NotesPane = dynamic(
-  () => import("@/components/workspace/notes-pane").then((mod) => mod.NotesPane),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="flex flex-col items-center justify-center h-full text-muted-foreground gap-2 bg-card/20">
-        <Loader2 className="w-6 h-6 animate-spin text-primary" />
-        <span className="text-xs">Loading Notes Editor...</span>
-      </div>
-    ),
-  }
-);
 
 interface PaperWorkspaceClientProps {
   paperId: string;
@@ -55,41 +29,28 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
   );
 
   const { data: paper, isLoading: paperLoading } = usePaperQuery(paperId);
-  const { data: serverQuestions = [], isLoading: questionsLoading, refetch: refetchQuestions } =
+  const { data: questions = [], isLoading: questionsLoading } =
     useQuestionsQuery(paperId);
   const updateStatusMutation = useUpdateQuestionStatusMutation(paperId);
   const createQuestionMutation = useCreateQuestionMutation(paperId);
 
-  const [questions, setQuestions] = useState<QuestionRecord[]>([]);
-  const [activeQuestion, setActiveQuestion] = useState<QuestionRecord | null>(null);
+  const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
 
-  // Sync server questions with local state
-  useEffect(() => {
-    if (serverQuestions.length > 0) {
-      setQuestions(serverQuestions);
-      if (!activeQuestion) {
-        setActiveQuestion(serverQuestions[0]);
-        dispatch(setActiveQuestionId(serverQuestions[0].id));
-      }
-    }
-  }, [serverQuestions, dispatch]);
+  const activeQuestion =
+    questions.find(
+      (q) => q.id === (selectedQuestionId ?? reduxActiveQuestionId)
+    ) ??
+    questions[0] ??
+    null;
 
   const handleSelectQuestion = (q: QuestionRecord) => {
-    setActiveQuestion(q);
+    setSelectedQuestionId(q.id);
     dispatch(setActiveQuestionId(q.id));
   };
 
   const handleUpdateStatus = async (status: QuestionStatus) => {
     if (!activeQuestion) return;
 
-    // Optimistic UI update
-    const updated = { ...activeQuestion, status };
-    setActiveQuestion(updated);
-    setQuestions((prev) =>
-      prev.map((q) => (q.id === activeQuestion.id ? updated : q))
-    );
-
-    // React Query Mutation via Axios
     await updateStatusMutation.mutateAsync({
       questionId: activeQuestion.id,
       status,
@@ -108,7 +69,6 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
       });
 
       if (newQuestion) {
-        setQuestions((prev) => [...prev, newQuestion]);
         handleSelectQuestion(newQuestion);
       }
     } catch (err) {

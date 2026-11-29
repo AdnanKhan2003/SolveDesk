@@ -67,8 +67,12 @@ function SignupForm() {
         router.push(callbackUrl);
         router.refresh();
       }
-    } catch (err: any) {
-      setAuthError(err?.message || "Failed to sign up. Please try again.");
+    } catch (err: unknown) {
+      setAuthError(
+        err instanceof Error
+          ? err.message
+          : "Failed to sign up. Please try again."
+      );
     }
   };
 

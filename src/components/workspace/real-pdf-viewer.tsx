@@ -8,18 +8,22 @@ import {
   ZoomOut,
   Crop,
   Upload,
-  FileText,
-  AlertCircle,
   Loader2,
-  RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/common/empty-state";
 import {
   getPdfFromStorage,
   savePdfToStorage,
 } from "@/lib/pdf-storage";
+
+type PdfDoc = {
+  numPages: number;
+  getPage: (pageNumber: number) => Promise<{
+    getViewport: (options: { scale: number }) => { width: number; height: number };
+    render: (context: unknown) => { promise: Promise<void>; cancel: () => void };
+  }>;
+};
 
 interface RealPdfViewerProps {
   paperId: string;
@@ -36,12 +40,11 @@ export function RealPdfViewer({
   onTotalPagesDetected,
   onSnipComplete,
 }: RealPdfViewerProps) {
-  const [pdfDoc, setPdfDoc] = useState<any>(null);
+  const [pdfDoc, setPdfDoc] = useState<PdfDoc | null>(null);
   const [totalPages, setTotalPages] = useState<number>(1);
   const [zoom, setZoom] = useState<number>(110);
   const [loading, setLoading] = useState<boolean>(true);
   const [rendering, setRendering] = useState<boolean>(false);
-  const [pdfFileName, setPdfFileName] = useState<string | null>(null);
   const [hasPdf, setHasPdf] = useState<boolean>(false);
   const [isSnipMode, setIsSnipMode] = useState<boolean>(false);
 
@@ -71,10 +74,9 @@ export function RealPdfViewer({
         });
         const doc = await loadingTask.promise;
 
-        setPdfDoc(doc);
+        setPdfDoc(doc as unknown as PdfDoc);
         setTotalPages(doc.numPages);
         onTotalPagesDetected(doc.numPages);
-        setPdfFileName(fileName);
         setHasPdf(true);
       } catch (err) {
         console.error("Failed to load PDF with pdfjs:", err);
@@ -118,16 +120,18 @@ export function RealPdfViewer({
 
   // 2. Render Page onto Canvas whenever page or zoom changes
   useEffect(() => {
-    if (!pdfDoc || !canvasRef.current) return;
+    const doc = pdfDoc;
+    if (!doc || !canvasRef.current) return;
 
-    let activeRenderTask: any = null;
+    let activeRenderTask: { cancel: () => void; promise: Promise<void> } | null = null;
     let isCurrent = true;
 
     async function renderPage() {
+      if (!doc || !canvasRef.current) return;
       setRendering(true);
       try {
-        const safePageNum = Math.min(Math.max(1, currentPage), pdfDoc.numPages);
-        const page = await pdfDoc.getPage(safePageNum);
+        const safePageNum = Math.min(Math.max(1, currentPage), doc.numPages);
+        const page = await doc.getPage(safePageNum);
 
         if (!isCurrent || !canvasRef.current) return;
 
@@ -156,8 +160,11 @@ export function RealPdfViewer({
 
         activeRenderTask = page.render(renderContext);
         await activeRenderTask.promise;
-      } catch (err: any) {
-        if (err?.name !== "RenderingCancelledException") {
+      } catch (err: unknown) {
+        if (
+          err instanceof Error &&
+          err.name !== "RenderingCancelledException"
+        ) {
           console.error("PDF render error:", err);
         }
       } finally {

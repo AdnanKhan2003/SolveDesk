@@ -26,7 +26,7 @@ export async function getQuestionsByPaperService(
         pageNumber: q.pageNumber,
         promptText: q.promptText || "",
         status: (q.status as QuestionStatus) || "unattempted",
-        snipCoords: (q.snipCoords as any) || undefined,
+        snipCoords: q.snipCoords || undefined,
       }));
     }
   } catch {

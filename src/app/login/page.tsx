@@ -53,8 +53,12 @@ function LoginForm() {
         router.push(callbackUrl);
         router.refresh();
       }
-    } catch (err: any) {
-      setAuthError(err?.message || "Failed to sign in. Please try again.");
+    } catch (err: unknown) {
+      setAuthError(
+        err instanceof Error
+          ? err.message
+          : "Failed to sign in. Please try again."
+      );
     }
   };
 
@@ -94,7 +98,15 @@ function LoginForm() {
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-medium block">Password</label>
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-medium block">Password</label>
+              <Link
+                href="/forgot-password"
+                className="text-[11px] text-primary hover:underline font-medium cursor-pointer"
+              >
+                Forgot password?
+              </Link>
+            </div>
             <div className="relative">
               <Lock className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <Input

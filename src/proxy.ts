@@ -1,22 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getSessionCookie } from "better-auth/cookies";
 import { apiError } from "@/lib/api-response";
 import { UNAUTHORIZED } from "@/constants/http";
 
-/**
- * Retrieves the Better Auth session token directly from NextRequest cookies.
- */
-function getAuthSessionToken(request: NextRequest): string | null {
-  return (
-    request.cookies.get("__Secure-better-auth.session_token")?.value ||
-    request.cookies.get("better-auth.session_token")?.value ||
-    request.cookies.get("__Secure-better-auth-session_token")?.value ||
-    request.cookies.get("better-auth-session_token")?.value ||
-    null
-  );
-}
-
 export async function proxy(request: NextRequest) {
-  const sessionToken = getAuthSessionToken(request);
+  const sessionToken = getSessionCookie(request);
   const { pathname } = request.nextUrl;
 
   // 1. Root page "/" handling
@@ -29,7 +17,10 @@ export async function proxy(request: NextRequest) {
 
   // 2. Auth routes: redirect already-logged-in users to /papers
   const isAuthPage =
-    pathname.startsWith("/login") || pathname.startsWith("/signup");
+    pathname.startsWith("/login") ||
+    pathname.startsWith("/signup") ||
+    pathname.startsWith("/forgot-password") ||
+    pathname.startsWith("/reset-password");
   if (sessionToken && isAuthPage) {
     return NextResponse.redirect(new URL("/papers", request.url));
   }
@@ -67,5 +58,7 @@ export const config = {
     "/api/v1/:path*",
     "/login",
     "/signup",
+    "/forgot-password",
+    "/reset-password",
   ],
 };

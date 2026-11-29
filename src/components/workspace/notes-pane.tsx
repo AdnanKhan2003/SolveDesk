@@ -73,18 +73,16 @@ export function NotesPane({
   const saveFormulaMutation = useSaveFormulaMutation(paperId);
   const deleteFormulaMutation = useDeleteFormulaMutation(paperId);
 
-  // Sync state when active note data arrives
-  useEffect(() => {
-    if (noteData) {
-      setSolutionMarkdown(noteData.solutionMarkdown || "");
-      setLmrMarkdown(noteData.lmrMarkdown || "");
-      setIsSaved(true);
-    } else {
-      setSolutionMarkdown("");
-      setLmrMarkdown("");
-      setIsSaved(true);
-    }
-  }, [noteData, questionId]);
+  // Adjust state during render when question or loaded note data changes (React recommended pattern)
+  const [prevSyncKey, setPrevSyncKey] = useState<string>("");
+  const currentSyncKey = `${questionId}:${noteData?.solutionMarkdown ?? ""}:${noteData?.lmrMarkdown ?? ""}`;
+
+  if (currentSyncKey !== prevSyncKey) {
+    setPrevSyncKey(currentSyncKey);
+    setSolutionMarkdown(noteData?.solutionMarkdown || "");
+    setLmrMarkdown(noteData?.lmrMarkdown || "");
+    setIsSaved(true);
+  }
 
   if (!activeQuestion) {
     return (

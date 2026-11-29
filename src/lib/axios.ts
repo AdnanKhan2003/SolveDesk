@@ -1,5 +1,12 @@
 import axios from "axios";
 
+export interface ApiResponseEnvelope<T> {
+  success: boolean;
+  message: string;
+  data: T;
+  errors: Array<{ field: string; message: string }> | null;
+}
+
 export const apiClient = axios.create({
   baseURL: "/api/v1",
   timeout: 15000,

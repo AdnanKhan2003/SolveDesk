@@ -1,8 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   FileText,
@@ -11,6 +11,7 @@ import {
   Settings,
   LogOut,
   LogIn,
+  Loader2,
 } from "lucide-react";
 import { useSidebar, SidebarTrigger } from "@/components/ui/sidebar";
 import { useSession, signOut } from "@/lib/auth-client";
@@ -25,11 +26,41 @@ import { cn } from "cn";
 
 export function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
   const { open, toggleSidebar } = useSidebar();
+  const { data: session } = useSession();
+  const [isSigningOut, setIsSigningOut] = useState(false);
+
+  const handleSignOut = async () => {
+    try {
+      setIsSigningOut(true);
+      await signOut({
+        fetchOptions: {
+          onSuccess: () => {
+            // Hard replace to purge client-side session store, cache, and force clean proxy check
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+            window.location.replace("/login");
+          },
+        },
+      });
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.replace("/login");
+    } catch (err) {
+      console.error("Sign out error:", err);
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.replace("/login");
+    } finally {
+      setIsSigningOut(false);
+    }
+  };
 
   if (pathname === "/login" || pathname === "/signup") {
     return null;
   }
+
+  const isAuthenticated = !!session?.user;
+  const userName = session?.user?.name || "Adnan";
+  const userSubtitle = session?.user?.email || "GATE 2025 Aspirant";
 
   const navItems = [
     {
@@ -56,7 +87,7 @@ export function Sidebar() {
         open ? "w-64" : "w-[68px]"
       )}
     >
-      {/* Brand Header - Exact h-14 height & text-xs font-bold to align seamlessly with page headers */}
+      {/* Brand Header */}
       <div>
         <div
           className={cn(
@@ -89,7 +120,7 @@ export function Sidebar() {
                     variant="ghost"
                     size="icon-xs"
                     onClick={toggleSidebar}
-                    className="text-primary hover:bg-primary/10 rounded-md h-8 w-8"
+                    className="text-primary hover:bg-primary/10 rounded-md h-8 w-8 cursor-pointer"
                   />
                 }
               >
@@ -118,7 +149,7 @@ export function Sidebar() {
                       <Link
                         href={item.href}
                         className={cn(
-                          "flex items-center justify-center p-2.5 rounded-lg text-xs font-medium transition-colors w-full",
+                          "flex items-center justify-center p-2.5 rounded-lg text-xs font-medium transition-colors w-full cursor-pointer",
                           isActive
                             ? "bg-primary text-primary-foreground shadow-sm"
                             : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
@@ -140,7 +171,7 @@ export function Sidebar() {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors",
+                  "flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer",
                   isActive
                     ? "bg-primary text-primary-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
@@ -161,94 +192,112 @@ export function Sidebar() {
           open ? "p-3" : "p-2"
         )}
       >
-        {(() => {
-          const { data: session } = useSession();
-          const isAuthenticated = !!session?.user;
-          const userName = session?.user?.name || "Adnan";
-          const userSubtitle = session?.user?.email || "GATE 2025 Aspirant";
-
-          if (open) {
-            return (
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 overflow-hidden">
-                  <UserAvatar name={userName} email={userSubtitle} size="sm" />
-                  <div className="truncate">
-                    <div className="text-xs font-semibold text-foreground truncate">
-                      {userName}
-                    </div>
-                    <div className="text-[10px] text-muted-foreground font-mono truncate">
-                      {userSubtitle}
-                    </div>
-                  </div>
+        {open ? (
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 overflow-hidden">
+              <UserAvatar name={userName} email={userSubtitle} size="sm" />
+              <div className="truncate">
+                <div className="text-xs font-semibold text-foreground truncate">
+                  {userName}
                 </div>
+                <div className="text-[10px] text-muted-foreground font-mono truncate">
+                  {userSubtitle}
+                </div>
+              </div>
+            </div>
 
-                <div className="flex items-center gap-1 shrink-0">
-                  {isAuthenticated ? (
+            <div className="flex items-center gap-1 shrink-0">
+              {isAuthenticated ? (
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={handleSignOut}
+                  disabled={isSigningOut}
+                  className="text-muted-foreground hover:text-destructive h-7 w-7 rounded-md cursor-pointer"
+                  title={isSigningOut ? "Signing out..." : "Sign Out"}
+                >
+                  {isSigningOut ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <LogOut className="w-3.5 h-3.5" />
+                  )}
+                </Button>
+              ) : (
+                <Link
+                  href="/login"
+                  className="text-muted-foreground hover:text-primary p-1.5 rounded-md hover:bg-muted transition-colors cursor-pointer"
+                  title="Sign In"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                </Link>
+              )}
+              <Link
+                href="/profile"
+                className="text-muted-foreground hover:text-foreground p-1.5 rounded-md hover:bg-muted transition-colors cursor-pointer"
+                title="Settings & Profile"
+              >
+                <Settings className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center gap-2">
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Link
+                    href={isAuthenticated ? "/profile" : "/login"}
+                    className="hover:scale-105 transition-transform cursor-pointer"
+                  />
+                }
+              >
+                <UserAvatar name={userName} email={userSubtitle} size="md" />
+              </TooltipTrigger>
+              <TooltipContent side="right" className="text-xs">
+                {userName} ({userSubtitle})
+              </TooltipContent>
+            </Tooltip>
+            {isAuthenticated && (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
                     <Button
                       variant="ghost"
                       size="icon-xs"
-                      onClick={() => signOut()}
-                      className="text-muted-foreground hover:text-destructive h-7 w-7 rounded-md"
-                      title="Sign Out"
-                    >
-                      <LogOut className="w-3.5 h-3.5" />
-                    </Button>
+                      onClick={handleSignOut}
+                      disabled={isSigningOut}
+                      className="text-muted-foreground hover:text-destructive p-1.5 rounded-md hover:bg-muted transition-colors cursor-pointer"
+                    />
+                  }
+                >
+                  {isSigningOut ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   ) : (
-                    <Link
-                      href="/login"
-                      className="text-muted-foreground hover:text-primary p-1.5 rounded-md hover:bg-muted transition-colors"
-                      title="Sign In"
-                    >
-                      <LogIn className="w-3.5 h-3.5" />
-                    </Link>
+                    <LogOut className="w-3.5 h-3.5" />
                   )}
+                </TooltipTrigger>
+                <TooltipContent side="right" className="text-xs">
+                  {isSigningOut ? "Signing out..." : "Sign Out"}
+                </TooltipContent>
+              </Tooltip>
+            )}
+            <Tooltip>
+              <TooltipTrigger
+                render={
                   <Link
                     href="/profile"
-                    className="text-muted-foreground hover:text-foreground p-1.5 rounded-md hover:bg-muted transition-colors"
-                    title="Settings & Profile"
-                  >
-                    <Settings className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-              </div>
-            );
-          }
-
-          return (
-            <div className="flex flex-col items-center gap-2">
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Link
-                      href={isAuthenticated ? "/profile" : "/login"}
-                      className="hover:scale-105 transition-transform"
-                    />
-                  }
-                >
-                  <UserAvatar name={userName} email={userSubtitle} size="md" />
-                </TooltipTrigger>
-                <TooltipContent side="right" className="text-xs">
-                  {userName} ({userSubtitle})
-                </TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Link
-                      href="/profile"
-                      className="text-muted-foreground hover:text-foreground p-1.5 rounded-md hover:bg-muted transition-colors"
-                    />
-                  }
-                >
-                  <Settings className="w-3.5 h-3.5" />
-                </TooltipTrigger>
-                <TooltipContent side="right" className="text-xs">
-                  Settings & Profile
-                </TooltipContent>
-              </Tooltip>
-            </div>
-          );
-        })()}
+                    className="text-muted-foreground hover:text-foreground p-1.5 rounded-md hover:bg-muted transition-colors cursor-pointer"
+                  />
+                }
+              >
+                <Settings className="w-3.5 h-3.5" />
+              </TooltipTrigger>
+              <TooltipContent side="right" className="text-xs">
+                Settings & Profile
+              </TooltipContent>
+            </Tooltip>
+          </div>
+        )}
       </div>
     </aside>
   );

@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { apiLimiter } from "@/lib/rate-limit";
+import { apiLimiter, rateLimitExceededResponse } from "@/lib/rate-limit";
 import { apiResponse, apiError } from "@/lib/api-response";
 import {
   validateJsonBody,
@@ -18,12 +18,13 @@ import {
   saveLmrService,
 } from "@/services/notes.service";
 import { withErrorHandling } from "@/lib/with-error-handling";
+import { BAD_REQUEST, OK } from "@/constants/http-status";
 
 export const GET = withErrorHandling(async (request: NextRequest) => {
   const ip = request.headers.get("x-forwarded-for") || "127.0.0.1";
   const rate = await apiLimiter.check(ip, 120);
   if (!rate.success) {
-    return apiError("Too many requests.", { status: 429 });
+    return rateLimitExceededResponse(rate.reset);
   }
 
   // 13-layer Query Validation
@@ -36,16 +37,16 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
 
   if (questionId) {
     const note = await getNoteByQuestionService(questionId, paperId);
-    return apiResponse(note, { message: "Note retrieved successfully" });
+    return apiResponse(note, { status: OK, message: "Note retrieved successfully" });
   }
 
   if (paperId) {
     const notes = await getNotesByPaperService(paperId);
-    return apiResponse(notes, { message: "Notes retrieved successfully" });
+    return apiResponse(notes, { status: OK, message: "Notes retrieved successfully" });
   }
 
   return apiError("Either questionId or paperId query parameter must be provided", {
-    status: 400,
+    status: BAD_REQUEST,
   });
 });
 
@@ -55,7 +56,7 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
   const ip = request.headers.get("x-forwarded-for") || "127.0.0.1";
   const rate = await apiLimiter.check(ip, 60);
   if (!rate.success) {
-    return apiError("Too many requests.", { status: 429 });
+    return rateLimitExceededResponse(rate.reset);
   }
 
   // 13-layer Body Validation (Transport, Size, Syntactic JSON, Strict Schema, Sanitization)
@@ -68,11 +69,12 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
 
   if ("lmrMarkdown" in payload) {
     const saved = await saveLmrService(payload);
-    return apiResponse(saved, { message: "LMR notes saved successfully" });
+    return apiResponse(saved, { status: OK, message: "LMR notes saved successfully" });
   }
 
   const saved = await saveNoteService(payload);
   return apiResponse(saved, {
+    status: OK,
     message: "Solution notes saved successfully",
   });
 });

@@ -1,8 +1,10 @@
 export const OK = 200;
 export const CREATED = 201;
 export const NO_CONTENT = 204;
+export const TEMPORARY_REDIRECT = 307;
 export const BAD_REQUEST = 400;
 export const UNAUTHORIZED = 401;
+export const PAYMENT_REQUIRED = 402;
 export const FORBIDDEN = 403;
 export const NOT_FOUND = 404;
 export const CONFLICT = 409;
@@ -11,3 +13,29 @@ export const UNSUPPORTED_MEDIA_TYPE = 415;
 export const UNPROCESSABLE_CONTENT = 422;
 export const TOO_MANY_REQUESTS = 429;
 export const INTERNAL_SERVER_ERROR = 500;
+export const BAD_GATEWAY = 502;
+export const SERVICE_UNAVAILABLE = 503;
+export const GATEWAY_TIMEOUT = 504;
+
+export const HTTP_STATUS = {
+  OK,
+  CREATED,
+  NO_CONTENT,
+  TEMPORARY_REDIRECT,
+  BAD_REQUEST,
+  UNAUTHORIZED,
+  PAYMENT_REQUIRED,
+  FORBIDDEN,
+  NOT_FOUND,
+  CONFLICT,
+  PAYLOAD_TOO_LARGE,
+  UNSUPPORTED_MEDIA_TYPE,
+  UNPROCESSABLE_CONTENT,
+  TOO_MANY_REQUESTS,
+  INTERNAL_SERVER_ERROR,
+  BAD_GATEWAY,
+  SERVICE_UNAVAILABLE,
+  GATEWAY_TIMEOUT,
+} as const;
+
+export type HttpStatusCode = (typeof HTTP_STATUS)[keyof typeof HTTP_STATUS];

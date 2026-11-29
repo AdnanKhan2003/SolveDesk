@@ -1,3 +1,6 @@
+import { apiError } from "@/lib/api-response";
+import { TOO_MANY_REQUESTS } from "@/constants/http";
+
 /**
  * In-Memory Token Bucket / Sliding Window Rate Limiter
  * Suitable for Next.js API route protection and edge execution.
@@ -17,7 +20,15 @@ export function rateLimit(options: RateLimitConfig) {
   const tokenCache = new Map<string, RateLimitTracker>();
 
   return {
-    check: async (token: string, limit: number): Promise<{ success: boolean; limit: number; remaining: number; reset: number }> => {
+    check: async (
+      token: string,
+      limit: number
+    ): Promise<{
+      success: boolean;
+      limit: number;
+      remaining: number;
+      reset: number;
+    }> => {
       const now = Date.now();
       const tracker = tokenCache.get(token);
 
@@ -61,6 +72,23 @@ export function rateLimit(options: RateLimitConfig) {
       };
     },
   };
+}
+
+/**
+ * Standardized rate limit error response with uniform message, status, and Retry-After header.
+ */
+export function rateLimitExceededResponse(resetTimestamp?: number): Response {
+  const retryAfter = resetTimestamp
+    ? Math.max(1, resetTimestamp - Math.floor(Date.now() / 1000))
+    : 60;
+
+  const res = apiError("Too many requests. Please slow down.", {
+    status: TOO_MANY_REQUESTS,
+    errors: [{ field: "rateLimit", message: "Rate limit exceeded" }],
+  });
+
+  res.headers.set("Retry-After", String(retryAfter));
+  return res;
 }
 
 // Global default limiter: 60 requests per minute per IP

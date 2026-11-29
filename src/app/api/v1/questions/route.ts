@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { apiLimiter } from "@/lib/rate-limit";
+import { apiLimiter, rateLimitExceededResponse } from "@/lib/rate-limit";
 import { apiResponse, apiError } from "@/lib/api-response";
 import {
   validateJsonBody,
@@ -16,12 +16,17 @@ import {
   createQuestionService,
 } from "@/services/questions.service";
 import { withErrorHandling } from "@/lib/with-error-handling";
+import {
+  CREATED,
+  NOT_FOUND,
+  OK,
+} from "@/constants/http-status";
 
 export const GET = withErrorHandling(async (request: NextRequest) => {
   const ip = request.headers.get("x-forwarded-for") || "127.0.0.1";
   const rate = await apiLimiter.check(ip, 120);
   if (!rate.success) {
-    return apiError("Too many requests.", { status: 429 });
+    return rateLimitExceededResponse(rate.reset);
   }
 
   // 13-layer Query Validation
@@ -34,6 +39,7 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
   const questions = await getQuestionsByPaperService(paperId);
 
   return apiResponse(questions, {
+    status: OK,
     message: "Questions retrieved successfully",
   });
 });
@@ -42,7 +48,7 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
   const ip = request.headers.get("x-forwarded-for") || "127.0.0.1";
   const rate = await apiLimiter.check(ip, 60);
   if (!rate.success) {
-    return apiError("Too many requests.", { status: 429 });
+    return rateLimitExceededResponse(rate.reset);
   }
 
   // 13-layer Body Validation for Question Creation (e.g. Snipping)
@@ -53,7 +59,7 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
 
   const newQuestion = await createQuestionService(bodyResult.data);
   return apiResponse(newQuestion, {
-    status: 201,
+    status: CREATED,
     message: "Question recorded successfully",
   });
 });
@@ -62,7 +68,7 @@ export const PATCH = withErrorHandling(async (request: NextRequest) => {
   const ip = request.headers.get("x-forwarded-for") || "127.0.0.1";
   const rate = await apiLimiter.check(ip, 60);
   if (!rate.success) {
-    return apiError("Too many requests.", { status: 429 });
+    return rateLimitExceededResponse(rate.reset);
   }
 
   // 13-layer Body Validation
@@ -75,11 +81,12 @@ export const PATCH = withErrorHandling(async (request: NextRequest) => {
   const updated = await updateQuestionStatusService(questionId, status);
   if (!updated) {
     return apiError(`Question with ID "${questionId}" does not exist`, {
-      status: 404,
+      status: NOT_FOUND,
     });
   }
 
   return apiResponse(updated, {
+    status: OK,
     message: "Question status updated successfully",
   });
 });

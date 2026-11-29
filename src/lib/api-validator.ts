@@ -1,6 +1,11 @@
 import { NextRequest } from "next/server";
 import { ZodSchema } from "zod";
 import { apiError, formatZodErrors } from "@/lib/api-response";
+import {
+  BAD_REQUEST,
+  PAYLOAD_TOO_LARGE,
+  UNSUPPORTED_MEDIA_TYPE,
+} from "@/constants/http-status";
 
 const DEFAULT_MAX_BODY_BYTES = 2 * 1024 * 1024; // 2 Megabytes
 
@@ -42,7 +47,7 @@ export function validateTransport(
         errorResponse: apiError(
           "Unsupported Media Type: Content-Type must be application/json",
           {
-            status: 415,
+            status: UNSUPPORTED_MEDIA_TYPE,
             errors: [
               {
                 field: "headers.content-type",
@@ -62,7 +67,7 @@ export function validateTransport(
             maxBytes / (1024 * 1024)
           )}MB`,
           {
-            status: 413,
+            status: PAYLOAD_TOO_LARGE,
             errors: [
               {
                 field: "headers.content-length",
@@ -100,7 +105,7 @@ export async function validateJsonBody<T>(
     return {
       success: false,
       errorResponse: apiError("Unable to read request payload stream", {
-        status: 400,
+        status: BAD_REQUEST,
         errors: [{ field: "body", message: "Failed to read request stream" }],
       }),
     };
@@ -110,7 +115,7 @@ export async function validateJsonBody<T>(
     return {
       success: false,
       errorResponse: apiError("Request body cannot be empty", {
-        status: 400,
+        status: BAD_REQUEST,
         errors: [{ field: "body", message: "Expected a JSON payload" }],
       }),
     };
@@ -125,7 +130,7 @@ export async function validateJsonBody<T>(
     return {
       success: false,
       errorResponse: apiError("Syntactic error: Malformed JSON payload", {
-        status: 400,
+        status: BAD_REQUEST,
         errors: [{ field: "body", message: errorMessage }],
       }),
     };
@@ -139,7 +144,7 @@ export async function validateJsonBody<T>(
     return {
       success: false,
       errorResponse: apiError("Schema validation failed", {
-        status: 400,
+        status: BAD_REQUEST,
         errors: formatZodErrors(result.error),
       }),
     };
@@ -169,7 +174,7 @@ export function validateQueryParams<T>(
     return {
       success: false,
       errorResponse: apiError("Invalid query parameters", {
-        status: 400,
+        status: BAD_REQUEST,
         errors: formatZodErrors(result.error),
       }),
     };
@@ -192,7 +197,7 @@ export function validatePathParams<T>(
     return {
       success: false,
       errorResponse: apiError("Invalid route path parameter", {
-        status: 400,
+        status: BAD_REQUEST,
         errors: formatZodErrors(result.error),
       }),
     };

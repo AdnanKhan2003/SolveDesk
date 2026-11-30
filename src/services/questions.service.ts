@@ -4,6 +4,11 @@ import {
 } from "@/lib/validations/question";
 import { defaultQuestions, QuestionRecord } from "@/lib/store";
 import { questionsRepository } from "@/repositories/questions.repository";
+import type { AuthContext } from "@/lib/auth-session";
+import {
+  requirePaperAccess,
+  requireQuestionAccess,
+} from "@/services/access.service";
 
 let memoryQuestions: QuestionRecord[] = [...defaultQuestions];
 
@@ -11,8 +16,11 @@ let memoryQuestions: QuestionRecord[] = [...defaultQuestions];
  * Service: Retrieves questions for a specific paper with fallback resolution
  */
 export async function getQuestionsByPaperService(
-  paperId: string
+  paperId: string,
+  auth: AuthContext
 ): Promise<QuestionRecord[]> {
+  await requirePaperAccess(paperId, auth);
+
   try {
     const dbQuestions = await questionsRepository.findByPaperId(paperId);
 
@@ -52,8 +60,11 @@ export async function getQuestionsByPaperService(
  */
 export async function updateQuestionStatusService(
   questionId: string,
-  status: QuestionStatus
+  status: QuestionStatus,
+  auth: AuthContext
 ): Promise<QuestionRecord | null> {
+  await requireQuestionAccess(questionId, auth);
+
   let updatedRecord: QuestionRecord | null = null;
   const questionIndex = memoryQuestions.findIndex((q) => q.id === questionId);
 
@@ -91,8 +102,11 @@ export async function updateQuestionStatusService(
  * Service: Creates a new question (e.g. from snipping)
  */
 export async function createQuestionService(
-  input: CreateQuestionInput
+  input: CreateQuestionInput,
+  auth: AuthContext
 ): Promise<QuestionRecord> {
+  await requirePaperAccess(input.paperId, auth);
+
   const newQuestion: QuestionRecord = {
     id: `q-${Date.now()}`,
     paperId: input.paperId,

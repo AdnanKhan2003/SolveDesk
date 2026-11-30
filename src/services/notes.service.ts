@@ -10,6 +10,12 @@ import {
   FormulaRecord,
 } from "@/lib/store";
 import { notesRepository } from "@/repositories/notes.repository";
+import type { AuthContext } from "@/lib/auth-session";
+import {
+  requireFormulaAccess,
+  requirePaperAccess,
+  requireQuestionAccess,
+} from "@/services/access.service";
 
 const memoryNotes: Record<string, NoteRecord> = { ...defaultNotes };
 let memoryFormulas: FormulaRecord[] = [...defaultFormulas];
@@ -19,8 +25,11 @@ let memoryFormulas: FormulaRecord[] = [...defaultFormulas];
  */
 export async function getNoteByQuestionService(
   questionId: string,
-  paperId: string = ""
+  paperId: string,
+  auth: AuthContext
 ): Promise<NoteRecord> {
+  await requireQuestionAccess(questionId, auth, paperId || undefined);
+
   try {
     const dbNote = await notesRepository.findNoteByQuestionId(questionId);
 
@@ -59,8 +68,11 @@ export async function getNoteByQuestionService(
  * Service: Retrieves all notes for a specific paper
  */
 export async function getNotesByPaperService(
-  paperId: string
+  paperId: string,
+  auth: AuthContext
 ): Promise<NoteRecord[]> {
+  await requirePaperAccess(paperId, auth);
+
   try {
     const dbNotes = await notesRepository.findNotesByPaperId(paperId);
 
@@ -85,8 +97,11 @@ export async function getNotesByPaperService(
  * Service: Saves solution notes for a question
  */
 export async function saveNoteService(
-  input: SaveNoteInput
+  input: SaveNoteInput,
+  auth: AuthContext
 ): Promise<NoteRecord> {
+  await requireQuestionAccess(input.questionId, auth, input.paperId);
+
   const { questionId, paperId, solutionMarkdown } = input;
   const existing = memoryNotes[questionId] || {
     id: `note-${Date.now()}`,
@@ -124,8 +139,11 @@ export async function saveNoteService(
  * Service: Saves Last-Minute Revision (LMR) notes for a question
  */
 export async function saveLmrService(
-  input: SaveLmrInput
+  input: SaveLmrInput,
+  auth: AuthContext
 ): Promise<NoteRecord> {
+  await requireQuestionAccess(input.questionId, auth, input.paperId);
+
   const { questionId, paperId, lmrMarkdown } = input;
   const existing = memoryNotes[questionId] || {
     id: `note-${Date.now()}`,
@@ -163,8 +181,11 @@ export async function saveLmrService(
  * Service: Retrieves all pinned formulas for a paper
  */
 export async function getFormulasByPaperService(
-  paperId: string
+  paperId: string,
+  auth: AuthContext
 ): Promise<FormulaRecord[]> {
+  await requirePaperAccess(paperId, auth);
+
   try {
     const dbFormulas = await notesRepository.findFormulasByPaperId(paperId);
 
@@ -189,8 +210,14 @@ export async function getFormulasByPaperService(
  * Service: Pins a new formula to a paper
  */
 export async function saveFormulaService(
-  input: SaveFormulaInput
+  input: SaveFormulaInput,
+  auth: AuthContext
 ): Promise<FormulaRecord> {
+  await requirePaperAccess(input.paperId, auth);
+  if (input.questionId) {
+    await requireQuestionAccess(input.questionId, auth, input.paperId);
+  }
+
   const newFormula: FormulaRecord = {
     id: `formula-${Date.now()}`,
     paperId: input.paperId,
@@ -221,15 +248,11 @@ export async function saveFormulaService(
 /**
  * Service: Deletes a pinned formula
  */
-export async function deleteFormulaService(id: string): Promise<boolean> {
-  const exists = memoryFormulas.some((f) => f.id === id);
+export async function deleteFormulaService(
+  id: string,
+  auth: AuthContext
+): Promise<void> {
+  await requireFormulaAccess(id, auth);
+  await notesRepository.deleteFormulaById(id);
   memoryFormulas = memoryFormulas.filter((f) => f.id !== id);
-
-  try {
-    await notesRepository.deleteFormulaById(id);
-  } catch (err) {
-    console.error("[NotesService] Error deleting formula from repository:", err);
-  }
-
-  return exists;
 }

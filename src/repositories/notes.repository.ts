@@ -1,5 +1,9 @@
 import { db } from "@/db";
-import { notes as notesTable, formulas as formulasTable } from "@/db/schema";
+import {
+  notes as notesTable,
+  formulas as formulasTable,
+  papers as papersTable,
+} from "@/db/schema";
 import { eq } from "drizzle-orm";
 
 export type NoteRow = typeof notesTable.$inferSelect;
@@ -148,6 +152,22 @@ export const notesRepository = {
       .returning();
 
     return result[0];
+  },
+
+  /**
+   * Retrieves a formula together with the user ID that owns its paper
+   */
+  async findFormulaWithOwner(
+    id: string
+  ): Promise<{ formula: FormulaRow; ownerId: string | null } | null> {
+    const rows = await db
+      .select({ formula: formulasTable, ownerId: papersTable.userId })
+      .from(formulasTable)
+      .innerJoin(papersTable, eq(formulasTable.paperId, papersTable.id))
+      .where(eq(formulasTable.id, id))
+      .limit(1);
+
+    return rows[0] ?? null;
   },
 
   /**

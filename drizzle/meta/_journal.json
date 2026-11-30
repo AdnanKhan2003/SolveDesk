@@ -15,6 +15,13 @@
       "when": 1795944442818,
       "tag": "0001_demonic_stephen_strange",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796030578589,
+      "tag": "0002_perfect_ironclad",
+      "breakpoints": true
     }
   ]
 }

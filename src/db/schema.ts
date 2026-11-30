@@ -170,7 +170,21 @@ export const formulas = pgTable(
 );
 
 // ==========================================
-// 3. Table Relations
+// 3. Infrastructure Tables
+// ==========================================
+
+/**
+ * Fixed-window API rate limit counters, shared by all app instances.
+ * One row per (bucket, subject) — e.g. key "notes:POST:<userId>" — so size stays bounded.
+ */
+export const rateLimits = pgTable("rate_limits", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull(),
+  windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+});
+
+// ==========================================
+// 4. Table Relations
 // ==========================================
 
 export const paperRelations = relations(papers, ({ many }) => ({

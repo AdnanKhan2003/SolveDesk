@@ -1,5 +1,5 @@
 import { db } from "@/db";
-import { questions as questionsTable } from "@/db/schema";
+import { questions as questionsTable, papers as papersTable } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { QuestionStatus } from "@/lib/validations/question";
 
@@ -40,6 +40,22 @@ export const questionsRepository = {
       .limit(1);
 
     return rows && rows.length > 0 ? rows[0] : null;
+  },
+
+  /**
+   * Retrieves a question together with the user ID that owns its paper
+   */
+  async findWithOwner(
+    questionId: string
+  ): Promise<{ question: QuestionRow; ownerId: string | null } | null> {
+    const rows = await db
+      .select({ question: questionsTable, ownerId: papersTable.userId })
+      .from(questionsTable)
+      .innerJoin(papersTable, eq(questionsTable.paperId, papersTable.id))
+      .where(eq(questionsTable.id, questionId))
+      .limit(1);
+
+    return rows[0] ?? null;
   },
 
   /**

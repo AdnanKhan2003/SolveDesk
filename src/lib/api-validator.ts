@@ -10,24 +10,24 @@ import {
 const DEFAULT_MAX_BODY_BYTES = 2 * 1024 * 1024; // 2 Megabytes
 
 /**
- * Lightweight input sanitizer to strip dangerous script tags and null bytes.
+ * Removes NUL bytes, which PostgreSQL rejects in text columns.
+ *
+ * This is deliberately NOT an XSS filter. Input is stored as the user wrote it;
+ * XSS is prevented at render time (see components/workspace/math-preview.tsx).
+ * Trimming is left to each Zod schema (.trim()) so content like markdown is not altered.
  */
-export function sanitizeInput<T>(value: T): T {
+export function stripNullBytes<T>(value: T): T {
   if (typeof value === "string") {
-    return value
-      .replace(/\0/g, "") // remove null bytes
-      .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "") // strip script tags
-      .trim() as unknown as T;
+    return value.replace(/\0/g, "") as unknown as T;
   }
   if (Array.isArray(value)) {
-    return value.map((item) => sanitizeInput(item)) as unknown as T;
+    return value.map((item) => stripNullBytes(item)) as unknown as T;
   }
   if (typeof value === "object" && value !== null) {
-    const sanitizedObj: Record<string, unknown> = {};
-    for (const [key, val] of Object.entries(value)) {
-      sanitizedObj[key] = sanitizeInput(val);
-    }
-    return sanitizedObj as unknown as T;
+    // fromEntries defines own properties, so a "__proto__" key cannot replace the prototype
+    return Object.fromEntries(
+      Object.entries(value).map(([key, val]) => [key, stripNullBytes(val)])
+    ) as T;
   }
   return value;
 }
@@ -84,7 +84,7 @@ export function validateTransport(
 
 /**
  * Parses and strictly validates JSON body against a Zod schema.
- * Enforces Transport, Syntactic (JSON parse), Structural, and Sanitization layers.
+ * Enforces Transport, Syntactic (JSON parse), and Structural layers (plus NUL-byte stripping).
  */
 export async function validateJsonBody<T>(
   request: NextRequest,
@@ -136,8 +136,8 @@ export async function validateJsonBody<T>(
     };
   }
 
-  // 3. Sanitization & 4. Schema Validation
-  const sanitized = sanitizeInput(parsedJson);
+  // 3. NUL-byte stripping & 4. Schema Validation
+  const sanitized = stripNullBytes(parsedJson);
   const result = schema.safeParse(sanitized);
 
   if (!result.success) {
@@ -167,7 +167,7 @@ export function validateQueryParams<T>(
     queryObj[key] = val;
   });
 
-  const sanitized = sanitizeInput(queryObj);
+  const sanitized = stripNullBytes(queryObj);
   const result = schema.safeParse(sanitized);
 
   if (!result.success) {
@@ -190,7 +190,7 @@ export function validatePathParams<T>(
   params: unknown,
   schema: ZodSchema<T>
 ): { success: true; data: T } | { success: false; errorResponse: Response } {
-  const sanitized = sanitizeInput(params);
+  const sanitized = stripNullBytes(params);
   const result = schema.safeParse(sanitized);
 
   if (!result.success) {

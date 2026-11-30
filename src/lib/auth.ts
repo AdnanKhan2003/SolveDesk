@@ -6,6 +6,8 @@ import { admin } from "better-auth/plugins";
 import nodemailer from "nodemailer";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
+import logger from "@/lib/logger";
+import { escapeHtml } from "@/lib/html";
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, {
@@ -62,57 +64,72 @@ export const auth = betterAuth({
     enabled: true,
     autoSignIn: true,
     revokeSessionsOnPasswordReset: true,
-    sendResetPassword: async ({ user, url, token }) => {
-      console.log(`[Better Auth] Password reset requested for ${user.email}`);
-      console.log(`[Better Auth] Reset Token: ${token}`);
-      console.log(`[Better Auth] Reset URL: ${url}`);
+    sendResetPassword: async ({ user, url }) => {
+      // Never log the token or URL in production: either one is enough to take over the account.
+      logger.info({ userId: user.id }, "Password reset requested");
 
       const smtpUser = process.env.SMTP_USER;
       const smtpPass = process.env.SMTP_PASS;
 
-      if (smtpUser && smtpPass) {
-        try {
-          const transporter = nodemailer.createTransport({
-            host: process.env.SMTP_HOST || "smtp.gmail.com",
-            port: Number(process.env.SMTP_PORT) || 465,
-            secure: Number(process.env.SMTP_PORT || 465) === 465,
-            auth: {
-              user: smtpUser,
-              pass: smtpPass,
-            },
-          });
-
-          await transporter.sendMail({
-            from: `"SolveDesk" <${smtpUser}>`,
-            to: user.email,
-            subject: "Reset your SolveDesk password",
-            html: `
-              <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; border: 1px solid #eaeaea; border-radius: 12px; background: #ffffff;">
-                <h2 style="font-size: 20px; font-weight: 700; color: #111; margin-bottom: 12px;">SolveDesk Password Recovery</h2>
-                <p style="font-size: 14px; color: #555; line-height: 1.5; margin-bottom: 24px;">
-                  Hello <strong>${user.name || "there"}</strong>,<br/>
-                  We received a request to reset your password for your SolveDesk account. Click the button below to choose a new password:
-                </p>
-                <div style="text-align: center; margin-bottom: 24px;">
-                  <a href="${url}" style="display: inline-block; padding: 12px 28px; background-color: #111; color: #fff; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 14px;">
-                    Reset My Password
-                  </a>
-                </div>
-                <p style="font-size: 12px; color: #888; line-height: 1.4;">
-                  If the button does not work, copy and paste this link into your browser:<br/>
-                  <a href="${url}" style="color: #0066cc; word-break: break-all;">${url}</a>
-                </p>
-                <hr style="border: none; border-top: 1px solid #eaeaea; margin: 24px 0;" />
-                <p style="font-size: 11px; color: #aaa;">
-                  If you did not request a password reset, you can safely ignore this email. This link will expire in 1 hour.
-                </p>
-              </div>
-            `,
-          });
-          console.log(`[Better Auth] Reset email successfully sent to ${user.email}`);
-        } catch (error) {
-          console.error(`[Better Auth] Failed to send email via SMTP:`, error);
+      if (!smtpUser || !smtpPass) {
+        if (process.env.NODE_ENV === "production") {
+          logger.error({ userId: user.id }, "SMTP not configured; password reset email not sent");
+        } else {
+          // Local development without SMTP: the console is the only way to get the link.
+          logger.warn({ userId: user.id, url }, "SMTP not configured (dev only): reset link");
         }
+        return;
+      }
+
+      // Every dynamic value in the HTML is escaped: name is user-controlled,
+      // and url carries a client-supplied callbackURL.
+      const safeName = escapeHtml(user.name || "there");
+      const safeUrl = escapeHtml(url);
+
+      try {
+        const transporter = nodemailer.createTransport({
+          host: process.env.SMTP_HOST || "smtp.gmail.com",
+          port: Number(process.env.SMTP_PORT) || 465,
+          secure: Number(process.env.SMTP_PORT || 465) === 465,
+          auth: {
+            user: smtpUser,
+            pass: smtpPass,
+          },
+        });
+
+        await transporter.sendMail({
+          from: `"SolveDesk" <${smtpUser}>`,
+          to: user.email,
+          subject: "Reset your SolveDesk password",
+          html: `
+            <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; border: 1px solid #eaeaea; border-radius: 12px; background: #ffffff;">
+              <h2 style="font-size: 20px; font-weight: 700; color: #111; margin-bottom: 12px;">SolveDesk Password Recovery</h2>
+              <p style="font-size: 14px; color: #555; line-height: 1.5; margin-bottom: 24px;">
+                Hello <strong>${safeName}</strong>,<br/>
+                We received a request to reset your password for your SolveDesk account. Click the button below to choose a new password:
+              </p>
+              <div style="text-align: center; margin-bottom: 24px;">
+                <a href="${safeUrl}" style="display: inline-block; padding: 12px 28px; background-color: #111; color: #fff; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 14px;">
+                  Reset My Password
+                </a>
+              </div>
+              <p style="font-size: 12px; color: #888; line-height: 1.4;">
+                If the button does not work, copy and paste this link into your browser:<br/>
+                <a href="${safeUrl}" style="color: #0066cc; word-break: break-all;">${safeUrl}</a>
+              </p>
+              <hr style="border: none; border-top: 1px solid #eaeaea; margin: 24px 0;" />
+              <p style="font-size: 11px; color: #aaa;">
+                If you did not request a password reset, you can safely ignore this email. This link will expire in 1 hour.
+              </p>
+            </div>
+          `,
+        });
+        logger.info({ userId: user.id }, "Password reset email sent");
+      } catch (error) {
+        logger.error(
+          { userId: user.id, error: error instanceof Error ? error.message : String(error) },
+          "Failed to send password reset email via SMTP"
+        );
       }
     },
   },

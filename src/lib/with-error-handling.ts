@@ -9,6 +9,7 @@ import {
   UNPROCESSABLE_CONTENT,
 } from "@/constants/http";
 import { apiError, formatZodErrors } from "@/lib/api-response";
+import { HttpError } from "@/lib/errors";
 import logger from "@/lib/logger";
 
 type RouteContext<T = Record<string, string | string[]>> = {
@@ -126,6 +127,11 @@ export function withErrorHandling<T = Record<string, string | string[]>>(
     try {
       return await handler(req, context);
     } catch (error) {
+      // 0. Errors that already carry an HTTP status (e.g. NotFoundError from access checks)
+      if (error instanceof HttpError) {
+        return apiError(error.message, { status: error.status });
+      }
+
       // 1. Zod schema validation errors
       if (error instanceof ZodError) {
         return apiError("Validation failed", {

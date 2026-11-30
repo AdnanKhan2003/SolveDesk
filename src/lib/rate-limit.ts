@@ -1,98 +1,56 @@
 import { apiError } from "@/lib/api-response";
 import { TOO_MANY_REQUESTS } from "@/constants/http";
+import { rateLimitRepository } from "@/repositories/rate-limit.repository";
 
 /**
- * In-Memory Token Bucket / Sliding Window Rate Limiter
- * Suitable for Next.js API route protection and edge execution.
+ * Postgres-backed fixed-window rate limiting.
+ *
+ * - Keyed on the authenticated user ID, never on client-supplied headers
+ *   (x-forwarded-for is trivially spoofable without a trusted proxy in front).
+ * - Each route declares its own bucket, so limits are independent per endpoint.
+ * - Counters live in the database, so they hold across instances, serverless
+ *   invocations and deploys.
  */
-
-interface RateLimitConfig {
-  interval: number; // in milliseconds (e.g. 60000 for 1 minute)
-  uniqueTokenPerInterval: number; // max users to track per interval
+export interface RateLimitRule {
+  /** Unique per endpoint, e.g. "notes:POST" */
+  bucket: string;
+  /** Max requests per window */
+  limit: number;
+  /** Window length; defaults to 60 seconds */
+  windowSeconds?: number;
 }
 
-interface RateLimitTracker {
-  count: number;
-  resetTime: number;
-}
+const DEFAULT_WINDOW_SECONDS = 60;
 
-export function rateLimit(options: RateLimitConfig) {
-  const tokenCache = new Map<string, RateLimitTracker>();
+/**
+ * Records one request for `subject` against `rule`.
+ * Returns a 429 response when the limit is exceeded, otherwise null.
+ */
+export async function enforceRateLimit(
+  rule: RateLimitRule,
+  subject: string
+): Promise<Response | null> {
+  const windowSeconds = rule.windowSeconds ?? DEFAULT_WINDOW_SECONDS;
+  const { count, windowStart } = await rateLimitRepository.hit(
+    `${rule.bucket}:${subject}`,
+    windowSeconds
+  );
 
-  return {
-    check: async (
-      token: string,
-      limit: number
-    ): Promise<{
-      success: boolean;
-      limit: number;
-      remaining: number;
-      reset: number;
-    }> => {
-      const now = Date.now();
-      const tracker = tokenCache.get(token);
+  if (count <= rule.limit) return null;
 
-      // Clean up stale entries if cache gets too large
-      if (tokenCache.size > options.uniqueTokenPerInterval) {
-        for (const [key, val] of tokenCache.entries()) {
-          if (val.resetTime < now) {
-            tokenCache.delete(key);
-          }
-        }
-      }
-
-      if (!tracker || tracker.resetTime < now) {
-        // Reset or initialize window
-        const resetTime = now + options.interval;
-        tokenCache.set(token, { count: 1, resetTime });
-        return {
-          success: true,
-          limit,
-          remaining: limit - 1,
-          reset: Math.ceil(resetTime / 1000),
-        };
-      }
-
-      // Existing window
-      if (tracker.count >= limit) {
-        return {
-          success: false,
-          limit,
-          remaining: 0,
-          reset: Math.ceil(tracker.resetTime / 1000),
-        };
-      }
-
-      tracker.count += 1;
-      return {
-        success: true,
-        limit,
-        remaining: limit - tracker.count,
-        reset: Math.ceil(tracker.resetTime / 1000),
-      };
-    },
-  };
+  const resetAtMs = windowStart.getTime() + windowSeconds * 1000;
+  const retryAfter = Math.max(1, Math.ceil((resetAtMs - Date.now()) / 1000));
+  return rateLimitExceededResponse(retryAfter);
 }
 
 /**
- * Standardized rate limit error response with uniform message, status, and Retry-After header.
+ * Standard 429 response with a Retry-After header (seconds).
  */
-export function rateLimitExceededResponse(resetTimestamp?: number): Response {
-  const retryAfter = resetTimestamp
-    ? Math.max(1, resetTimestamp - Math.floor(Date.now() / 1000))
-    : 60;
-
+export function rateLimitExceededResponse(retryAfterSeconds: number): Response {
   const res = apiError("Too many requests. Please slow down.", {
     status: TOO_MANY_REQUESTS,
     errors: [{ field: "rateLimit", message: "Rate limit exceeded" }],
   });
-
-  res.headers.set("Retry-After", String(retryAfter));
+  res.headers.set("Retry-After", String(retryAfterSeconds));
   return res;
 }
-
-// Global default limiter: 60 requests per minute per IP
-export const apiLimiter = rateLimit({
-  interval: 60 * 1000,
-  uniqueTokenPerInterval: 500,
-});

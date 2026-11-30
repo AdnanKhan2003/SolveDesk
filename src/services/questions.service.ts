@@ -9,6 +9,9 @@ import {
   requirePaperAccess,
   requireQuestionAccess,
 } from "@/services/access.service";
+import { decodeSnip, snipPath, snipPublicId } from "@/services/files.service";
+import { deletePrivateFiles, uploadPrivateFile } from "@/lib/cloudinary";
+import logger from "@/lib/logger";
 
 function toQuestionRecord(q: QuestionRow): QuestionRecord {
   return {
@@ -46,14 +49,37 @@ export async function createQuestionService(
   auth: AuthContext
 ): Promise<QuestionRecord> {
   await requirePaperAccess(input.paperId, auth);
-  const question = await questionsRepository.create({
-    id: crypto.randomUUID(),
-    paperId: input.paperId,
-    questionNumber: input.questionNumber,
-    pageNumber: input.pageNumber,
-    promptText: input.promptText,
-    status: input.status,
-    snipCoords: input.snipCoords,
-  });
-  return toQuestionRecord(question);
+  const id = crypto.randomUUID();
+
+  let promptText = input.promptText;
+  let uploadedSnip: string | null = null;
+  if (input.snipImage) {
+    uploadedSnip = snipPublicId(input.paperId, id);
+    await uploadPrivateFile(decodeSnip(input.snipImage), uploadedSnip, "image");
+    const image = `![Question ${input.questionNumber}](${snipPath(id)})`;
+    promptText = promptText ? `${image}\n\n${promptText}` : image;
+  }
+
+  try {
+    const question = await questionsRepository.create({
+      id,
+      paperId: input.paperId,
+      questionNumber: input.questionNumber,
+      pageNumber: input.pageNumber,
+      promptText,
+      status: input.status,
+      snipCoords: input.snipCoords,
+    });
+    return toQuestionRecord(question);
+  } catch (error) {
+    if (uploadedSnip) {
+      await deletePrivateFiles([uploadedSnip], "image").catch((cleanupError) =>
+        logger.error(
+          { questionId: id, error: cleanupError instanceof Error ? cleanupError.message : String(cleanupError) },
+          "Failed to remove snip after question insert failed"
+        )
+      );
+    }
+    throw error;
+  }
 }

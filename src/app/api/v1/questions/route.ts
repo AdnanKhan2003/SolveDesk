@@ -41,7 +41,7 @@ export const GET = withErrorHandling(
 
 export const POST = withErrorHandling(
   withAuth(async (request: NextRequest, { auth }) => {
-  const bodyResult = await validateJsonBody(request, createQuestionSchema);
+  const bodyResult = await validateJsonBody(request, createQuestionSchema, 8 * 1024 * 1024);
   if (!bodyResult.success) {
     return bodyResult.errorResponse;
   }

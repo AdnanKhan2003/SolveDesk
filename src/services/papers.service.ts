@@ -1,22 +1,24 @@
 import { CreatePaperInput } from "@/lib/validations/paper";
-import { defaultPapers, defaultQuestions, defaultNotes, PaperRecord } from "@/lib/store";
-import { AuthContext } from "@/lib/auth-session";
+import { PaperRecord } from "@/lib/store";
+import type { AuthContext } from "@/lib/auth-session";
 import {
   papersRepository,
-  PaperQueryCriteria,
   PaperWithUserRow,
-  StarterData,
 } from "@/repositories/papers.repository";
 import { canAccessOwner, requirePaperAccess } from "@/services/access.service";
+import { deletePaperFiles, hasUploadedPdf } from "@/services/files.service";
 
 export interface PaperFilters {
   search?: string;
   subject?: string;
   studentId?: string;
   watcherAll?: boolean;
+  limit: number;
+  offset: number;
 }
 
-function toPaperRecord({ paper: p, userName, userEmail }: PaperWithUserRow): PaperRecord {
+function toPaperRecord(row: PaperWithUserRow): PaperRecord {
+  const { paper: p, userName, userEmail } = row;
   return {
     id: p.id,
     userId: p.userId || undefined,
@@ -26,93 +28,32 @@ function toPaperRecord({ paper: p, userName, userEmail }: PaperWithUserRow): Pap
     examYear: p.examYear,
     subject: p.subject,
     totalQuestions: p.totalQuestions,
-    pdfUrl: p.pdfUrl || "",
-    solvedCount: 0,
-    doubtCount: 0,
-    revisionCount: 0,
+    hasPdf: hasUploadedPdf(p),
+    solvedCount: row.solvedCount,
+    doubtCount: row.doubtCount,
+    revisionCount: row.revisionCount,
     createdAt: p.createdAt.toISOString(),
   };
 }
 
-function buildStarterData(userId: string): StarterData {
-  const data: StarterData = { papers: [], questions: [], notes: [] };
-
-  for (const def of defaultPapers) {
-    const paperId = `paper-${crypto.randomUUID()}`;
-    data.papers.push({
-      id: paperId,
-      userId,
-      title: def.title,
-      examYear: def.examYear,
-      subject: def.subject,
-      totalQuestions: def.totalQuestions,
-      pdfUrl: def.pdfUrl,
-    });
-
-    for (const q of defaultQuestions.filter((dq) => dq.paperId === def.id)) {
-      const questionId = crypto.randomUUID();
-      data.questions.push({
-        id: questionId,
-        paperId,
-        questionNumber: q.questionNumber,
-        pageNumber: q.pageNumber,
-        promptText: q.promptText,
-        status: q.status,
-        snipCoords: q.snipCoords,
-      });
-
-      const note = defaultNotes[q.id];
-      if (note) {
-        data.notes.push({
-          id: crypto.randomUUID(),
-          questionId,
-          paperId,
-          solutionMarkdown: note.solutionMarkdown,
-          lmrMarkdown: note.lmrMarkdown,
-        });
-      }
-    }
-  }
-
-  return data;
-}
-
 export async function getPapersService(
-  filters: PaperFilters | undefined,
+  filters: PaperFilters,
   auth: AuthContext
-): Promise<PaperRecord[]> {
-  await papersRepository.seedIfEmpty(auth.userId, () => buildStarterData(auth.userId));
-
-  let criteria: PaperQueryCriteria = { userId: auth.userId };
+): Promise<{ papers: PaperRecord[]; total: number }> {
+  let ownerId: string | undefined = auth.userId;
   if (auth.role === "admin") {
-    if (filters?.studentId) {
-      criteria = { studentId: filters.studentId };
-    } else if (filters?.watcherAll !== false) {
-      criteria = {};
-    }
+    if (filters.studentId) ownerId = filters.studentId;
+    else if (filters.watcherAll !== false) ownerId = undefined;
   }
 
-  const rows = await papersRepository.findPapers(criteria);
-  let papers = rows.map(toPaperRecord);
-
-  if (filters?.search) {
-    const s = filters.search.toLowerCase();
-    papers = papers.filter(
-      (p) =>
-        p.title.toLowerCase().includes(s) ||
-        p.examYear.toLowerCase().includes(s) ||
-        p.subject.toLowerCase().includes(s) ||
-        (p.userEmail && p.userEmail.toLowerCase().includes(s)) ||
-        (p.userName && p.userName.toLowerCase().includes(s))
-    );
-  }
-
-  if (filters?.subject && filters.subject !== "All") {
-    const subject = filters.subject.toLowerCase();
-    papers = papers.filter((p) => p.subject.toLowerCase() === subject);
-  }
-
-  return papers;
+  const { rows, total } = await papersRepository.findPapers({
+    userId: ownerId,
+    search: filters.search || undefined,
+    subject: filters.subject && filters.subject !== "All" ? filters.subject : undefined,
+    limit: filters.limit,
+    offset: filters.offset,
+  });
+  return { papers: rows.map(toPaperRecord), total };
 }
 
 export async function getPaperByIdService(
@@ -136,7 +77,6 @@ export async function createPaperService(
     examYear: input.examYear,
     subject: input.subject,
     totalQuestions: input.totalQuestions,
-    pdfUrl: input.pdfUrl,
   });
 
   const created = await papersRepository.findById(id);
@@ -150,4 +90,5 @@ export async function deletePaperService(
 ): Promise<void> {
   await requirePaperAccess(paperId, auth);
   await papersRepository.deleteById(paperId);
+  await deletePaperFiles(paperId);
 }

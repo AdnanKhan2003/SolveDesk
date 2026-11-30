@@ -4,6 +4,10 @@ const nextConfig: NextConfig = {
   devIndicators: {
     position: "bottom-right",
   },
+  experimental: {
+    // the proxy truncates request bodies above this, and PDF uploads go up to 25 MB
+    proxyClientMaxBodySize: "26mb",
+  },
   async headers() {
     return [
       {

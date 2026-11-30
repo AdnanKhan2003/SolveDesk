@@ -35,6 +35,7 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
   const createQuestionMutation = useCreateQuestionMutation(paperId);
 
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
+  const [snipError, setSnipError] = useState<string | null>(null);
 
   const activeQuestion =
     questions.find(
@@ -59,20 +60,23 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
 
   const handleSnipComplete = async (snipDataUrl: string, page: number) => {
     const nextIndex = questions.length + 1;
+    setSnipError(null);
     try {
       const newQuestion = await createQuestionMutation.mutateAsync({
         paperId,
         questionNumber: `Q${nextIndex}`,
         pageNumber: page,
         status: "unattempted",
-        promptText: `![Question Q${nextIndex}](${snipDataUrl})\n\n**[Snipped Question Q${nextIndex} - Page ${page}]**`,
+        snipImage: snipDataUrl,
+        promptText: `**[Snipped Question Q${nextIndex} - Page ${page}]**`,
       });
 
       if (newQuestion) {
         handleSelectQuestion(newQuestion);
       }
     } catch (err) {
-      console.error("Failed to snip question:", err);
+      const message = (err as { message?: string } | null)?.message;
+      setSnipError(message || "Could not save the snipped question");
     }
   };
 
@@ -100,6 +104,8 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
           <span className="font-bold text-emerald-500">
             {solvedCount} / {paper?.totalQuestions || questions.length} Solved
           </span>
+
+          {snipError && <span className="text-destructive font-medium">{snipError}</span>}
 
           {doubtCount > 0 && <StatusBadge status="doubt" size="xs" />}
           {revisionCount > 0 && <StatusBadge status="revision" size="xs" />}

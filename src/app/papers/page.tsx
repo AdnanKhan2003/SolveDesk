@@ -24,7 +24,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { AddPaperModal } from "@/components/papers/add-paper-modal";
-import { usePapersQuery, useDeletePaperMutation } from "@/hooks/use-papers-query";
+import { usePapersInfiniteQuery, useDeletePaperMutation } from "@/hooks/use-papers-query";
 import { PageHeader } from "@/components/common/page-header";
 import { SearchFilterBar } from "@/components/common/search-filter-bar";
 import { ProgressBar } from "@/components/common/progress-bar";
@@ -53,17 +53,21 @@ function PapersContent() {
   const [paperToDelete, setPaperToDelete] = useState<PaperRecord | null>(null);
 
   const {
-    data: papers = [],
+    data,
     isLoading,
     isError,
     error,
     refetch,
-  } = usePapersQuery({
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+  } = usePapersInfiniteQuery({
     watcherAll: isAdmin ? watcherMode : undefined,
     search: searchQuery,
     subject: selectedSubject,
   });
 
+  const papers = data?.pages.flat() ?? [];
   const deleteMutation = useDeletePaperMutation();
 
   const subjects = [
@@ -71,17 +75,6 @@ function PapersContent() {
     ...Array.from(new Set(papers.map((p) => p.subject))),
   ];
 
-  const filteredPapers = papers.filter((paper) => {
-    const matchesSearch =
-      paper.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      paper.examYear.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      paper.subject.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (paper.userEmail && paper.userEmail.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (paper.userName && paper.userName.toLowerCase().includes(searchQuery.toLowerCase()));
-    const matchesSubject =
-      selectedSubject === "All" || paper.subject === selectedSubject;
-    return matchesSearch && matchesSubject;
-  });
 
   const handleConfirmDelete = async () => {
     if (!paperToDelete) return;
@@ -168,8 +161,8 @@ function PapersContent() {
             <div className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>
-                {(error as any)?.message ||
-                  "Unable to connect to server. Showing cached papers if available."}
+                {(error as { message?: string } | null)?.message ||
+                  "Could not load question papers."}
               </span>
             </div>
             <Button
@@ -214,8 +207,8 @@ function PapersContent() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
-                {filteredPapers.length > 0 ? (
-                  filteredPapers.map((paper) => (
+                {papers.length > 0 ? (
+                  papers.map((paper) => (
                     <tr
                       key={paper.id}
                       onClick={() => router.push(`/papers/${paper.id}`)}
@@ -348,6 +341,19 @@ function PapersContent() {
               </tbody>
             </table>
           </div>
+          {hasNextPage && (
+            <div className="flex justify-center p-3 border-t border-border">
+              <Button
+                variant="outline"
+                size="xs"
+                className="text-xs cursor-pointer"
+                disabled={isFetchingNextPage}
+                onClick={() => fetchNextPage()}
+              >
+                {isFetchingNextPage ? "Loading..." : "Load more"}
+              </Button>
+            </div>
+          )}
         </div>
       </div>
 

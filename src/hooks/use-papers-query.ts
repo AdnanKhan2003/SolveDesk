@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient, ApiResponseEnvelope } from "@/lib/axios";
 import { PaperRecord, QuestionRecord } from "@/lib/store";
 import { CreatePaperInput } from "@/lib/validations/paper";
@@ -12,25 +12,39 @@ export interface PapersQueryFilters {
   studentId?: string;
   search?: string;
   subject?: string;
+  limit?: number;
+}
+
+function papersParams(filters?: PapersQueryFilters): URLSearchParams {
+  const params = new URLSearchParams();
+  if (filters?.watcherAll !== undefined) params.set("watcherAll", String(filters.watcherAll));
+  if (filters?.studentId) params.set("studentId", filters.studentId);
+  if (filters?.search) params.set("search", filters.search);
+  if (filters?.subject && filters.subject !== "All") params.set("subject", filters.subject);
+  if (filters?.limit) params.set("limit", String(filters.limit));
+  return params;
+}
+
+export function usePapersInfiniteQuery(filters?: Omit<PapersQueryFilters, "limit">, pageSize = 50) {
+  return useInfiniteQuery({
+    queryKey: ["papers", "infinite", filters, pageSize],
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }) => {
+      const params = papersParams({ ...filters, limit: pageSize });
+      params.set("offset", String(pageParam));
+      const res = await apiClient.get<unknown, ApiResponseEnvelope<PaperRecord[]>>(`/papers?${params}`);
+      return res.data || [];
+    },
+    getNextPageParam: (lastPage, allPages) =>
+      lastPage.length < pageSize ? undefined : allPages.length * pageSize,
+  });
 }
 
 export function usePapersQuery(filters?: PapersQueryFilters) {
   return useQuery<PaperRecord[]>({
     queryKey: ["papers", filters],
     queryFn: async () => {
-      const params = new URLSearchParams();
-      if (filters?.watcherAll !== undefined) {
-        params.set("watcherAll", String(filters.watcherAll));
-      }
-      if (filters?.studentId) {
-        params.set("studentId", filters.studentId);
-      }
-      if (filters?.search) {
-        params.set("search", filters.search);
-      }
-      if (filters?.subject && filters.subject !== "All") {
-        params.set("subject", filters.subject);
-      }
+      const params = papersParams(filters);
       const qs = params.toString();
       const endpoint = qs ? `/papers?${qs}` : "/papers";
       const res = await apiClient.get<unknown, ApiResponseEnvelope<PaperRecord[]>>(endpoint);

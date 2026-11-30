@@ -7,7 +7,7 @@ export interface PaperRecord {
   examYear: string;
   subject: string;
   totalQuestions: number;
-  pdfUrl?: string;
+  hasPdf: boolean;
   solvedCount: number;
   doubtCount: number;
   revisionCount: number;
@@ -42,7 +42,7 @@ export interface FormulaRecord {
   description?: string;
 }
 
-export const defaultPapers: PaperRecord[] = [
+export const defaultPapers: Omit<PaperRecord, "hasPdf">[] = [
   {
     id: "paper-gate-2024",
     title: "GATE CSE 2024 (Official Paper 1)",

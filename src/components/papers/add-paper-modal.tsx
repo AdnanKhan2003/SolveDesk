@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { createPaperSchema, CreatePaperInput } from "@/lib/validations/paper";
 import { PaperRecord } from "@/lib/store";
-import { savePdfToStorage } from "@/lib/pdf-storage";
+import { uploadPaperPdf } from "@/lib/paper-files";
 import { useCreatePaperMutation } from "@/hooks/use-papers-query";
 
 interface AddPaperModalProps {
@@ -24,6 +24,7 @@ interface AddPaperModalProps {
 export function AddPaperModal({ onPaperAdded }: AddPaperModalProps) {
   const [open, setOpen] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const createPaperMutation = useCreatePaperMutation();
@@ -41,7 +42,6 @@ export function AddPaperModal({ onPaperAdded }: AddPaperModalProps) {
       examYear: "",
       subject: "",
       totalQuestions: 65,
-      pdfUrl: "",
     },
   });
 
@@ -62,18 +62,25 @@ export function AddPaperModal({ onPaperAdded }: AddPaperModalProps) {
       });
 
       if (created) {
+        let failedUpload: string | null = null;
         if (selectedFile) {
           try {
-            await savePdfToStorage(created.id, selectedFile, selectedFile.name);
+            await uploadPaperPdf(created.id, selectedFile, selectedFile.name);
           } catch (err) {
-            console.error("Failed to save PDF to storage:", err);
+            failedUpload = err instanceof Error ? err.message : "Upload failed";
           }
         }
 
         onPaperAdded?.(created);
         reset();
         setSelectedFile(null);
-        setOpen(false);
+        if (failedUpload) {
+          setUploadError(
+            `Paper created, but the PDF was not uploaded (${failedUpload}). You can upload it from the paper page.`
+          );
+        } else {
+          setOpen(false);
+        }
       }
     } catch (err) {
       console.error("Failed to create paper:", err);
@@ -92,7 +99,13 @@ export function AddPaperModal({ onPaperAdded }: AddPaperModalProps) {
         Add Question Paper
       </Button>
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog
+        open={open}
+        onOpenChange={(isOpen) => {
+          setOpen(isOpen);
+          if (!isOpen) setUploadError(null);
+        }}
+      >
         <DialogContent className="sm:max-w-md bg-card">
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-foreground">
@@ -104,9 +117,16 @@ export function AddPaperModal({ onPaperAdded }: AddPaperModalProps) {
             <div className="p-3 bg-destructive/10 border border-destructive/20 text-destructive text-xs rounded-md flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>
-                {(createPaperMutation.error as any)?.message ||
+                {(createPaperMutation.error as { message?: string } | null)?.message ||
                   "Failed to add question paper"}
               </span>
+            </div>
+          )}
+
+          {uploadError && (
+            <div className="p-3 bg-destructive/10 border border-destructive/20 text-destructive text-xs rounded-md flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{uploadError}</span>
             </div>
           )}
 

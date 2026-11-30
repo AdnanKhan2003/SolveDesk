@@ -16,8 +16,8 @@ import {
 
 const updateProfileSchema = z.strictObject({
   name: z.string().trim().min(1, "Name is required").max(100),
-  targetExam: z.string().trim().max(150).optional().default(""),
-  targetScore: z.string().trim().max(100).optional().default(""),
+  targetExam: z.string().trim().max(150).optional(),
+  targetScore: z.string().trim().max(100).optional(),
 });
 
 export const GET = withErrorHandling(

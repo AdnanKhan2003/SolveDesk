@@ -12,10 +12,8 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/common/empty-state";
-import {
-  getPdfFromStorage,
-  savePdfToStorage,
-} from "@/lib/pdf-storage";
+import { deletePdfFromStorage, getPdfFromStorage } from "@/lib/pdf-storage";
+import { fetchPaperPdf, uploadPaperPdf } from "@/lib/paper-files";
 
 type PdfDoc = {
   numPages: number;
@@ -46,6 +44,8 @@ export function RealPdfViewer({
   const [loading, setLoading] = useState<boolean>(true);
   const [rendering, setRendering] = useState<boolean>(false);
   const [hasPdf, setHasPdf] = useState<boolean>(false);
+  const [uploading, setUploading] = useState<boolean>(false);
+  const [fileError, setFileError] = useState<string | null>(null);
   const [isSnipMode, setIsSnipMode] = useState<boolean>(false);
 
   const [selectionBox, setSelectionBox] = useState<{
@@ -65,7 +65,10 @@ export function RealPdfViewer({
       setLoading(true);
       try {
         const pdfjsLib = await import("pdfjs-dist");
-        pdfjsLib.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.mjs`;
+        pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+          "pdfjs-dist/build/pdf.worker.min.mjs",
+          import.meta.url
+        ).toString();
 
         const loadingTask = pdfjsLib.getDocument({
           data: new Uint8Array(arrayBuffer),
@@ -88,27 +91,37 @@ export function RealPdfViewer({
   useEffect(() => {
     let isCancelled = false;
 
-    async function checkStoredPdf() {
+    async function loadPdf() {
       setLoading(true);
+      setFileError(null);
       try {
-        const stored = await getPdfFromStorage(paperId);
-        if (stored && !isCancelled) {
-          const buffer = await stored.file.arrayBuffer();
-          await loadPdfFromData(buffer, stored.fileName);
-        } else if (!isCancelled) {
+        const serverPdf = await fetchPaperPdf(paperId);
+        if (isCancelled) return;
+        if (serverPdf) {
+          await loadPdfFromData(serverPdf, "paper.pdf");
+          return;
+        }
+
+        // older versions saved PDFs only in IndexedDB, upload those once
+        const legacy = await getPdfFromStorage(paperId).catch(() => null);
+        if (isCancelled) return;
+        if (!legacy) {
           setHasPdf(false);
           setLoading(false);
+          return;
         }
+        await loadPdfFromData(await legacy.file.arrayBuffer(), legacy.fileName);
+        await uploadPaperPdf(paperId, legacy.file, legacy.fileName);
+        await deletePdfFromStorage(paperId).catch(() => undefined);
       } catch (err) {
-        console.error("Error reading stored PDF:", err);
         if (!isCancelled) {
-          setHasPdf(false);
+          setFileError(err instanceof Error ? err.message : "Could not load the PDF");
           setLoading(false);
         }
       }
     }
 
-    checkStoredPdf();
+    loadPdf();
 
     return () => {
       isCancelled = true;
@@ -181,9 +194,17 @@ export function RealPdfViewer({
     const file = e.target.files?.[0];
     if (!file || !file.name.toLowerCase().endsWith(".pdf")) return;
 
-    const buffer = await file.arrayBuffer();
-    await savePdfToStorage(paperId, file, file.name);
-    await loadPdfFromData(buffer, file.name);
+    e.target.value = "";
+    setUploading(true);
+    setFileError(null);
+    try {
+      await uploadPaperPdf(paperId, file, file.name);
+      await loadPdfFromData(await file.arrayBuffer(), file.name);
+    } catch (err) {
+      setFileError(err instanceof Error ? err.message : "Could not upload the PDF");
+    } finally {
+      setUploading(false);
+    }
   };
 
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -335,12 +356,19 @@ export function RealPdfViewer({
             onClick={() => fileInputRef.current?.click()}
             className="gap-1.5 text-xs"
             title="Upload official PYQ PDF from your computer"
+            disabled={uploading}
           >
-            <Upload className="w-3.5 h-3.5" />
-            <span>{hasPdf ? "Replace PDF" : "Upload PDF"}</span>
+            {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+            <span>{uploading ? "Uploading..." : hasPdf ? "Replace PDF" : "Upload PDF"}</span>
           </Button>
         </div>
       </div>
+
+      {fileError && (
+        <div className="px-4 py-2 text-xs text-destructive bg-destructive/10 border-b border-border">
+          {fileError}
+        </div>
+      )}
 
       <div
         ref={containerRef}

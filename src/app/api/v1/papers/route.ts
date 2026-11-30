@@ -20,11 +20,13 @@ export const GET = withErrorHandling(
     return queryResult.errorResponse;
   }
 
-    const papers = await getPapersService(queryResult.data, auth);
-  return apiResponse(papers, {
-    status: OK,
-    message: "Question papers retrieved successfully",
-  });
+    const { papers, total } = await getPapersService(queryResult.data, auth);
+    const res = apiResponse(papers, {
+      status: OK,
+      message: "Question papers retrieved successfully",
+    });
+    res.headers.set("X-Total-Count", String(total));
+    return res;
   }, { rateLimit: { bucket: "papers:GET", limit: 100 } })
 );
 

@@ -25,7 +25,7 @@ export const userRepository = {
     userId: string,
     data: UpdateUserProfileData
   ): Promise<UserRow | null> {
-    const updatePayload: Record<string, any> = {
+    const updatePayload: Partial<typeof userTable.$inferInsert> = {
       updatedAt: new Date(),
     };
 

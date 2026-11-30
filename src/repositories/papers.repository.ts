@@ -5,12 +5,15 @@ import {
   notes as notesTable,
   user as userTable,
 } from "@/db/schema";
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 
 export interface PaperWithUserRow {
   paper: typeof papersTable.$inferSelect;
   userName: string | null;
   userEmail: string | null;
+  solvedCount: number;
+  doubtCount: number;
+  revisionCount: number;
 }
 
 export interface InsertPaperData {
@@ -20,7 +23,6 @@ export interface InsertPaperData {
   examYear: string;
   subject: string;
   totalQuestions: number;
-  pdfUrl?: string | null;
 }
 
 export interface StarterData {
@@ -31,7 +33,27 @@ export interface StarterData {
 
 export interface PaperQueryCriteria {
   userId?: string;
-  studentId?: string;
+  search?: string;
+  subject?: string;
+  limit: number;
+  offset: number;
+}
+
+function countByStatus(status: string) {
+  return sql<number>`(select count(*)::int from ${questionsTable} where ${questionsTable.paperId} = ${papersTable.id} and ${questionsTable.status} = ${status})`;
+}
+
+const paperWithUserColumns = {
+  paper: papersTable,
+  userName: userTable.name,
+  userEmail: userTable.email,
+  solvedCount: countByStatus("solved"),
+  doubtCount: countByStatus("doubt"),
+  revisionCount: countByStatus("revision"),
+};
+
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, "\\$&");
 }
 
 export const papersRepository = {
@@ -61,39 +83,59 @@ export const papersRepository = {
     });
   },
 
-  async findPapers(criteria?: PaperQueryCriteria): Promise<PaperWithUserRow[]> {
-    let query = db
-      .select({
-        paper: papersTable,
-        userName: userTable.name,
-        userEmail: userTable.email,
-      })
+  async findPapers(
+    criteria: PaperQueryCriteria
+  ): Promise<{ rows: PaperWithUserRow[]; total: number }> {
+    const conditions: SQL[] = [];
+    if (criteria.userId) conditions.push(eq(papersTable.userId, criteria.userId));
+    if (criteria.subject) {
+      conditions.push(sql`lower(${papersTable.subject}) = lower(${criteria.subject})`);
+    }
+    if (criteria.search) {
+      const pattern = `%${escapeLike(criteria.search)}%`;
+      conditions.push(
+        or(
+          ilike(papersTable.title, pattern),
+          ilike(papersTable.examYear, pattern),
+          ilike(papersTable.subject, pattern),
+          ilike(userTable.email, pattern),
+          ilike(userTable.name, pattern)
+        )!
+      );
+    }
+    const where = conditions.length ? and(...conditions) : undefined;
+
+    const result = await db
+      .select({ ...paperWithUserColumns, total: sql<number>`count(*) over()::int` })
       .from(papersTable)
       .leftJoin(userTable, eq(papersTable.userId, userTable.id))
-      .orderBy(desc(papersTable.createdAt));
+      .where(where)
+      .orderBy(desc(papersTable.createdAt), desc(papersTable.id))
+      .limit(criteria.limit)
+      .offset(criteria.offset);
 
-    if (criteria?.studentId) {
-      query = query.where(eq(papersTable.userId, criteria.studentId)) as any;
-    } else if (criteria?.userId) {
-      query = query.where(eq(papersTable.userId, criteria.userId)) as any;
+    let total = result[0]?.total ?? 0;
+    if (result.length === 0 && criteria.offset > 0) {
+      const [row] = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(papersTable)
+        .leftJoin(userTable, eq(papersTable.userId, userTable.id))
+        .where(where);
+      total = row.count;
     }
 
-    return query;
+    return { rows: result.map(({ total: _total, ...row }) => row), total };
   },
 
   async findById(paperId: string): Promise<PaperWithUserRow | null> {
     const rows = await db
-      .select({
-        paper: papersTable,
-        userName: userTable.name,
-        userEmail: userTable.email,
-      })
+      .select(paperWithUserColumns)
       .from(papersTable)
       .leftJoin(userTable, eq(papersTable.userId, userTable.id))
       .where(eq(papersTable.id, paperId))
       .limit(1);
 
-    return rows && rows.length > 0 ? rows[0] : null;
+    return rows[0] ?? null;
   },
 
   async create(data: InsertPaperData): Promise<void> {
@@ -104,8 +146,14 @@ export const papersRepository = {
       examYear: data.examYear,
       subject: data.subject,
       totalQuestions: data.totalQuestions,
-      pdfUrl: data.pdfUrl || null,
     });
+  },
+
+  async setPdfPublicId(paperId: string, publicId: string): Promise<void> {
+    await db
+      .update(papersTable)
+      .set({ pdfUrl: publicId, updatedAt: new Date() })
+      .where(eq(papersTable.id, paperId));
   },
 
   async deleteById(paperId: string): Promise<boolean> {

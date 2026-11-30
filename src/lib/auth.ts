@@ -8,6 +8,7 @@ import { db } from "@/db";
 import * as schema from "@/db/schema";
 import logger from "@/lib/logger";
 import { escapeHtml } from "@/lib/html";
+import { seedStarterPapers } from "@/services/starter-data.service";
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, {
@@ -57,6 +58,22 @@ export const auth = betterAuth({
         }
       }
     }),
+  },
+  databaseHooks: {
+    user: {
+      create: {
+        after: async (user) => {
+          try {
+            await seedStarterPapers(user.id);
+          } catch (error) {
+            logger.error(
+              { userId: user.id, error: error instanceof Error ? error.message : String(error) },
+              "Failed to seed starter papers"
+            );
+          }
+        },
+      },
+    },
   },
   emailAndPassword: {
     enabled: true,

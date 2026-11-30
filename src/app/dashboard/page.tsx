@@ -28,7 +28,7 @@ import { useSession } from "@/lib/auth-client";
 
 export default function DashboardPage() {
   const { data: session } = useSession();
-  const { data: papers = [], isLoading } = usePapersQuery();
+  const { data: papers = [], isLoading } = usePapersQuery({ limit: 100 });
 
   if (isLoading) {
     return <DashboardSkeleton />;

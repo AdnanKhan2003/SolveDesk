@@ -1,15 +1,12 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import React, { useState } from "react";
 import {
   Target,
   Database,
   Save,
   CheckCircle2,
   LogOut,
-  LogIn,
   Loader2,
   ShieldCheck,
   Shield,
@@ -21,7 +18,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { useSession, signOut } from "@/lib/auth-client";
+import { useProfileQuery, useUpdateProfileMutation } from "@/hooks/use-profile";
+import { useSignOut } from "@/hooks/use-sign-out";
+import type { UserProfileRecord } from "@/lib/store";
 import { PageHeader } from "@/components/common/page-header";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { ProfileSkeleton } from "@/components/common/skeletons";
@@ -47,92 +46,48 @@ const POPULAR_SCORES = [
 ];
 
 export default function ProfilePage() {
-  const router = useRouter();
-  const { data: session, isPending } = useSession();
-  
-  const [name, setName] = useState("Adnan");
-  const [email, setEmail] = useState("adnan@solvedesk.app");
-  const [examTarget, setExamTarget] = useState("GATE CSE 2025");
-  const [targetScore, setTargetScore] = useState("Top 100 Rank / 85+ Marks");
-  const [role, setRole] = useState("user");
-  
-  const [isSaving, setIsSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [isSigningOut, setIsSigningOut] = useState(false);
+  const { data: profile, isLoading, isError, error } = useProfileQuery();
 
-  const handleSignOut = async () => {
-    try {
-      setIsSigningOut(true);
-      await signOut({
-        fetchOptions: {
-          onSuccess: () => {
-            window.location.replace("/login");
-          },
-        },
-      });
-      window.location.replace("/login");
-    } catch (err) {
-      console.error("Sign out error:", err);
-      window.location.replace("/login");
-    } finally {
-      setIsSigningOut(false);
-    }
-  };
-
-  useEffect(() => {
-    if (session?.user) {
-      if (session.user.name) setName(session.user.name);
-      if (session.user.email) setEmail(session.user.email);
-      const userAny = session.user as Record<string, unknown>;
-      if (userAny.targetExam && typeof userAny.targetExam === "string") {
-        setExamTarget(userAny.targetExam);
-      }
-      if (userAny.targetScore && typeof userAny.targetScore === "string") {
-        setTargetScore(userAny.targetScore);
-      }
-      if (userAny.role && typeof userAny.role === "string") {
-        setRole(userAny.role);
-      }
-    }
-  }, [session]);
-
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSaving(true);
-    setSaveError(null);
-    setSaved(false);
-
-    try {
-      const res = await fetch("/api/v1/user/profile", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: name.trim(),
-          targetExam: examTarget.trim(),
-          targetScore: targetScore.trim(),
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.message || "Failed to save profile");
-      }
-
-      setSaved(true);
-      router.refresh();
-      setTimeout(() => setSaved(false), 3000);
-    } catch (err) {
-      console.error("[ProfilePage] Save error:", err);
-      setSaveError(err instanceof Error ? err.message : "An error occurred");
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  if (isPending) {
+  if (isLoading) {
     return <ProfileSkeleton />;
   }
+  if (isError || !profile) {
+    return (
+      <div className="p-6 text-xs text-destructive">
+        {(error as { message?: string } | null)?.message || "Could not load your profile."}
+      </div>
+    );
+  }
+  return <ProfileContent profile={profile} />;
+}
+
+function ProfileContent({ profile }: { profile: UserProfileRecord }) {
+  const { email, role } = profile;
+  const [name, setName] = useState(profile.name);
+  const [examTarget, setExamTarget] = useState(profile.targetExam ?? "");
+  const [targetScore, setTargetScore] = useState(profile.targetScore ?? "");
+  const [saved, setSaved] = useState(false);
+
+  const updateProfile = useUpdateProfileMutation();
+  const { signOut: handleSignOut, isSigningOut, error: signOutError } = useSignOut();
+  const isSaving = updateProfile.isPending;
+  const saveError = updateProfile.isError
+    ? (updateProfile.error as { message?: string } | null)?.message || "Failed to save profile"
+    : null;
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaved(false);
+    updateProfile.mutate(
+      { name: name.trim(), targetExam: examTarget.trim(), targetScore: targetScore.trim() },
+      {
+        onSuccess: () => {
+          setSaved(true);
+          setTimeout(() => setSaved(false), 3000);
+        },
+      }
+    );
+  };
 
   const isAdmin = role === "admin";
 
@@ -145,29 +100,21 @@ export default function ProfilePage() {
         ]}
         badge="Account"
       >
-        {session?.user ? (
-          <Button
-            variant="outline"
-            size="xs"
-            onClick={handleSignOut}
-            disabled={isSigningOut}
-            className="gap-1 text-xs text-destructive hover:text-destructive cursor-pointer"
-          >
-            {isSigningOut ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <LogOut className="w-3.5 h-3.5" />
-            )}
-            <span>{isSigningOut ? "Signing out..." : "Sign Out"}</span>
-          </Button>
-        ) : (
-          <Link href="/login">
-            <Button size="xs" variant="outline" className="gap-1 text-xs cursor-pointer">
-              <LogIn className="w-3.5 h-3.5" />
-              <span>Sign In</span>
-            </Button>
-          </Link>
-        )}
+        <Button
+          variant="outline"
+          size="xs"
+          onClick={handleSignOut}
+          disabled={isSigningOut}
+          className="gap-1 text-xs text-destructive hover:text-destructive cursor-pointer"
+        >
+          {isSigningOut ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <LogOut className="w-3.5 h-3.5" />
+          )}
+          <span>{isSigningOut ? "Signing out..." : "Sign Out"}</span>
+        </Button>
+        {signOutError && <span className="text-xs text-destructive">{signOutError}</span>}
       </PageHeader>
 
       <div className="flex-1 overflow-auto p-6 max-w-4xl w-full mx-auto space-y-6">
@@ -196,7 +143,7 @@ export default function ProfilePage() {
                 </div>
               </CardTitle>
               <Badge variant="outline" className="text-[10px] font-mono">
-                {session?.user ? "Authenticated" : "Guest Mode"}
+                Authenticated
               </Badge>
             </CardHeader>
             <CardContent className="space-y-4 pt-2">

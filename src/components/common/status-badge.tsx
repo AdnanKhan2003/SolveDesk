@@ -3,7 +3,7 @@
 import React from "react";
 import { QuestionStatus } from "@/lib/validations/question";
 import { CheckCircle2, HelpCircle, Clock, Circle } from "lucide-react";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 interface StatusBadgeProps {
   status: QuestionStatus;

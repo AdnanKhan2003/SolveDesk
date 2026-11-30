@@ -11,7 +11,7 @@ import {
 } from "@/services/papers.service";
 import { withAuth } from "@/lib/auth-session";
 import { withErrorHandling } from "@/lib/with-error-handling";
-import { CREATED, OK } from "@/constants/http-status";
+import { CREATED, OK } from "@/constants/http";
 
 export const GET = withErrorHandling(
   withAuth(async (request: NextRequest, { auth }) => {

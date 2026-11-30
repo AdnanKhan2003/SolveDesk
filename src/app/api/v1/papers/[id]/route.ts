@@ -8,7 +8,7 @@ import {
 } from "@/services/papers.service";
 import { withAuth } from "@/lib/auth-session";
 import { withErrorHandling } from "@/lib/with-error-handling";
-import { NOT_FOUND, OK } from "@/constants/http-status";
+import { NOT_FOUND, OK } from "@/constants/http";
 
 export const GET = withErrorHandling<{ id: string }>(
   withAuth<{ id: string }>(async (request: NextRequest, { params, auth }) => {

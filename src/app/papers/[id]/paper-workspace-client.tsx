@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { setActiveQuestionId } from "@/store/slices/workspace-slice";
+import { useSearchParams } from "next/navigation";
 import {
   usePaperQuery,
   useQuestionsQuery,
@@ -23,10 +22,7 @@ interface PaperWorkspaceClientProps {
 }
 
 export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
-  const dispatch = useAppDispatch();
-  const reduxActiveQuestionId = useAppSelector(
-    (state) => state.workspace.activeQuestionId
-  );
+  const searchParams = useSearchParams();
 
   const { data: paper, isLoading: paperLoading } = usePaperQuery(paperId);
   const { data: questions = [], isLoading: questionsLoading } =
@@ -34,19 +30,17 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
   const updateStatusMutation = useUpdateQuestionStatusMutation(paperId);
   const createQuestionMutation = useCreateQuestionMutation(paperId);
 
-  const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
   const [snipError, setSnipError] = useState<string | null>(null);
 
+  const selectedQuestionId = searchParams.get("q");
   const activeQuestion =
-    questions.find(
-      (q) => q.id === (selectedQuestionId ?? reduxActiveQuestionId)
-    ) ??
-    questions[0] ??
-    null;
+    questions.find((q) => q.id === selectedQuestionId) ?? questions[0] ?? null;
 
   const handleSelectQuestion = (q: QuestionRecord) => {
-    setSelectedQuestionId(q.id);
-    dispatch(setActiveQuestionId(q.id));
+    const params = new URLSearchParams(window.location.search);
+    params.set("q", q.id);
+    // replaceState updates useSearchParams without a server round trip
+    window.history.replaceState(null, "", `?${params}`);
   };
 
   const handleUpdateStatus = async (status: QuestionStatus) => {

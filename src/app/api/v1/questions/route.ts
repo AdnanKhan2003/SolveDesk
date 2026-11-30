@@ -20,7 +20,7 @@ import {
   CREATED,
   NOT_FOUND,
   OK,
-} from "@/constants/http-status";
+} from "@/constants/http";
 
 export const GET = withErrorHandling(
   withAuth(async (request: NextRequest, { auth }) => {

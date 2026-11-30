@@ -5,7 +5,7 @@ import {
   BAD_REQUEST,
   PAYLOAD_TOO_LARGE,
   UNSUPPORTED_MEDIA_TYPE,
-} from "@/constants/http-status";
+} from "@/constants/http";
 
 const DEFAULT_MAX_BODY_BYTES = 2 * 1024 * 1024;
 

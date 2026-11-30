@@ -12,7 +12,7 @@ import {
   INTERNAL_SERVER_ERROR,
   NOT_FOUND,
   OK,
-} from "@/constants/http-status";
+} from "@/constants/http";
 
 const updateProfileSchema = z.strictObject({
   name: z.string().trim().min(1, "Name is required").max(100),

@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { MathPreview } from "./math-preview";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 interface MarkdownMathEditorProps {
   value: string;

@@ -3,7 +3,7 @@
 import React from "react";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 interface SearchFilterBarProps {
   searchQuery: string;

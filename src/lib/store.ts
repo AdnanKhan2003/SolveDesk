@@ -14,6 +14,15 @@ export interface PaperRecord {
   createdAt: string;
 }
 
+export interface UserProfileRecord {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  targetExam?: string | null;
+  targetScore?: string | null;
+}
+
 export interface QuestionRecord {
   id: string;
   paperId: string;

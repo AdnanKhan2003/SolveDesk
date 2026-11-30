@@ -19,7 +19,7 @@ import { withAuth } from "@/lib/auth-session";
 import {
   CREATED,
   OK,
-} from "@/constants/http-status";
+} from "@/constants/http";
 
 export const GET = withErrorHandling(
   withAuth(async (request: NextRequest, { auth }) => {

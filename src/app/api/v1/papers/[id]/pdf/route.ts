@@ -14,7 +14,7 @@ import {
   OK,
   PAYLOAD_TOO_LARGE,
   UNSUPPORTED_MEDIA_TYPE,
-} from "@/constants/http-status";
+} from "@/constants/http";
 
 export const GET = withErrorHandling<{ id: string }>(
   withAuth<{ id: string }>(async (_request: NextRequest, { params, auth }) => {

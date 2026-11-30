@@ -7,7 +7,6 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
 import { QueryProvider } from "@/providers/query-provider";
-import { ReduxProvider } from "@/providers/redux-provider";
 
 export const metadata: Metadata = {
   title: "SolveDesk | Intelligent PYQ & Revision Workspace",
@@ -40,7 +39,6 @@ export default function RootLayout({
         />
       </head>
       <body className="h-full flex bg-background text-foreground overflow-hidden antialiased font-sans">
-        <ReduxProvider>
           <QueryProvider>
             <ThemeProvider
               attribute="class"
@@ -64,7 +62,6 @@ export default function RootLayout({
               </TooltipProvider>
             </ThemeProvider>
           </QueryProvider>
-        </ReduxProvider>
       </body>
     </html>
   );

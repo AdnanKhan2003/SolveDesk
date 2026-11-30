@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   FileText,
@@ -14,7 +14,8 @@ import {
 } from "lucide-react";
 import { SolveDeskLogo } from "@/components/brand/logo";
 import { useSidebar, SidebarTrigger } from "@/components/ui/sidebar";
-import { useSession, signOut } from "@/lib/auth-client";
+import { useSession } from "@/lib/auth-client";
+import { useSignOut } from "@/hooks/use-sign-out";
 import { UserAvatar } from "@/components/common/user-avatar";
 import {
   Tooltip,
@@ -22,33 +23,13 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 export function Sidebar() {
   const pathname = usePathname();
-  const router = useRouter();
   const { open, toggleSidebar } = useSidebar();
   const { data: session } = useSession();
-  const [isSigningOut, setIsSigningOut] = useState(false);
-
-  const handleSignOut = async () => {
-    try {
-      setIsSigningOut(true);
-      await signOut({
-        fetchOptions: {
-          onSuccess: () => {
-            window.location.replace("/login");
-          },
-        },
-      });
-      window.location.replace("/login");
-    } catch (err) {
-      console.error("Sign out error:", err);
-      window.location.replace("/login");
-    } finally {
-      setIsSigningOut(false);
-    }
-  };
+  const { signOut: handleSignOut, isSigningOut, error: signOutError } = useSignOut();
 
   if (pathname === "/login" || pathname === "/signup") {
     return null;
@@ -218,7 +199,7 @@ export function Sidebar() {
                   onClick={handleSignOut}
                   disabled={isSigningOut}
                   className="text-muted-foreground hover:text-destructive h-7 w-7 rounded-md cursor-pointer"
-                  title={isSigningOut ? "Signing out..." : "Sign Out"}
+                  title={signOutError ?? (isSigningOut ? "Signing out..." : "Sign Out")}
                 >
                   {isSigningOut ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -281,7 +262,7 @@ export function Sidebar() {
                   )}
                 </TooltipTrigger>
                 <TooltipContent side="right" className="text-xs">
-                  {isSigningOut ? "Signing out..." : "Sign Out"}
+                  {signOutError ?? (isSigningOut ? "Signing out..." : "Sign Out")}
                 </TooltipContent>
               </Tooltip>
             )}

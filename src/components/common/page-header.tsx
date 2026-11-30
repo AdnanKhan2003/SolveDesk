@@ -14,7 +14,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 export interface BreadcrumbSegment {
   label: string;

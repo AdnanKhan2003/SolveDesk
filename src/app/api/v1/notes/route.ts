@@ -18,7 +18,7 @@ import {
 } from "@/services/notes.service";
 import { withErrorHandling } from "@/lib/with-error-handling";
 import { withAuth } from "@/lib/auth-session";
-import { BAD_REQUEST, OK } from "@/constants/http-status";
+import { BAD_REQUEST, OK } from "@/constants/http";
 
 export const GET = withErrorHandling(
   withAuth(async (request: NextRequest, { auth }) => {

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { PanelLeft } from "lucide-react";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 const SIDEBAR_STORAGE_KEY = "solvedesk_sidebar_state";

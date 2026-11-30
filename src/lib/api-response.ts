@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { OK, BAD_REQUEST, HttpStatusCode } from "@/constants/http-status";
+import { OK, BAD_REQUEST, HttpStatusCode } from "@/constants/http";
 
 export type FieldError = {
   field: string;
@@ -46,9 +46,6 @@ export function apiError(
     { status }
   );
 }
-
-export const apiSuccess = apiResponse;
-export const apiFail = apiError;
 
 export function formatZodErrors(error: z.ZodError): FieldError[] {
   return error.issues.map((issue) => ({

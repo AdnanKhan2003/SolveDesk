@@ -1,18 +1,10 @@
 import { userRepository, UserRow } from "@/repositories/user.repository";
+import type { UserProfileRecord } from "@/lib/store";
 
 export interface UpdateUserProfileInput {
   name: string;
   targetExam?: string;
   targetScore?: string;
-}
-
-export interface UserProfileRecord {
-  id: string;
-  name: string;
-  email: string;
-  role: string;
-  targetExam?: string | null;
-  targetScore?: string | null;
 }
 
 function mapUserRow(u: UserRow): UserProfileRecord {

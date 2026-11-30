@@ -58,7 +58,6 @@ export default function DashboardPage() {
 
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
-      {/* Reusable Page Header with Breadcrumbs */}
       <PageHeader
         title={[
           { label: "Dashboard", href: "/dashboard" },
@@ -74,9 +73,7 @@ export default function DashboardPage() {
         </Link>
       </PageHeader>
 
-      {/* Main Content Area */}
       <div className="flex-1 overflow-auto p-6 max-w-7xl w-full mx-auto space-y-6">
-        {/* Personalized Target Exam Header Banner */}
         <div className="relative overflow-hidden rounded-xl border border-border bg-gradient-to-r from-card via-card to-primary/5 p-5 shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
@@ -127,7 +124,6 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Top Stat Cards (Reusable StatCard) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard
             title="Questions Solved"
@@ -162,9 +158,7 @@ export default function DashboardPage() {
           />
         </div>
 
-        {/* 2-Column Section: Active Paper & Revision Queue */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Active In-Progress Paper Card (Takes 2 cols on lg) */}
           {activePaper && (
             <div className="lg:col-span-2 p-6 rounded-xl border border-border bg-card shadow-sm space-y-4 flex flex-col justify-between">
               <div className="space-y-3">
@@ -204,7 +198,6 @@ export default function DashboardPage() {
             </div>
           )}
 
-          {/* Quick Revision & Doubt Queue (Takes 1 col on lg) */}
           <div className="p-6 rounded-xl border border-border bg-card shadow-sm space-y-4">
             <div className="flex items-center justify-between border-b border-border/60 pb-2">
               <div className="flex items-center gap-1.5">

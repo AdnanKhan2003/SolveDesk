@@ -15,13 +15,7 @@ export interface InsertQuestionData {
   snipCoords?: { x: number; y: number; width: number; height: number } | null;
 }
 
-/**
- * Repository layer for questions database operations
- */
 export const questionsRepository = {
-  /**
-   * Retrieves all questions associated with a given paper ID
-   */
   async findByPaperId(paperId: string): Promise<QuestionRow[]> {
     return db
       .select()
@@ -29,9 +23,6 @@ export const questionsRepository = {
       .where(eq(questionsTable.paperId, paperId));
   },
 
-  /**
-   * Retrieves a single question by its primary ID
-   */
   async findById(questionId: string): Promise<QuestionRow | null> {
     const rows = await db
       .select()
@@ -42,9 +33,6 @@ export const questionsRepository = {
     return rows && rows.length > 0 ? rows[0] : null;
   },
 
-  /**
-   * Retrieves a question together with the user ID that owns its paper
-   */
   async findWithOwner(
     questionId: string
   ): Promise<{ question: QuestionRow; ownerId: string | null } | null> {
@@ -58,9 +46,6 @@ export const questionsRepository = {
     return rows[0] ?? null;
   },
 
-  /**
-   * Updates question status
-   */
   async updateStatus(
     questionId: string,
     status: QuestionStatus
@@ -74,9 +59,6 @@ export const questionsRepository = {
     return result && result.length > 0 ? result[0] : null;
   },
 
-  /**
-   * Creates a new question
-   */
   async create(data: InsertQuestionData): Promise<QuestionRow> {
     const result = await db
       .insert(questionsTable)
@@ -94,9 +76,6 @@ export const questionsRepository = {
     return result[0];
   },
 
-  /**
-   * Inserts question if it doesn't already exist (id conflict ignored)
-   */
   async insertIfNotExist(data: InsertQuestionData): Promise<void> {
     await db
       .insert(questionsTable)

@@ -20,9 +20,6 @@ import {
 const memoryNotes: Record<string, NoteRecord> = { ...defaultNotes };
 let memoryFormulas: FormulaRecord[] = [...defaultFormulas];
 
-/**
- * Service: Retrieves a note by question ID with default note fallback
- */
 export async function getNoteByQuestionService(
   questionId: string,
   paperId: string,
@@ -64,9 +61,6 @@ export async function getNoteByQuestionService(
   return note;
 }
 
-/**
- * Service: Retrieves all notes for a specific paper
- */
 export async function getNotesByPaperService(
   paperId: string,
   auth: AuthContext
@@ -93,9 +87,6 @@ export async function getNotesByPaperService(
   return Object.values(memoryNotes).filter((n) => n.paperId === paperId);
 }
 
-/**
- * Service: Saves solution notes for a question
- */
 export async function saveNoteService(
   input: SaveNoteInput,
   auth: AuthContext
@@ -135,9 +126,6 @@ export async function saveNoteService(
   return updated;
 }
 
-/**
- * Service: Saves Last-Minute Revision (LMR) notes for a question
- */
 export async function saveLmrService(
   input: SaveLmrInput,
   auth: AuthContext
@@ -177,9 +165,6 @@ export async function saveLmrService(
   return updated;
 }
 
-/**
- * Service: Retrieves all pinned formulas for a paper
- */
 export async function getFormulasByPaperService(
   paperId: string,
   auth: AuthContext
@@ -206,9 +191,6 @@ export async function getFormulasByPaperService(
   return memoryFormulas.filter((f) => f.paperId === paperId);
 }
 
-/**
- * Service: Pins a new formula to a paper
- */
 export async function saveFormulaService(
   input: SaveFormulaInput,
   auth: AuthContext
@@ -245,9 +227,6 @@ export async function saveFormulaService(
   return newFormula;
 }
 
-/**
- * Service: Deletes a pinned formula
- */
 export async function deleteFormulaService(
   id: string,
   auth: AuthContext

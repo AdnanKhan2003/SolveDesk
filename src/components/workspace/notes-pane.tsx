@@ -52,7 +52,6 @@ export function NotesPane({
   const [lmrMarkdown, setLmrMarkdown] = useState("");
   const [isSaved, setIsSaved] = useState(true);
 
-  // New formula form
   const [newFormulaOpen, setNewFormulaOpen] = useState(false);
   const [formulaTitle, setFormulaTitle] = useState("");
   const [latexFormula, setLatexFormula] = useState("");
@@ -60,7 +59,6 @@ export function NotesPane({
 
   const questionId = activeQuestion?.id || "";
 
-  // React Query hooks with Axios
   const { data: noteData, isLoading: noteLoading } = useNoteQuery(
     questionId,
     paperId
@@ -73,10 +71,10 @@ export function NotesPane({
   const saveFormulaMutation = useSaveFormulaMutation(paperId);
   const deleteFormulaMutation = useDeleteFormulaMutation(paperId);
 
-  // Adjust state during render when question or loaded note data changes (React recommended pattern)
   const [prevSyncKey, setPrevSyncKey] = useState<string>("");
   const currentSyncKey = `${questionId}:${noteData?.solutionMarkdown ?? ""}:${noteData?.lmrMarkdown ?? ""}`;
 
+  // setState during render is intentional: React's way to reset state when props change.
   if (currentSyncKey !== prevSyncKey) {
     setPrevSyncKey(currentSyncKey);
     setSolutionMarkdown(noteData?.solutionMarkdown || "");
@@ -162,7 +160,6 @@ export function NotesPane({
 
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
-      {/* Question Header & Status Switcher */}
       <div className="h-14 px-4 border-b border-border bg-card flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2">
           <span className="font-extrabold text-base text-primary">
@@ -173,7 +170,6 @@ export function NotesPane({
           </span>
         </div>
 
-        {/* Status buttons */}
         <div className="flex items-center gap-1.5">
           <Button
             size="xs"
@@ -216,7 +212,6 @@ export function NotesPane({
         </div>
       </div>
 
-      {/* Tabs navigation: Notes vs LMR vs Formulas */}
       <div className="h-10 px-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-1">
           <button
@@ -284,7 +279,6 @@ export function NotesPane({
         )}
       </div>
 
-      {/* Tab Panels */}
       <div className="flex-1 overflow-hidden relative">
         {noteLoading && (
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/50 backdrop-blur-xs">
@@ -292,7 +286,6 @@ export function NotesPane({
           </div>
         )}
 
-        {/* Tab 1: Solution Notes */}
         {activeTab === "notes" && (
           <div className="h-full">
             <MarkdownMathEditor
@@ -303,7 +296,6 @@ export function NotesPane({
           </div>
         )}
 
-        {/* Tab 2: LMR (Last Minute Revision) Key Takeaway */}
         {activeTab === "lmr" && (
           <div className="h-full flex flex-col p-4 bg-muted/10 overflow-y-auto">
             <div className="mb-3 p-3 rounded-lg border border-amber-500/20 bg-amber-500/5 text-xs text-amber-600 dark:text-amber-400">
@@ -324,7 +316,6 @@ export function NotesPane({
           </div>
         )}
 
-        {/* Tab 3: Formula Sheet */}
         {activeTab === "formula" && (
           <div className="h-full flex flex-col p-4 overflow-y-auto space-y-4">
             <div className="flex items-center justify-between">

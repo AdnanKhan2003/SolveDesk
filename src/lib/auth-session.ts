@@ -14,11 +14,6 @@ export interface AuthContext {
   targetScore?: string;
 }
 
-/**
- * Resolves the session against the database (not just cookie presence).
- * Returns null when there is no valid session. Infrastructure errors (e.g. DB down)
- * propagate so they surface as 500, not as a misleading 401.
- */
 export async function getAuthSession(
   request: NextRequest
 ): Promise<AuthContext | null> {
@@ -42,14 +37,9 @@ type AuthedHandler<T> = (
 ) => Promise<Response> | Response;
 
 interface WithAuthOptions {
-  /** Per-user rate limit, applied after the session is verified */
   rateLimit?: RateLimitRule;
 }
 
-/**
- * Wraps a route handler so it only runs with a verified session.
- * The proxy's cookie check is optimistic only; this is the real gate.
- */
 export function withAuth<T = Record<string, string | string[]>>(
   handler: AuthedHandler<T>,
   options: WithAuthOptions = {}

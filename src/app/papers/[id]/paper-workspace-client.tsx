@@ -86,7 +86,6 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
 
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
-      {/* Reusable Page Header with Title as Navigational Breadcrumb */}
       <PageHeader
         title={[
           { label: "Dashboard", href: "/dashboard" },
@@ -116,9 +115,7 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
         </div>
       </PageHeader>
 
-      {/* Main 2-Panel Split: Left (PDF) + Right (3 Tabs) */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Left Panel: Question Paper (PDF) */}
         <div className="w-[55%] h-full min-w-[400px]">
           <PdfPane
             paperId={paperId}
@@ -129,7 +126,6 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
           />
         </div>
 
-        {/* Right Panel: Notes + LMR + Formula Tabs */}
         <div className="flex-1 h-full min-w-[380px]">
           <NotesPane
             paperId={paperId}

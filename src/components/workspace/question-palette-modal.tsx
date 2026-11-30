@@ -59,7 +59,6 @@ export function QuestionPaletteModal({
               </div>
             </div>
 
-            {/* Status Legend */}
             <div className="flex flex-wrap items-center gap-2 pt-3">
               <StatusBadge status="solved" label={`${solvedCount} Solved`} size="xs" />
               <StatusBadge status="doubt" label={`${doubtCount} Doubt`} size="xs" />
@@ -72,7 +71,6 @@ export function QuestionPaletteModal({
             </div>
           </DialogHeader>
 
-          {/* Grid of Questions */}
           <div className="flex-1 overflow-auto py-4">
             <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-2">
               {questions.map((q) => {

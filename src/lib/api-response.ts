@@ -14,13 +14,6 @@ export type ApiBody<T> = {
   errors: FieldError[] | null;
 };
 
-// ============================================================
-// Direct Web Standard HTTP Response Helpers (For REST Route Handlers)
-// ============================================================
-
-/**
- * Returns a typed, standard HTTP Response.json() with { success: true, message, data, errors: null }
- */
 export function apiResponse<T>(
   data: T,
   options?: { message?: string; status?: HttpStatusCode | number }
@@ -38,9 +31,6 @@ export function apiResponse<T>(
   );
 }
 
-/**
- * Returns a typed, standard HTTP Response.json() with { success: false, message, data: null, errors }
- */
 export function apiError(
   message: string,
   options?: { status?: HttpStatusCode | number; errors?: FieldError[] }
@@ -57,13 +47,9 @@ export function apiError(
   );
 }
 
-// Aliases for transition convenience
 export const apiSuccess = apiResponse;
 export const apiFail = apiError;
 
-/**
- * Maps a ZodError to a clean array of FieldError items
- */
 export function formatZodErrors(error: z.ZodError): FieldError[] {
   return error.issues.map((issue) => ({
     field: issue.path.join("."),

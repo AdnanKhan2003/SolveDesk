@@ -35,9 +35,6 @@ function toPaperRecord({ paper: p, userName, userEmail }: PaperWithUserRow): Pap
   };
 }
 
-/**
- * Seeds starter papers for a user who has none.
- */
 async function seedStarterPapers(userId: string): Promise<void> {
   const count = await papersRepository.countByUserId(userId);
   if (count > 0) return;
@@ -82,11 +79,6 @@ async function seedStarterPapers(userId: string): Promise<void> {
   }
 }
 
-/**
- * Lists papers with tenant isolation:
- * - user: only their own papers
- * - admin: all papers, or one student's (studentId), or their own (watcherAll=false)
- */
 export async function getPapersService(
   filters: PaperFilters | undefined,
   auth: AuthContext
@@ -98,7 +90,7 @@ export async function getPapersService(
     if (filters?.studentId) {
       criteria = { studentId: filters.studentId };
     } else if (filters?.watcherAll !== false) {
-      criteria = {}; // all papers
+      criteria = {};
     }
   }
 
@@ -125,9 +117,6 @@ export async function getPapersService(
   return papers;
 }
 
-/**
- * Retrieves one paper; returns null when missing or not accessible.
- */
 export async function getPaperByIdService(
   paperId: string,
   auth: AuthContext
@@ -137,9 +126,6 @@ export async function getPaperByIdService(
   return toPaperRecord(row);
 }
 
-/**
- * Creates a paper owned by the caller.
- */
 export async function createPaperService(
   input: CreatePaperInput,
   auth: AuthContext
@@ -160,10 +146,6 @@ export async function createPaperService(
   return toPaperRecord(created);
 }
 
-/**
- * Deletes a paper the caller owns (or any paper, for admins).
- * Throws NotFoundError when missing or not accessible.
- */
 export async function deletePaperService(
   paperId: string,
   auth: AuthContext

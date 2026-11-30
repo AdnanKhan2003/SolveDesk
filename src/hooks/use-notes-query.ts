@@ -7,9 +7,6 @@ import {
   SaveFormulaInput,
 } from "@/lib/validations/note";
 
-/**
- * Fetches solution and LMR notes for a single question
- */
 export function useNoteQuery(questionId: string, paperId: string) {
   return useQuery<NoteRecord>({
     queryKey: ["note", questionId, paperId],
@@ -23,9 +20,6 @@ export function useNoteQuery(questionId: string, paperId: string) {
   });
 }
 
-/**
- * Fetches all notes for an entire paper (used in Revision Cheat Sheet)
- */
 export function useNotesByPaperQuery(paperId: string, enabled: boolean = true) {
   return useQuery<NoteRecord[]>({
     queryKey: ["notes", paperId],
@@ -37,9 +31,6 @@ export function useNotesByPaperQuery(paperId: string, enabled: boolean = true) {
   });
 }
 
-/**
- * Saves or updates solution markdown notes
- */
 export function useSaveNoteMutation() {
   const queryClient = useQueryClient();
 
@@ -57,9 +48,6 @@ export function useSaveNoteMutation() {
   });
 }
 
-/**
- * Saves or updates LMR (Last Minute Revision) takeaway notes
- */
 export function useSaveLmrMutation() {
   const queryClient = useQueryClient();
 
@@ -77,9 +65,6 @@ export function useSaveLmrMutation() {
   });
 }
 
-/**
- * Fetches all pinned formulas for a paper
- */
 export function useFormulasQuery(paperId: string, enabled: boolean = true) {
   return useQuery<FormulaRecord[]>({
     queryKey: ["formulas", paperId],
@@ -91,9 +76,6 @@ export function useFormulasQuery(paperId: string, enabled: boolean = true) {
   });
 }
 
-/**
- * Pins a new LaTeX formula to the formula sheet
- */
 export function useSaveFormulaMutation(paperId: string) {
   const queryClient = useQueryClient();
 
@@ -108,9 +90,6 @@ export function useSaveFormulaMutation(paperId: string) {
   });
 }
 
-/**
- * Deletes a formula from the formula sheet
- */
 export function useDeleteFormulaMutation(paperId: string) {
   const queryClient = useQueryClient();
 

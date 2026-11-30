@@ -2,9 +2,6 @@ import React from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 
-/**
- * Reusable Page Header Skeleton with Breadcrumb trail placeholder
- */
 export function PageHeaderSkeleton() {
   return (
     <header className="h-14 px-4 border-b border-border bg-card/70 flex items-center justify-between shrink-0 select-none">
@@ -25,16 +22,12 @@ export function PageHeaderSkeleton() {
   );
 }
 
-/**
- * Dashboard Page Skeleton
- */
 export function DashboardSkeleton() {
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
       <PageHeaderSkeleton />
 
       <div className="flex-1 overflow-auto p-6 max-w-7xl w-full mx-auto space-y-6">
-        {/* Top 4 Stat Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <Card key={i} className="border-border bg-card shadow-sm p-4 h-24 flex flex-col justify-between">
@@ -50,9 +43,7 @@ export function DashboardSkeleton() {
           ))}
         </div>
 
-        {/* 2-Column Split: Active Paper & Review Queue */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Active Paper Card Skeleton */}
           <Card className="lg:col-span-2 p-6 border-border bg-card shadow-sm space-y-5 flex flex-col justify-between">
             <div className="space-y-4">
               <div className="flex items-center justify-between">
@@ -78,7 +69,6 @@ export function DashboardSkeleton() {
             </div>
           </Card>
 
-          {/* Review Queue Skeleton */}
           <Card className="p-6 border-border bg-card shadow-sm space-y-4">
             <div className="flex items-center justify-between border-b border-border/60 pb-3">
               <div className="flex items-center gap-2">
@@ -109,16 +99,12 @@ export function DashboardSkeleton() {
   );
 }
 
-/**
- * Question Papers Table Page Skeleton
- */
 export function PapersSkeleton() {
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
       <PageHeaderSkeleton />
 
       <div className="flex-1 overflow-auto p-6 max-w-7xl w-full mx-auto space-y-6">
-        {/* Search & Filter Bar Skeleton */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-1 rounded-xl">
           <Skeleton className="h-9 w-full sm:w-72 rounded-lg" />
           <div className="flex items-center gap-1.5 w-full sm:w-auto overflow-hidden">
@@ -129,7 +115,6 @@ export function PapersSkeleton() {
           </div>
         </div>
 
-        {/* Papers Table Container */}
         <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden select-none">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
@@ -175,13 +160,9 @@ export function PapersSkeleton() {
   );
 }
 
-/**
- * Paper Workspace (Dual-Pane) Skeleton
- */
 export function WorkspaceSkeleton() {
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
-      {/* Workspace Header Skeleton */}
       <header className="h-14 px-4 border-b border-border bg-card/70 flex items-center justify-between shrink-0 select-none">
         <div className="flex items-center gap-2.5">
           <div className="flex items-center gap-2">
@@ -202,11 +183,8 @@ export function WorkspaceSkeleton() {
         </div>
       </header>
 
-      {/* Dual Panel Split */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Left Panel: PDF Viewer Placeholder (55%) */}
         <div className="w-[55%] h-full border-r border-border bg-card/40 flex flex-col min-w-[400px]">
-          {/* PDF Toolbar */}
           <div className="h-11 px-4 border-b border-border bg-card flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Skeleton className="h-6 w-20 rounded-md" />
@@ -217,7 +195,6 @@ export function WorkspaceSkeleton() {
               <Skeleton className="h-6 w-20 rounded-md" />
             </div>
           </div>
-          {/* PDF Canvas Area */}
           <div className="flex-1 p-6 flex flex-col items-center justify-center bg-muted/10 overflow-hidden">
             <div className="w-[85%] max-w-xl h-[80%] rounded-lg border border-border/80 bg-card p-8 space-y-6 shadow-sm">
               <div className="space-y-3">
@@ -240,9 +217,7 @@ export function WorkspaceSkeleton() {
           </div>
         </div>
 
-        {/* Right Panel: Workspace Tabs & Editor Placeholder (45%) */}
         <div className="flex-1 h-full flex flex-col bg-card min-w-[380px]">
-          {/* Tab Header */}
           <div className="h-11 px-4 border-b border-border flex items-center justify-between bg-card">
             <div className="flex items-center gap-2">
               <Skeleton className="h-7 w-20 rounded-md" />
@@ -252,7 +227,6 @@ export function WorkspaceSkeleton() {
             <Skeleton className="h-6 w-16 rounded-full" />
           </div>
 
-          {/* Active Question Bar */}
           <div className="p-4 border-b border-border/60 flex items-center justify-between bg-muted/10">
             <div className="space-y-1">
               <Skeleton className="h-4 w-36" />
@@ -264,7 +238,6 @@ export function WorkspaceSkeleton() {
             </div>
           </div>
 
-          {/* Editor Content Area */}
           <div className="flex-1 p-6 space-y-4">
             <Skeleton className="h-8 w-full rounded-md" />
             <div className="space-y-2.5 pt-2">
@@ -281,16 +254,12 @@ export function WorkspaceSkeleton() {
   );
 }
 
-/**
- * Profile Page Skeleton
- */
 export function ProfileSkeleton() {
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
       <PageHeaderSkeleton />
 
       <div className="flex-1 overflow-auto p-6 max-w-4xl w-full mx-auto space-y-6">
-        {/* User Card Skeleton */}
         <Card className="border-border bg-card p-6 shadow-sm">
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4">
             <Skeleton className="w-16 h-16 rounded-full shrink-0" />
@@ -305,7 +274,6 @@ export function ProfileSkeleton() {
           </div>
         </Card>
 
-        {/* Form Card Skeleton */}
         <Card className="border-border bg-card p-6 shadow-sm space-y-6">
           <div className="space-y-1.5 border-b border-border/60 pb-4">
             <Skeleton className="h-5 w-44" />

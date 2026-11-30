@@ -24,7 +24,6 @@ import {
 
 export const GET = withErrorHandling(
   withAuth(async (request: NextRequest, { auth }) => {
-  // 13-layer Query Validation
   const queryResult = validateQueryParams(request, questionsQuerySchema);
   if (!queryResult.success) {
     return queryResult.errorResponse;
@@ -42,7 +41,6 @@ export const GET = withErrorHandling(
 
 export const POST = withErrorHandling(
   withAuth(async (request: NextRequest, { auth }) => {
-  // 13-layer Body Validation for Question Creation (e.g. Snipping)
   const bodyResult = await validateJsonBody(request, createQuestionSchema);
   if (!bodyResult.success) {
     return bodyResult.errorResponse;
@@ -58,7 +56,6 @@ export const POST = withErrorHandling(
 
 export const PATCH = withErrorHandling(
   withAuth(async (request: NextRequest, { auth }) => {
-  // 13-layer Body Validation
   const bodyResult = await validateJsonBody(request, updateQuestionStatusSchema);
   if (!bodyResult.success) {
     return bodyResult.errorResponse;

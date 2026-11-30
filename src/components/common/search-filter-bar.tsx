@@ -31,7 +31,6 @@ export function SearchFilterBar({
         className
       )}
     >
-      {/* Search Input with Leading Icon */}
       <div className="relative w-full sm:w-80">
         <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
         <input
@@ -43,7 +42,6 @@ export function SearchFilterBar({
         />
       </div>
 
-      {/* Category Filter Chips */}
       {categories.length > 0 && onCategoryChange && (
         <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0 scrollbar-none">
           {categories.map((cat) => (

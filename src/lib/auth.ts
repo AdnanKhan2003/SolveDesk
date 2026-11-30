@@ -21,7 +21,6 @@ export const auth = betterAuth({
   }),
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
-      // Edge case 1: Reset Password - New password cannot be the same as old password
       if (ctx.path === "/reset-password") {
         const body = ctx.body as { token?: string; newPassword?: string } | undefined;
         const query = ctx.query as { token?: string } | undefined;
@@ -49,7 +48,6 @@ export const auth = betterAuth({
         }
       }
 
-      // Edge case 2: Change Password - New password cannot be the same as current password
       if (ctx.path === "/change-password") {
         const body = ctx.body as { currentPassword?: string; newPassword?: string } | undefined;
         if (body?.currentPassword && body?.newPassword && body.currentPassword === body.newPassword) {
@@ -65,7 +63,7 @@ export const auth = betterAuth({
     autoSignIn: true,
     revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }) => {
-      // Never log the token or URL in production: either one is enough to take over the account.
+      // Don't log the token or URL; either one is enough to reset the password.
       logger.info({ userId: user.id }, "Password reset requested");
 
       const smtpUser = process.env.SMTP_USER;
@@ -75,14 +73,12 @@ export const auth = betterAuth({
         if (process.env.NODE_ENV === "production") {
           logger.error({ userId: user.id }, "SMTP not configured; password reset email not sent");
         } else {
-          // Local development without SMTP: the console is the only way to get the link.
+          // no SMTP locally, so print the link to keep reset usable in dev
           logger.warn({ userId: user.id, url }, "SMTP not configured (dev only): reset link");
         }
         return;
       }
 
-      // Every dynamic value in the HTML is escaped: name is user-controlled,
-      // and url carries a client-supplied callbackURL.
       const safeName = escapeHtml(user.name || "there");
       const safeUrl = escapeHtml(url);
 
@@ -155,8 +151,8 @@ export const auth = betterAuth({
     },
   },
   session: {
-    expiresIn: 60 * 60 * 24 * 7, // 7 days
-    updateAge: 60 * 60 * 24, // 1 day
+    expiresIn: 60 * 60 * 24 * 7,
+    updateAge: 60 * 60 * 24,
   },
   plugins: [
     nextCookies(),

@@ -23,13 +23,7 @@ export interface PaperQueryCriteria {
   studentId?: string;
 }
 
-/**
- * Repository layer for paper database operations
- */
 export const papersRepository = {
-  /**
-   * Counts how many papers belong to a specific user
-   */
   async countByUserId(userId: string): Promise<number> {
     const result = await db
       .select({ count: sql<number>`count(*)` })
@@ -39,9 +33,6 @@ export const papersRepository = {
     return Number(result[0]?.count || 0);
   },
 
-  /**
-   * Queries papers joined with user info
-   */
   async findPapers(criteria?: PaperQueryCriteria): Promise<PaperWithUserRow[]> {
     let query = db
       .select({
@@ -62,9 +53,6 @@ export const papersRepository = {
     return query;
   },
 
-  /**
-   * Retrieves a single paper by its primary ID along with owner details
-   */
   async findById(paperId: string): Promise<PaperWithUserRow | null> {
     const rows = await db
       .select({
@@ -80,9 +68,6 @@ export const papersRepository = {
     return rows && rows.length > 0 ? rows[0] : null;
   },
 
-  /**
-   * Inserts a new paper row
-   */
   async create(data: InsertPaperData): Promise<void> {
     await db.insert(papersTable).values({
       id: data.id,
@@ -95,9 +80,6 @@ export const papersRepository = {
     });
   },
 
-  /**
-   * Inserts a paper if it doesn't already exist (id conflict ignored)
-   */
   async insertIfNotExist(data: InsertPaperData): Promise<void> {
     await db
       .insert(papersTable)
@@ -113,9 +95,6 @@ export const papersRepository = {
       .onConflictDoNothing();
   },
 
-  /**
-   * Deletes a paper by primary ID
-   */
   async deleteById(paperId: string): Promise<boolean> {
     const result = await db
       .delete(papersTable)

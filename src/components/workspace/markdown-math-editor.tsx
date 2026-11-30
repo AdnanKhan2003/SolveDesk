@@ -25,7 +25,6 @@ export function MarkdownMathEditor({
 
   return (
     <div className={cn("flex-1 overflow-hidden flex flex-col h-full", className)}>
-      {/* Editor Controls Bar */}
       <div className="h-8 px-3 border-b border-border bg-card/60 flex items-center justify-between shrink-0 select-none">
         <span className="text-[10px] text-muted-foreground font-mono truncate">
           {helperText}
@@ -71,7 +70,6 @@ export function MarkdownMathEditor({
         </div>
       </div>
 
-      {/* Editor Panes */}
       <div className="flex-1 overflow-hidden flex flex-row">
         {(mode === "edit" || mode === "split") && (
           <div

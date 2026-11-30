@@ -99,7 +99,6 @@ function PapersContent() {
 
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
-      {/* Reusable Page Header with Breadcrumbs */}
       <PageHeader
         title={[
           { label: "Dashboard", href: "/dashboard" },
@@ -110,9 +109,7 @@ function PapersContent() {
         <AddPaperModal />
       </PageHeader>
 
-      {/* Main Content Area */}
       <div className="flex-1 overflow-auto p-6 max-w-7xl w-full mx-auto space-y-6">
-        {/* Admin Watcher Control Toolbar */}
         {isAdmin && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200 shadow-xs">
             <div className="flex items-center gap-3">
@@ -166,7 +163,6 @@ function PapersContent() {
           </div>
         )}
 
-        {/* Error State Banner */}
         {isError && (
           <div className="p-4 rounded-xl border border-destructive/30 bg-destructive/10 flex items-center justify-between text-xs text-destructive shadow-sm">
             <div className="flex items-center gap-2">
@@ -188,7 +184,6 @@ function PapersContent() {
           </div>
         )}
 
-        {/* Search & Filter Bar */}
         <SearchFilterBar
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
@@ -202,7 +197,6 @@ function PapersContent() {
           onCategoryChange={setSelectedSubject}
         />
 
-        {/* Papers Table */}
         <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden select-none">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
@@ -227,7 +221,6 @@ function PapersContent() {
                       onClick={() => router.push(`/papers/${paper.id}`)}
                       className="hover:bg-muted/30 cursor-pointer transition-colors group"
                     >
-                      {/* Title */}
                       <td className="py-4 px-4 font-semibold text-foreground group-hover:text-primary transition-colors">
                         <div className="flex items-center gap-2.5">
                           <FileText className="w-4 h-4 text-primary shrink-0" />
@@ -235,7 +228,6 @@ function PapersContent() {
                         </div>
                       </td>
 
-                      {/* Student / Owner (Watcher Mode only) */}
                       {isAdmin && watcherMode && (
                         <td className="py-4 px-4">
                           {paper.userEmail ? (
@@ -258,19 +250,16 @@ function PapersContent() {
                         </td>
                       )}
 
-                      {/* Exam / Year */}
                       <td className="py-4 px-4">
                         <Badge variant="outline" className="text-[11px] font-mono">
                           {paper.examYear}
                         </Badge>
                       </td>
 
-                      {/* Subject */}
                       <td className="py-4 px-4 text-muted-foreground">
                         {paper.subject}
                       </td>
 
-                      {/* Progress Bar */}
                       <td className="py-4 px-4">
                         <div className="w-36">
                           <ProgressBar
@@ -282,7 +271,6 @@ function PapersContent() {
                         </div>
                       </td>
 
-                      {/* Doubts and Revision */}
                       <td className="py-4 px-4">
                         <div className="flex items-center gap-2">
                           {paper.doubtCount > 0 ? (
@@ -299,7 +287,6 @@ function PapersContent() {
                         </div>
                       </td>
 
-                      {/* Action */}
                       <td className="py-4 px-4 text-right">
                         <div
                           className="flex items-center justify-end gap-1"
@@ -364,7 +351,6 @@ function PapersContent() {
         </div>
       </div>
 
-      {/* Delete Confirmation Modal */}
       <Dialog
         open={!!paperToDelete}
         onOpenChange={(isOpen) => !isOpen && setPaperToDelete(null)}

@@ -42,10 +42,8 @@ export function PdfPane({
 
   return (
     <div className="flex flex-col h-full bg-background border-r border-border overflow-hidden select-none">
-      {/* Question Selector Strip + Exam Palette */}
       <div className="px-3 py-1.5 border-b border-border bg-card/60 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-1.5 overflow-x-auto text-xs py-0.5">
-          {/* Quick Filter Pill Buttons */}
           <div className="flex items-center gap-1 border-r border-border/80 pr-2 mr-1 shrink-0">
             <button
               onClick={() => setStatusFilter("all")}
@@ -98,7 +96,6 @@ export function PdfPane({
             )}
           </div>
 
-          {/* Question Number Badges */}
           {filteredQuestions.length > 0 ? (
             filteredQuestions.map((q) => {
               const isSelected = activeQuestion?.id === q.id;
@@ -134,7 +131,6 @@ export function PdfPane({
           )}
         </div>
 
-        {/* Palette Modal Button */}
         <QuestionPaletteModal
           questions={questions}
           activeQuestion={activeQuestion}
@@ -142,7 +138,6 @@ export function PdfPane({
         />
       </div>
 
-      {/* Real PDF Canvas Viewer with Snip Tool */}
       <div className="flex-1 overflow-hidden">
         <RealPdfViewer
           paperId={paperId}

@@ -23,7 +23,6 @@ import {
 
 export const GET = withErrorHandling(
   withAuth(async (request: NextRequest, { auth }) => {
-  // 13-layer Query Validation
   const queryResult = validateQueryParams(request, formulaQuerySchema);
   if (!queryResult.success) {
     return queryResult.errorResponse;
@@ -40,7 +39,6 @@ export const GET = withErrorHandling(
 
 export const POST = withErrorHandling(
   withAuth(async (request: NextRequest, { auth }) => {
-  // 13-layer Body Validation (Transport, Size, Syntactic JSON, Strict Schema, Sanitization)
   const bodyResult = await validateJsonBody(request, saveFormulaSchema);
   if (!bodyResult.success) {
     return bodyResult.errorResponse;
@@ -56,7 +54,6 @@ export const POST = withErrorHandling(
 
 export const DELETE = withErrorHandling(
   withAuth(async (request: NextRequest, { auth }) => {
-  // 13-layer Query Validation for Deletion Target
   const queryResult = validateQueryParams(request, deleteFormulaQuerySchema);
   if (!queryResult.success) {
     return queryResult.errorResponse;

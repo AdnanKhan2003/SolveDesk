@@ -161,7 +161,6 @@ function ResetPasswordForm() {
             </div>
           )}
 
-          {/* New Password */}
           <div className="space-y-1">
             <label className="text-xs font-medium block">New Password</label>
             <div className="relative">
@@ -192,7 +191,6 @@ function ResetPasswordForm() {
             )}
           </div>
 
-          {/* Confirm Password */}
           <div className="space-y-1">
             <label className="text-xs font-medium block">Confirm New Password</label>
             <div className="relative">
@@ -257,7 +255,6 @@ export default function ResetPasswordPage() {
   return (
     <div className="min-h-screen w-full flex items-center justify-center p-4 bg-background select-none">
       <div className="w-full max-w-sm space-y-6">
-        {/* Brand Header */}
         <div className="flex flex-col items-center justify-center space-y-2 text-center">
           <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shadow-sm">
             <SolveDeskLogo size={26} />

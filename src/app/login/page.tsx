@@ -176,7 +176,6 @@ export default function LoginPage() {
       </div>
 
       <div className="w-full max-w-sm space-y-6">
-        {/* Brand */}
         <div className="flex flex-col items-center gap-2">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center shadow-sm">

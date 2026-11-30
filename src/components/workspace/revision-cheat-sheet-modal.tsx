@@ -32,7 +32,6 @@ export function RevisionCheatSheetModal({
 }: RevisionCheatSheetModalProps) {
   const [open, setOpen] = useState(false);
 
-  // React Query hooks via Axios
   const { data: allNotes = [], isLoading: notesLoading } = useNotesByPaperQuery(
     paperId,
     open
@@ -69,7 +68,6 @@ export function RevisionCheatSheetModal({
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-3xl bg-card max-h-[85vh] flex flex-col p-6 overflow-hidden">
-          {/* Header */}
           <DialogHeader className="pb-3 border-b border-border flex flex-row items-center justify-between">
             <div>
               <div className="flex items-center gap-2">
@@ -98,7 +96,6 @@ export function RevisionCheatSheetModal({
             </Button>
           </DialogHeader>
 
-          {/* Content Body */}
           <div className="flex-1 overflow-auto py-4 space-y-6">
             {loading ? (
               <div className="flex flex-col items-center justify-center p-12 text-muted-foreground gap-2">
@@ -113,7 +110,6 @@ export function RevisionCheatSheetModal({
               />
             ) : (
               <>
-                {/* 1. LMR Takeaways */}
                 {notes.length > 0 && (
                   <div className="space-y-3">
                     <div className="flex items-center gap-2 border-b border-border/60 pb-1.5">
@@ -143,7 +139,6 @@ export function RevisionCheatSheetModal({
                   </div>
                 )}
 
-                {/* 2. Pinned Formulas */}
                 {formulas.length > 0 && (
                   <div className="space-y-3">
                     <div className="flex items-center gap-2 border-b border-border/60 pb-1.5">

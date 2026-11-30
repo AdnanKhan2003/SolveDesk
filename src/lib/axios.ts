@@ -15,7 +15,6 @@ export const apiClient = axios.create({
   },
 });
 
-// Response interceptor to extract data and normalize errors
 apiClient.interceptors.response.use(
   (response) => response.data,
   (error) => {

@@ -15,7 +15,6 @@ import { CREATED, OK } from "@/constants/http-status";
 
 export const GET = withErrorHandling(
   withAuth(async (request: NextRequest, { auth }) => {
-  // 13-layer query validation
   const queryResult = validateQueryParams(request, paperQuerySchema);
   if (!queryResult.success) {
     return queryResult.errorResponse;
@@ -31,7 +30,6 @@ export const GET = withErrorHandling(
 
 export const POST = withErrorHandling(
   withAuth(async (request: NextRequest, { auth }) => {
-  // 13-layer payload validation
   const bodyResult = await validateJsonBody(request, createPaperSchema);
   if (!bodyResult.success) {
     return bodyResult.errorResponse;

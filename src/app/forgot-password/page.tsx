@@ -68,7 +68,6 @@ export default function ForgotPasswordPage() {
   return (
     <div className="min-h-screen w-full flex items-center justify-center p-4 bg-background select-none">
       <div className="w-full max-w-sm space-y-6">
-        {/* Brand Header */}
         <div className="flex flex-col items-center justify-center space-y-2 text-center">
           <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shadow-sm">
             <SolveDeskLogo size={26} />
@@ -84,7 +83,6 @@ export default function ForgotPasswordPage() {
         </div>
 
         {submittedEmail ? (
-          /* Success Card */
           <Card className="border-border/80 shadow-md">
             <CardContent className="pt-6 pb-6 text-center space-y-4">
               <div className="w-12 h-12 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 flex items-center justify-center mx-auto">
@@ -135,7 +133,6 @@ export default function ForgotPasswordPage() {
             </CardContent>
           </Card>
         ) : (
-          /* Request Form Card */
           <Card className="border-border/80 shadow-md">
             <form onSubmit={handleSubmit(onSubmit)}>
               <CardContent className="pt-6 space-y-4">

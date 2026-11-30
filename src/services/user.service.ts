@@ -26,9 +26,6 @@ function mapUserRow(u: UserRow): UserProfileRecord {
   };
 }
 
-/**
- * Business service for user profile management
- */
 export async function updateUserProfileService(
   userId: string,
   input: UpdateUserProfileInput
@@ -46,9 +43,6 @@ export async function updateUserProfileService(
   return mapUserRow(updated);
 }
 
-/**
- * Retrieves user profile by ID
- */
 export async function getUserProfileService(
   userId: string
 ): Promise<UserProfileRecord | null> {

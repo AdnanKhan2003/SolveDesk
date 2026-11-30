@@ -4,19 +4,12 @@ import { papersRepository } from "@/repositories/papers.repository";
 import { questionsRepository } from "@/repositories/questions.repository";
 import { notesRepository } from "@/repositories/notes.repository";
 
-/**
- * Single ownership rule for the whole app:
- * admins (watchers) may access everything; everyone else only rows on papers they own.
- * A paper with no owner is reachable by admins only.
- *
- * All checks hit the database and fail closed: a DB error propagates (500),
- * and "missing" and "not yours" both return 404 so IDs cannot be probed.
- */
 export function canAccessOwner(ownerId: string | null, auth: AuthContext): boolean {
   if (auth.role === "admin") return true;
   return ownerId !== null && ownerId === auth.userId;
 }
 
+// Missing and not-yours both 404, so IDs can't be probed.
 export async function requirePaperAccess(paperId: string, auth: AuthContext) {
   const row = await papersRepository.findById(paperId);
   if (!row || !canAccessOwner(row.paper.userId, auth)) {
@@ -25,10 +18,7 @@ export async function requirePaperAccess(paperId: string, auth: AuthContext) {
   return row;
 }
 
-/**
- * @param expectedPaperId when the client also sent a paperId, the question must belong to it.
- * This stops "my paperId + your questionId" writes.
- */
+// paperId comes from the client, so also check the question really belongs to it.
 export async function requireQuestionAccess(
   questionId: string,
   auth: AuthContext,

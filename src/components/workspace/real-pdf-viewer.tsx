@@ -48,7 +48,6 @@ export function RealPdfViewer({
   const [hasPdf, setHasPdf] = useState<boolean>(false);
   const [isSnipMode, setIsSnipMode] = useState<boolean>(false);
 
-  // Snip selection box
   const [selectionBox, setSelectionBox] = useState<{
     startX: number;
     startY: number;
@@ -61,7 +60,6 @@ export function RealPdfViewer({
   const containerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // 1. Initialize pdf.js worker & load stored PDF
   const loadPdfFromData = useCallback(
     async (arrayBuffer: ArrayBuffer, fileName: string) => {
       setLoading(true);
@@ -87,7 +85,6 @@ export function RealPdfViewer({
     [onTotalPagesDetected]
   );
 
-  // Load PDF from IndexedDB on mount
   useEffect(() => {
     let isCancelled = false;
 
@@ -118,7 +115,6 @@ export function RealPdfViewer({
     };
   }, [paperId, loadPdfFromData]);
 
-  // 2. Render Page onto Canvas whenever page or zoom changes
   useEffect(() => {
     const doc = pdfDoc;
     if (!doc || !canvasRef.current) return;
@@ -142,7 +138,6 @@ export function RealPdfViewer({
         const scale = zoom / 100;
         const viewport = page.getViewport({ scale });
 
-        // High DPI sharpness
         const outputScale = window.devicePixelRatio || 1;
         canvas.width = Math.floor(viewport.width * outputScale);
         canvas.height = Math.floor(viewport.height * outputScale);
@@ -182,7 +177,6 @@ export function RealPdfViewer({
     };
   }, [pdfDoc, currentPage, zoom]);
 
-  // Handle local file selection
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !file.name.toLowerCase().endsWith(".pdf")) return;
@@ -192,7 +186,6 @@ export function RealPdfViewer({
     await loadPdfFromData(buffer, file.name);
   };
 
-  // Snip interactions on Canvas
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!isSnipMode || !canvasRef.current) return;
     const rect = canvasRef.current.getBoundingClientRect();
@@ -225,7 +218,6 @@ export function RealPdfViewer({
       selectionBox.height > 20 &&
       canvasRef.current
     ) {
-      // Crop visual slice from canvas
       const canvas = canvasRef.current;
       const scaleX = canvas.width / canvas.offsetWidth;
       const scaleY = canvas.height / canvas.offsetHeight;
@@ -260,9 +252,7 @@ export function RealPdfViewer({
 
   return (
     <div className="flex flex-col h-full bg-background border-r border-border overflow-hidden select-none">
-      {/* Top Controls Toolbar */}
       <div className="h-12 px-4 border-b border-border bg-card/60 flex items-center justify-between shrink-0">
-        {/* Page Switcher */}
         <div className="flex items-center gap-2">
           <div className="flex items-center border border-border rounded-md px-1 bg-background">
             <Button
@@ -313,7 +303,6 @@ export function RealPdfViewer({
           </div>
         </div>
 
-        {/* Snip & Upload Actions */}
         <div className="flex items-center gap-2">
           {hasPdf && (
             <Button
@@ -353,7 +342,6 @@ export function RealPdfViewer({
         </div>
       </div>
 
-      {/* Main Canvas Area */}
       <div
         ref={containerRef}
         onMouseDown={handleMouseDown}
@@ -372,7 +360,6 @@ export function RealPdfViewer({
           <div className="relative shadow-2xl rounded-sm border border-border/80 bg-white inline-block">
             <canvas ref={canvasRef} className="block rounded-sm" />
 
-            {/* Snip Selection Overlay Box */}
             {selectionBox && (
               <div
                 className="absolute border-2 border-primary bg-primary/20 pointer-events-none rounded shadow"
@@ -398,7 +385,6 @@ export function RealPdfViewer({
             )}
           </div>
         ) : (
-          /* Empty State: Prompt to upload real PDF */
           <EmptyState
             icon={Upload}
             title="No PDF Uploaded Yet"

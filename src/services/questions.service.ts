@@ -12,9 +12,6 @@ import {
 
 let memoryQuestions: QuestionRecord[] = [...defaultQuestions];
 
-/**
- * Service: Retrieves questions for a specific paper with fallback resolution
- */
 export async function getQuestionsByPaperService(
   paperId: string,
   auth: AuthContext
@@ -39,11 +36,9 @@ export async function getQuestionsByPaperService(
     console.error("[QuestionsService] Error fetching questions from repository:", err);
   }
 
-  // Fallback: check in-memory store
   const matched = memoryQuestions.filter((q) => q.paperId === paperId);
   if (matched.length > 0) return matched;
 
-  // Starter paper fallback mapping
   if (paperId.startsWith("paper-gate-2024")) {
     return defaultQuestions.map((q) => ({
       ...q,
@@ -55,9 +50,6 @@ export async function getQuestionsByPaperService(
   return [];
 }
 
-/**
- * Service: Updates question status
- */
 export async function updateQuestionStatusService(
   questionId: string,
   status: QuestionStatus,
@@ -98,9 +90,6 @@ export async function updateQuestionStatusService(
   return updatedRecord;
 }
 
-/**
- * Service: Creates a new question (e.g. from snipping)
- */
 export async function createQuestionService(
   input: CreateQuestionInput,
   auth: AuthContext

@@ -42,7 +42,6 @@ export interface FormulaRecord {
   description?: string;
 }
 
-// Initial sample seed data so the UI is immediately alive
 export const defaultPapers: PaperRecord[] = [
   {
     id: "paper-gate-2024",

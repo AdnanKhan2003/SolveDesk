@@ -6,11 +6,6 @@ interface SolveDeskLogoProps extends React.SVGProps<SVGSVGElement> {
   className?: string;
 }
 
-/**
- * Official SolveDesk Ribbon Leaf Logo Mark
- * Metaphor: Two overlapping, organic paper folds (Question Leaf & Solution Leaf)
- * connected via a dimensional translucent facet.
- */
 export function SolveDeskLogo({
   size = 24,
   className,
@@ -59,19 +54,16 @@ export function SolveDeskLogo({
         </linearGradient>
       </defs>
 
-      {/* Top Leaf Loop (Amber/Coral) */}
       <path
         d="M32 38C26 28 34 16 48 16H66C76 16 84 24 82 34C80 44 70 52 58 54L40 48L32 38Z"
         fill={`url(#${warmGradId})`}
       />
 
-      {/* Bottom Fold Connecting Leaf (Purple/Violet) */}
       <path
         d="M68 62C74 72 66 84 52 84H34C24 84 16 76 18 66C20 56 30 48 42 46L60 52L68 62Z"
         fill={`url(#${coolGradId})`}
       />
 
-      {/* Central Intersecting Translucent Facet */}
       <path
         d="M40 48L60 52L48 58L32 54L40 48Z"
         fill="#FFFFFF"

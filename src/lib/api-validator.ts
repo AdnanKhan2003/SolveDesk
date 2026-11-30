@@ -7,15 +7,9 @@ import {
   UNSUPPORTED_MEDIA_TYPE,
 } from "@/constants/http-status";
 
-const DEFAULT_MAX_BODY_BYTES = 2 * 1024 * 1024; // 2 Megabytes
+const DEFAULT_MAX_BODY_BYTES = 2 * 1024 * 1024;
 
-/**
- * Removes NUL bytes, which PostgreSQL rejects in text columns.
- *
- * This is deliberately NOT an XSS filter. Input is stored as the user wrote it;
- * XSS is prevented at render time (see components/workspace/math-preview.tsx).
- * Trimming is left to each Zod schema (.trim()) so content like markdown is not altered.
- */
+// Postgres rejects NUL in text columns. XSS is handled at render time, not here.
 export function stripNullBytes<T>(value: T): T {
   if (typeof value === "string") {
     return value.replace(/\0/g, "") as unknown as T;
@@ -24,7 +18,7 @@ export function stripNullBytes<T>(value: T): T {
     return value.map((item) => stripNullBytes(item)) as unknown as T;
   }
   if (typeof value === "object" && value !== null) {
-    // fromEntries defines own properties, so a "__proto__" key cannot replace the prototype
+    // fromEntries, so a "__proto__" key can't replace the prototype
     return Object.fromEntries(
       Object.entries(value).map(([key, val]) => [key, stripNullBytes(val)])
     ) as T;
@@ -32,9 +26,6 @@ export function stripNullBytes<T>(value: T): T {
   return value;
 }
 
-/**
- * Transport Validation: Checks Content-Type header and payload byte size.
- */
 export function validateTransport(
   request: NextRequest,
   maxBytes: number = DEFAULT_MAX_BODY_BYTES
@@ -82,22 +73,16 @@ export function validateTransport(
   return null;
 }
 
-/**
- * Parses and strictly validates JSON body against a Zod schema.
- * Enforces Transport, Syntactic (JSON parse), and Structural layers (plus NUL-byte stripping).
- */
 export async function validateJsonBody<T>(
   request: NextRequest,
   schema: ZodSchema<T>,
   maxBytes: number = DEFAULT_MAX_BODY_BYTES
 ): Promise<{ success: true; data: T } | { success: false; errorResponse: Response }> {
-  // 1. Transport validation
   const transportError = validateTransport(request, maxBytes);
   if (transportError) {
     return { success: false, ...transportError };
   }
 
-  // 2. Syntactic JSON Parsing validation
   let rawBodyText: string;
   try {
     rawBodyText = await request.text();
@@ -136,7 +121,6 @@ export async function validateJsonBody<T>(
     };
   }
 
-  // 3. NUL-byte stripping & 4. Schema Validation
   const sanitized = stripNullBytes(parsedJson);
   const result = schema.safeParse(sanitized);
 
@@ -153,9 +137,6 @@ export async function validateJsonBody<T>(
   return { success: true, data: result.data };
 }
 
-/**
- * Validates Search / Query parameters from request URL against a Zod schema.
- */
 export function validateQueryParams<T>(
   request: NextRequest,
   schema: ZodSchema<T>
@@ -183,9 +164,6 @@ export function validateQueryParams<T>(
   return { success: true, data: result.data };
 }
 
-/**
- * Validates Dynamic Route Path parameters (e.g. { id: string }) against a Zod schema.
- */
 export function validatePathParams<T>(
   params: unknown,
   schema: ZodSchema<T>

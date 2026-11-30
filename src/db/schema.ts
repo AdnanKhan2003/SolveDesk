@@ -11,17 +11,13 @@ import {
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 
-// ==========================================
-// 1. Better Auth Core Tables
-// ==========================================
-
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
-  role: text("role").notNull().default("user"), // 'admin' | 'user'
+  role: text("role").notNull().default("user"),
   banned: boolean("banned").default(false),
   banReason: text("ban_reason"),
   banExpires: timestamp("ban_expires"),
@@ -73,18 +69,14 @@ export const verification = pgTable("verification", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-// ==========================================
-// 2. SolveDesk Core Domain Tables
-// ==========================================
-
 export const papers = pgTable(
   "papers",
   {
     id: text("id").primaryKey(),
     userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
     title: varchar("title", { length: 255 }).notNull(),
-    examYear: varchar("exam_year", { length: 80 }).notNull(), // e.g. "GATE 2024", "JEE Advanced 2023"
-    subject: varchar("subject", { length: 120 }).notNull(), // e.g. "Computer Science & IT"
+    examYear: varchar("exam_year", { length: 80 }).notNull(),
+    subject: varchar("subject", { length: 120 }).notNull(),
     totalQuestions: integer("total_questions").notNull().default(65),
     pdfUrl: text("pdf_url").default(""),
     createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -104,10 +96,10 @@ export const questions = pgTable(
     paperId: text("paper_id")
       .notNull()
       .references(() => papers.id, { onDelete: "cascade" }),
-    questionNumber: varchar("question_number", { length: 30 }).notNull(), // e.g. "Q1", "Q14"
+    questionNumber: varchar("question_number", { length: 30 }).notNull(),
     pageNumber: integer("page_number").notNull().default(1),
     promptText: text("prompt_text"),
-    status: varchar("status", { length: 30 }).notNull().default("unattempted"), // 'unattempted' | 'solved' | 'doubt' | 'revision'
+    status: varchar("status", { length: 30 }).notNull().default("unattempted"), // unattempted | solved | doubt | revision
     snipCoords: jsonb("snip_coords").$type<{
       x: number;
       y: number;
@@ -137,7 +129,7 @@ export const notes = pgTable(
       .notNull()
       .references(() => papers.id, { onDelete: "cascade" }),
     solutionMarkdown: text("solution_markdown").notNull().default(""),
-    lmrMarkdown: text("lmr_markdown").notNull().default(""), // Last Minute Revision key takeaways
+    lmrMarkdown: text("lmr_markdown").notNull().default(""), // last-minute revision notes
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
@@ -169,23 +161,11 @@ export const formulas = pgTable(
   ]
 );
 
-// ==========================================
-// 3. Infrastructure Tables
-// ==========================================
-
-/**
- * Fixed-window API rate limit counters, shared by all app instances.
- * One row per (bucket, subject) — e.g. key "notes:POST:<userId>" — so size stays bounded.
- */
 export const rateLimits = pgTable("rate_limits", {
   key: text("key").primaryKey(),
   count: integer("count").notNull(),
   windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
 });
-
-// ==========================================
-// 4. Table Relations
-// ==========================================
 
 export const paperRelations = relations(papers, ({ many }) => ({
   questions: many(questions),

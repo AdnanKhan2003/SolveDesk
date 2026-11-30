@@ -30,7 +30,6 @@ type PgError = Error & {
 
 const UNIQUE_VIOLATION = "23505";
 const FOREIGN_KEY_VIOLATION = "23503";
-// Postgres 18 reports a blocked ON DELETE RESTRICT under its own code rather than 23503.
 const RESTRICT_VIOLATION = "23001";
 const CHECK_VIOLATION = "23514";
 
@@ -62,11 +61,7 @@ function foreignKeyMessage(pgError: PgError, constraint: string): string {
     : "This record is still in use elsewhere and cannot be removed.";
 }
 
-/**
- * Drizzle wraps every failed query in a DrizzleQueryError whose own message is the
- * SQL, with the driver's error as its cause, so the Postgres code sits one or more
- * causes down rather than on the error itself.
- */
+// Drizzle wraps the driver error, so the Postgres code sits on .cause.
 function pgErrorOf(error: unknown): PgError | null {
   let current: unknown = error;
   for (
@@ -112,11 +107,6 @@ function loggableError(error: unknown): Record<string, unknown> {
   };
 }
 
-/**
- * Higher-order function that wraps a Next.js App Router route handler in centralized
- * error handling. Catches Zod validation errors, Better Auth errors, PostgreSQL/Drizzle
- * constraint violations, and general runtime exceptions.
- */
 export function withErrorHandling<T = Record<string, string | string[]>>(
   handler: RouteHandler<T>
 ) {
@@ -127,12 +117,10 @@ export function withErrorHandling<T = Record<string, string | string[]>>(
     try {
       return await handler(req, context);
     } catch (error) {
-      // 0. Errors that already carry an HTTP status (e.g. NotFoundError from access checks)
       if (error instanceof HttpError) {
         return apiError(error.message, { status: error.status });
       }
 
-      // 1. Zod schema validation errors
       if (error instanceof ZodError) {
         return apiError("Validation failed", {
           status: BAD_REQUEST,
@@ -140,7 +128,6 @@ export function withErrorHandling<T = Record<string, string | string[]>>(
         });
       }
 
-      // 2. Better Auth API errors
       if (isBetterAuthError(error)) {
         const authStatus =
           "statusCode" in error && typeof error.statusCode === "number"
@@ -153,7 +140,6 @@ export function withErrorHandling<T = Record<string, string | string[]>>(
         });
       }
 
-      // 3. PostgreSQL / Drizzle constraint violations
       const pgError = pgErrorOf(error);
       const code = pgError?.code ?? null;
       const constraint = pgError?.constraint_name ?? "";
@@ -190,7 +176,6 @@ export function withErrorHandling<T = Record<string, string | string[]>>(
         );
       }
 
-      // 4. Uncaught general exceptions
       logger.error(
         {
           err: loggableError(error),

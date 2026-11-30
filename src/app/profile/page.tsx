@@ -67,17 +67,13 @@ export default function ProfilePage() {
       await signOut({
         fetchOptions: {
           onSuccess: () => {
-            // Hard replace to purge client-side session store, cache, and force clean proxy check
-            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
             window.location.replace("/login");
           },
         },
       });
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.replace("/login");
     } catch (err) {
       console.error("Sign out error:", err);
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.replace("/login");
     } finally {
       setIsSigningOut(false);
@@ -142,7 +138,6 @@ export default function ProfilePage() {
 
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
-      {/* Reusable Page Header with Breadcrumbs */}
       <PageHeader
         title={[
           { label: "Dashboard", href: "/dashboard" },
@@ -175,10 +170,8 @@ export default function ProfilePage() {
         )}
       </PageHeader>
 
-      {/* Main Content Area */}
       <div className="flex-1 overflow-auto p-6 max-w-4xl w-full mx-auto space-y-6">
         <form onSubmit={handleSave} className="space-y-6">
-          {/* Profile Card with UserAvatar and Role badge */}
           <Card className="bg-card shadow-sm border-border">
             <CardHeader className="flex flex-row items-center justify-between pb-3">
               <CardTitle className="text-sm font-bold flex items-center gap-3">
@@ -238,7 +231,6 @@ export default function ProfilePage() {
             </CardContent>
           </Card>
 
-          {/* Exam Goals Card (Target Exam & Target Score) */}
           <Card className="bg-card shadow-sm border-border">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-bold flex items-center gap-2">
@@ -250,7 +242,6 @@ export default function ProfilePage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
-              {/* Primary Target Exam */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-medium text-foreground flex items-center gap-1.5">
@@ -268,7 +259,6 @@ export default function ProfilePage() {
                   className="text-xs h-9 font-medium"
                 />
 
-                {/* Popular Exam Presets */}
                 <div className="pt-1">
                   <div className="text-[10px] font-semibold text-muted-foreground mb-1.5 flex items-center gap-1">
                     <Sparkles className="w-3 h-3 text-amber-500" />
@@ -293,7 +283,6 @@ export default function ProfilePage() {
                 </div>
               </div>
 
-              {/* Target Score / Goal */}
               <div className="space-y-2 pt-2 border-t border-border/50">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-medium text-foreground flex items-center gap-1.5">
@@ -311,7 +300,6 @@ export default function ProfilePage() {
                   className="text-xs h-9"
                 />
 
-                {/* Popular Target Scores */}
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {POPULAR_SCORES.map((score) => (
                     <button
@@ -332,7 +320,6 @@ export default function ProfilePage() {
             </CardContent>
           </Card>
 
-          {/* Access Control & Tenant Model Info */}
           <Card className="bg-card shadow-sm border-border">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-bold flex items-center gap-2">
@@ -389,7 +376,6 @@ export default function ProfilePage() {
             </CardContent>
           </Card>
 
-          {/* Save Action Bar */}
           <div className="flex items-center justify-end gap-3 pt-2">
             {saveError && (
               <span className="text-xs text-destructive font-medium">

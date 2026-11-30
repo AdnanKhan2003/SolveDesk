@@ -39,7 +39,6 @@ export function SidebarProvider({
   const [open, setOpenState] = React.useState<boolean>(defaultOpen);
   const [mounted, setMounted] = React.useState(false);
 
-  // Restore state from localStorage after mount
   React.useEffect(() => {
     setMounted(true);
     try {
@@ -48,7 +47,7 @@ export function SidebarProvider({
         setOpenState(saved === "true");
       }
     } catch {
-      // Ignore localStorage read errors
+      // storage can be blocked (e.g. private mode); keep the default
     }
   }, []);
 
@@ -59,7 +58,7 @@ export function SidebarProvider({
         try {
           localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
         } catch {
-          // Ignore localStorage write errors
+          // not persisting is fine; the in-memory state still updates
         }
         return next;
       });
@@ -71,7 +70,6 @@ export function SidebarProvider({
     setOpen((prev) => !prev);
   }, [setOpen]);
 
-  // Keyboard shortcut: Ctrl+B or Cmd+B
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (

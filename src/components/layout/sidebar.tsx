@@ -37,17 +37,13 @@ export function Sidebar() {
       await signOut({
         fetchOptions: {
           onSuccess: () => {
-            // Hard replace to purge client-side session store, cache, and force clean proxy check
-            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
             window.location.replace("/login");
           },
         },
       });
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.replace("/login");
     } catch (err) {
       console.error("Sign out error:", err);
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.replace("/login");
     } finally {
       setIsSigningOut(false);
@@ -91,7 +87,6 @@ export function Sidebar() {
         open ? "w-64" : "w-[68px]"
       )}
     >
-      {/* Brand Header */}
       <div>
         <div
           className={cn(
@@ -137,7 +132,6 @@ export function Sidebar() {
           )}
         </div>
 
-        {/* Navigation Links */}
         <nav className={cn("p-2 space-y-1.5", !open && "px-2")}>
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -189,7 +183,6 @@ export function Sidebar() {
         </nav>
       </div>
 
-      {/* User / Bottom info with Better Auth */}
       <div
         className={cn(
           "border-t border-border/80 bg-muted/20 transition-all duration-300",

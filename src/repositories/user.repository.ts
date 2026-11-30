@@ -10,13 +10,7 @@ export interface UpdateUserProfileData {
   targetScore?: string;
 }
 
-/**
- * Repository layer for user database operations
- */
 export const userRepository = {
-  /**
-   * Retrieves a user by their primary ID
-   */
   async findById(userId: string): Promise<UserRow | null> {
     const rows = await db
       .select()
@@ -27,9 +21,6 @@ export const userRepository = {
     return rows && rows.length > 0 ? rows[0] : null;
   },
 
-  /**
-   * Updates user profile fields (name, targetExam, targetScore)
-   */
   async updateProfile(
     userId: string,
     data: UpdateUserProfileData

@@ -22,7 +22,6 @@ import { BAD_REQUEST, OK } from "@/constants/http-status";
 
 export const GET = withErrorHandling(
   withAuth(async (request: NextRequest, { auth }) => {
-  // 13-layer Query Validation
   const queryResult = validateQueryParams(request, noteQuerySchema);
   if (!queryResult.success) {
     return queryResult.errorResponse;
@@ -50,7 +49,6 @@ const noteOrLmrSchema = z.union([saveLmrSchema, saveNoteSchema]);
 
 export const POST = withErrorHandling(
   withAuth(async (request: NextRequest, { auth }) => {
-  // 13-layer Body Validation (Transport, Size, Syntactic JSON, Strict Schema, Sanitization)
   const bodyResult = await validateJsonBody(request, noteOrLmrSchema);
   if (!bodyResult.success) {
     return bodyResult.errorResponse;

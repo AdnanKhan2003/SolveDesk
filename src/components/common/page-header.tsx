@@ -22,11 +22,6 @@ export interface BreadcrumbSegment {
 }
 
 export interface PageHeaderProps {
-  /**
-   * Title can either be a standard ReactNode or an array of breadcrumb segments
-   * where the title itself acts as the navigational breadcrumb:
-   * e.g. [{ label: "Papers", href: "/papers" }, { label: "GATE 2024" }, { label: "Q14" }]
-   */
   title: React.ReactNode | BreadcrumbSegment[];
   badge?: string;
   backHref?: string;
@@ -54,7 +49,6 @@ export function PageHeader({
         className
       )}
     >
-      {/* Left side: Back button (if provided and not using breadcrumbs) + Title / Breadcrumb + Badge */}
       <div className="flex items-center gap-2.5 overflow-hidden">
         {backHref && !isBreadcrumbArray && (
           <>
@@ -111,7 +105,6 @@ export function PageHeader({
         </div>
       </div>
 
-      {/* Right side: Action items + Theme Toggle */}
       <div className="flex items-center gap-3 shrink-0">
         {children}
         {children && showThemeToggle && <span className="text-border">|</span>}

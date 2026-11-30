@@ -26,13 +26,7 @@ export interface InsertFormulaData {
   description?: string | null;
 }
 
-/**
- * Repository layer for notes and formulas database operations
- */
 export const notesRepository = {
-  /**
-   * Retrieves a note by its question ID
-   */
   async findNoteByQuestionId(questionId: string): Promise<NoteRow | null> {
     const rows = await db
       .select()
@@ -43,9 +37,6 @@ export const notesRepository = {
     return rows && rows.length > 0 ? rows[0] : null;
   },
 
-  /**
-   * Retrieves all notes for a specific paper
-   */
   async findNotesByPaperId(paperId: string): Promise<NoteRow[]> {
     return db
       .select()
@@ -53,9 +44,6 @@ export const notesRepository = {
       .where(eq(notesTable.paperId, paperId));
   },
 
-  /**
-   * Upserts a solution note on questionId conflict
-   */
   async upsertSolution(
     id: string,
     questionId: string,
@@ -81,9 +69,6 @@ export const notesRepository = {
     return result[0];
   },
 
-  /**
-   * Upserts an LMR note on questionId conflict
-   */
   async upsertLmr(
     id: string,
     questionId: string,
@@ -109,9 +94,6 @@ export const notesRepository = {
     return result[0];
   },
 
-  /**
-   * Inserts starter note if not already existing
-   */
   async insertIfNotExist(data: InsertNoteData): Promise<void> {
     await db
       .insert(notesTable)
@@ -125,9 +107,6 @@ export const notesRepository = {
       .onConflictDoNothing();
   },
 
-  /**
-   * Retrieves all pinned formulas for a paper
-   */
   async findFormulasByPaperId(paperId: string): Promise<FormulaRow[]> {
     return db
       .select()
@@ -135,9 +114,6 @@ export const notesRepository = {
       .where(eq(formulasTable.paperId, paperId));
   },
 
-  /**
-   * Inserts a pinned formula
-   */
   async createFormula(data: InsertFormulaData): Promise<FormulaRow> {
     const result = await db
       .insert(formulasTable)
@@ -154,9 +130,6 @@ export const notesRepository = {
     return result[0];
   },
 
-  /**
-   * Retrieves a formula together with the user ID that owns its paper
-   */
   async findFormulaWithOwner(
     id: string
   ): Promise<{ formula: FormulaRow; ownerId: string | null } | null> {
@@ -170,9 +143,6 @@ export const notesRepository = {
     return rows[0] ?? null;
   },
 
-  /**
-   * Deletes a formula by its ID
-   */
   async deleteFormulaById(id: string): Promise<boolean> {
     const result = await db
       .delete(formulasTable)

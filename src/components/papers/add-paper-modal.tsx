@@ -111,7 +111,6 @@ export function AddPaperModal({ onPaperAdded }: AddPaperModalProps) {
           )}
 
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-2">
-            {/* File Dropzone */}
             <input
               ref={fileInputRef}
               type="file"

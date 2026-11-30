@@ -20,9 +20,6 @@ const updateProfileSchema = z.strictObject({
   targetScore: z.string().trim().max(100).optional().default(""),
 });
 
-/**
- * Controller: GET current authenticated user profile
- */
 export const GET = withErrorHandling(
   withAuth(async (request: NextRequest, { auth }) => {
     const profile = await getUserProfileService(auth.userId);
@@ -34,9 +31,6 @@ export const GET = withErrorHandling(
   }, { rateLimit: { bucket: "profile:GET", limit: 60 } })
 );
 
-/**
- * Controller: PATCH current authenticated user profile
- */
 export const PATCH = withErrorHandling(
   withAuth(async (request: NextRequest, { auth }) => {
     const bodyResult = await validateJsonBody(request, updateProfileSchema);

@@ -36,7 +36,7 @@ const CHECK_VIOLATION = "23514";
 const UNIQUE_VIOLATION_MESSAGES: Record<string, string> = {
   user_email_unique: "An account with this email address already exists.",
   session_token_unique: "Active session token conflict. Please sign in again.",
-  papers_title_user_id_uq: "You already have a question paper with this title.",
+  questions_paper_number_unique: "This paper already has a question with that number.",
 };
 
 const FOREIGN_KEY_MESSAGES: Record<string, string> = {

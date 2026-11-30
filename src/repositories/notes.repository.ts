@@ -9,14 +9,6 @@ import { eq } from "drizzle-orm";
 export type NoteRow = typeof notesTable.$inferSelect;
 export type FormulaRow = typeof formulasTable.$inferSelect;
 
-export interface InsertNoteData {
-  id: string;
-  questionId: string;
-  paperId: string;
-  solutionMarkdown?: string | null;
-  lmrMarkdown?: string | null;
-}
-
 export interface InsertFormulaData {
   id: string;
   paperId: string;
@@ -48,8 +40,7 @@ export const notesRepository = {
     id: string,
     questionId: string,
     paperId: string,
-    solutionMarkdown: string,
-    existingLmr: string = ""
+    solutionMarkdown: string
   ): Promise<NoteRow> {
     const result = await db
       .insert(notesTable)
@@ -58,7 +49,6 @@ export const notesRepository = {
         questionId,
         paperId,
         solutionMarkdown,
-        lmrMarkdown: existingLmr,
       })
       .onConflictDoUpdate({
         target: notesTable.questionId,
@@ -73,8 +63,7 @@ export const notesRepository = {
     id: string,
     questionId: string,
     paperId: string,
-    lmrMarkdown: string,
-    existingSolution: string = ""
+    lmrMarkdown: string
   ): Promise<NoteRow> {
     const result = await db
       .insert(notesTable)
@@ -82,7 +71,6 @@ export const notesRepository = {
         id,
         questionId,
         paperId,
-        solutionMarkdown: existingSolution,
         lmrMarkdown,
       })
       .onConflictDoUpdate({
@@ -92,19 +80,6 @@ export const notesRepository = {
       .returning();
 
     return result[0];
-  },
-
-  async insertIfNotExist(data: InsertNoteData): Promise<void> {
-    await db
-      .insert(notesTable)
-      .values({
-        id: data.id,
-        questionId: data.questionId,
-        paperId: data.paperId,
-        solutionMarkdown: data.solutionMarkdown || "",
-        lmrMarkdown: data.lmrMarkdown || "",
-      })
-      .onConflictDoNothing();
   },
 
   async findFormulasByPaperId(paperId: string): Promise<FormulaRow[]> {

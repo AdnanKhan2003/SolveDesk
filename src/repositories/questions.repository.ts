@@ -75,19 +75,4 @@ export const questionsRepository = {
 
     return result[0];
   },
-
-  async insertIfNotExist(data: InsertQuestionData): Promise<void> {
-    await db
-      .insert(questionsTable)
-      .values({
-        id: data.id,
-        paperId: data.paperId,
-        questionNumber: data.questionNumber,
-        pageNumber: data.pageNumber,
-        promptText: data.promptText || null,
-        status: data.status,
-        snipCoords: data.snipCoords || null,
-      })
-      .onConflictDoNothing();
-  },
 };

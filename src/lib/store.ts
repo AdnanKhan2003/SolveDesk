@@ -167,22 +167,3 @@ $$x^2 - 2x + 2 = 0 \\implies x = 1 \\pm i$$`,
     updatedAt: "2026-11-20T12:30:00Z",
   },
 };
-
-export const defaultFormulas: FormulaRecord[] = [
-  {
-    id: "form-1",
-    paperId: "paper-gate-2024",
-    questionId: "q-1",
-    title: "Master Theorem (Extended Case 2)",
-    latexFormula: "T(n) = aT(n/b) + \\Theta(n^{\\log_b a} \\log^k n) \\implies T(n) = \\Theta(n^{\\log_b a} \\log^{k+1} n)",
-    description: "Applies when driving function has extra polylog factor.",
-  },
-  {
-    id: "form-2",
-    paperId: "paper-gate-2024",
-    questionId: "q-2",
-    title: "Eigenvalues & Matrix Invariants",
-    latexFormula: "\\sum_{i=1}^n \\lambda_i = \\operatorname{tr}(M), \\quad \\prod_{i=1}^n \\lambda_i = \\det(M)",
-    description: "Trace equals sum of eigenvalues; Determinant equals product.",
-  },
-];

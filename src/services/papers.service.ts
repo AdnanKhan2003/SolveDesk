@@ -5,9 +5,8 @@ import {
   papersRepository,
   PaperQueryCriteria,
   PaperWithUserRow,
+  StarterData,
 } from "@/repositories/papers.repository";
-import { questionsRepository } from "@/repositories/questions.repository";
-import { notesRepository } from "@/repositories/notes.repository";
 import { canAccessOwner, requirePaperAccess } from "@/services/access.service";
 
 export interface PaperFilters {
@@ -35,14 +34,13 @@ function toPaperRecord({ paper: p, userName, userEmail }: PaperWithUserRow): Pap
   };
 }
 
-async function seedStarterPapers(userId: string): Promise<void> {
-  const count = await papersRepository.countByUserId(userId);
-  if (count > 0) return;
+function buildStarterData(userId: string): StarterData {
+  const data: StarterData = { papers: [], questions: [], notes: [] };
 
   for (const def of defaultPapers) {
-    const personalId = `${def.id}-${userId.slice(-6)}`;
-    await papersRepository.insertIfNotExist({
-      id: personalId,
+    const paperId = `paper-${crypto.randomUUID()}`;
+    data.papers.push({
+      id: paperId,
       userId,
       title: def.title,
       examYear: def.examYear,
@@ -51,39 +49,39 @@ async function seedStarterPapers(userId: string): Promise<void> {
       pdfUrl: def.pdfUrl,
     });
 
-    if (def.id === "paper-gate-2024") {
-      for (const q of defaultQuestions) {
-        const personalQId = `${q.id}-${userId.slice(-6)}`;
-        await questionsRepository.insertIfNotExist({
-          id: personalQId,
-          paperId: personalId,
-          questionNumber: q.questionNumber,
-          pageNumber: q.pageNumber,
-          promptText: q.promptText,
-          status: q.status,
-          snipCoords: q.snipCoords,
-        });
+    for (const q of defaultQuestions.filter((dq) => dq.paperId === def.id)) {
+      const questionId = crypto.randomUUID();
+      data.questions.push({
+        id: questionId,
+        paperId,
+        questionNumber: q.questionNumber,
+        pageNumber: q.pageNumber,
+        promptText: q.promptText,
+        status: q.status,
+        snipCoords: q.snipCoords,
+      });
 
-        const note = defaultNotes[q.id];
-        if (note) {
-          await notesRepository.insertIfNotExist({
-            id: `note-${personalQId}`,
-            questionId: personalQId,
-            paperId: personalId,
-            solutionMarkdown: note.solutionMarkdown,
-            lmrMarkdown: note.lmrMarkdown,
-          });
-        }
+      const note = defaultNotes[q.id];
+      if (note) {
+        data.notes.push({
+          id: crypto.randomUUID(),
+          questionId,
+          paperId,
+          solutionMarkdown: note.solutionMarkdown,
+          lmrMarkdown: note.lmrMarkdown,
+        });
       }
     }
   }
+
+  return data;
 }
 
 export async function getPapersService(
   filters: PaperFilters | undefined,
   auth: AuthContext
 ): Promise<PaperRecord[]> {
-  await seedStarterPapers(auth.userId);
+  await papersRepository.seedIfEmpty(auth.userId, () => buildStarterData(auth.userId));
 
   let criteria: PaperQueryCriteria = { userId: auth.userId };
   if (auth.role === "admin") {

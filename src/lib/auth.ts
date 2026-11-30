@@ -73,7 +73,6 @@ export const auth = betterAuth({
         if (process.env.NODE_ENV === "production") {
           logger.error({ userId: user.id }, "SMTP not configured; password reset email not sent");
         } else {
-          // no SMTP locally, so print the link to keep reset usable in dev
           logger.warn({ userId: user.id, url }, "SMTP not configured (dev only): reset link");
         }
         return;

@@ -129,7 +129,7 @@ export const notes = pgTable(
       .notNull()
       .references(() => papers.id, { onDelete: "cascade" }),
     solutionMarkdown: text("solution_markdown").notNull().default(""),
-    lmrMarkdown: text("lmr_markdown").notNull().default(""), // last-minute revision notes
+    lmrMarkdown: text("lmr_markdown").notNull().default(""),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },

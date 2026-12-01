@@ -114,6 +114,19 @@ export const papersRepository = {
   },
 
   /**
+   * Updates a paper's pdfUrl
+   */
+  async updatePdfUrl(paperId: string, pdfUrl: string): Promise<boolean> {
+    const result = await db
+      .update(papersTable)
+      .set({ pdfUrl, updatedAt: new Date() })
+      .where(eq(papersTable.id, paperId))
+      .returning({ id: papersTable.id });
+
+    return result.length > 0;
+  },
+
+  /**
    * Deletes a paper by primary ID
    */
   async deleteById(paperId: string): Promise<boolean> {

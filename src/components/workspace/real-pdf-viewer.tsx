@@ -261,9 +261,9 @@ export function RealPdfViewer({
   return (
     <div className="flex flex-col h-full bg-background border-r border-border overflow-hidden select-none">
       {/* Top Controls Toolbar */}
-      <div className="h-12 px-4 border-b border-border bg-card/60 flex items-center justify-between shrink-0">
-        {/* Page Switcher */}
-        <div className="flex items-center gap-2">
+      <div className="min-h-12 py-1.5 px-2.5 sm:px-4 border-b border-border bg-card/60 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 shrink-0">
+        {/* Page Switcher & Zoom */}
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <div className="flex items-center border border-border rounded-md px-1 bg-background">
             <Button
               variant="ghost"
@@ -274,8 +274,8 @@ export function RealPdfViewer({
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </Button>
-            <span className="text-xs px-2 font-mono text-muted-foreground">
-              Page {currentPage} / {hasPdf ? totalPages : 1}
+            <span className="text-xs px-1 sm:px-2 font-mono text-muted-foreground">
+              <span className="hidden xs:inline">Page </span>{currentPage} / {hasPdf ? totalPages : 1}
             </span>
             <Button
               variant="ghost"
@@ -314,13 +314,13 @@ export function RealPdfViewer({
         </div>
 
         {/* Snip & Upload Actions */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           {hasPdf && (
             <Button
               variant={isSnipMode ? "default" : "outline"}
               size="xs"
               onClick={() => setIsSnipMode(!isSnipMode)}
-              className={`gap-1.5 text-xs ${
+              className={`gap-1.5 text-xs h-7 px-2 sm:px-2.5 ${
                 isSnipMode
                   ? "bg-primary text-primary-foreground animate-pulse"
                   : ""
@@ -328,7 +328,7 @@ export function RealPdfViewer({
               title="Box-select any question to crop into notes"
             >
               <Crop className="w-3.5 h-3.5" />
-              <span>{isSnipMode ? "Drag Box on PDF..." : "Snip"}</span>
+              <span>{isSnipMode ? "Snapping..." : "Snip"}</span>
             </Button>
           )}
 
@@ -344,11 +344,12 @@ export function RealPdfViewer({
             variant="outline"
             size="xs"
             onClick={() => fileInputRef.current?.click()}
-            className="gap-1.5 text-xs"
+            className="gap-1.5 text-xs h-7 px-2 sm:px-2.5"
             title="Upload official PYQ PDF from your computer"
           >
             <Upload className="w-3.5 h-3.5" />
-            <span>{hasPdf ? "Replace PDF" : "Upload PDF"}</span>
+            <span className="hidden sm:inline">{hasPdf ? "Replace PDF" : "Upload PDF"}</span>
+            <span className="sm:hidden">{hasPdf ? "Replace" : "Upload"}</span>
           </Button>
         </div>
       </div>
@@ -359,7 +360,7 @@ export function RealPdfViewer({
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
-        className={`flex-1 overflow-auto bg-neutral-900/60 p-6 flex justify-center items-start ${
+        className={`flex-1 overflow-auto bg-neutral-900/60 p-2 sm:p-6 flex justify-center items-start ${
           isSnipMode ? "cursor-crosshair" : ""
         }`}
       >

@@ -6,6 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { SidebarTrigger } from "@/components/ui/sidebar";
 import {
   Breadcrumb,
   BreadcrumbList,
@@ -50,53 +51,69 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        "h-14 px-4 border-b border-border bg-card/70 flex items-center justify-between shrink-0 select-none",
+        "h-14 px-3 sm:px-4 border-b border-border bg-card/70 flex items-center justify-between shrink-0 select-none gap-2",
         className
       )}
     >
-      {/* Left side: Back button (if provided and not using breadcrumbs) + Title / Breadcrumb + Badge */}
-      <div className="flex items-center gap-2.5 overflow-hidden">
+      {/* Left side: Mobile Sidebar Trigger + Back button + Title / Breadcrumb + Badge */}
+      <div className="flex items-center gap-1.5 sm:gap-2.5 overflow-hidden min-w-0">
+        <SidebarTrigger className="md:hidden shrink-0 -ml-1 h-8 w-8" />
+
         {backHref && !isBreadcrumbArray && (
           <>
             <Link href={backHref}>
               <Button
                 variant="ghost"
                 size="xs"
-                className="gap-1 text-xs text-muted-foreground hover:text-foreground"
+                className="gap-1 text-xs text-muted-foreground hover:text-foreground h-7 px-2"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span>{backLabel}</span>
+                <span className="hidden xs:inline">{backLabel}</span>
               </Button>
             </Link>
             <span className="text-border">|</span>
           </>
         )}
 
-        <div className="flex items-center gap-2 overflow-hidden">
+        <div className="flex items-center gap-1.5 sm:gap-2 overflow-hidden min-w-0">
           {isBreadcrumbArray ? (
-            <Breadcrumb>
-              <BreadcrumbList>
+            <Breadcrumb className="overflow-hidden">
+              <BreadcrumbList className="flex-nowrap overflow-hidden text-xs">
                 {title.map((segment, index) => {
                   const isLast = index === title.length - 1;
+                  // On mobile screens (<640px), collapse ancestors if more than 2 items
+                  const isHiddenOnMobile = title.length > 2 && index < title.length - 2;
+
                   return (
                     <React.Fragment key={index}>
-                      <BreadcrumbItem>
+                      <BreadcrumbItem
+                        className={cn(
+                          "truncate max-w-[120px] sm:max-w-none",
+                          isHiddenOnMobile && "hidden sm:inline-flex"
+                        )}
+                      >
                         {segment.href && !isLast ? (
-                          <BreadcrumbLink render={<Link href={segment.href} />}>
+                          <BreadcrumbLink render={<Link href={segment.href} className="truncate" />}>
                             {segment.label}
                           </BreadcrumbLink>
                         ) : (
-                          <BreadcrumbPage>{segment.label}</BreadcrumbPage>
+                          <BreadcrumbPage className="truncate font-semibold text-foreground">
+                            {segment.label}
+                          </BreadcrumbPage>
                         )}
                       </BreadcrumbItem>
-                      {!isLast && <BreadcrumbSeparator />}
+                      {!isLast && (
+                        <BreadcrumbSeparator
+                          className={cn(isHiddenOnMobile && "hidden sm:inline-flex")}
+                        />
+                      )}
                     </React.Fragment>
                   );
                 })}
               </BreadcrumbList>
             </Breadcrumb>
           ) : typeof title === "string" ? (
-            <h2 className="text-xs font-bold text-foreground truncate max-w-sm">
+            <h2 className="text-xs font-bold text-foreground truncate max-w-[140px] xs:max-w-xs sm:max-w-sm">
               {title}
             </h2>
           ) : (
@@ -104,7 +121,7 @@ export function PageHeader({
           )}
 
           {badge && (
-            <Badge variant="outline" className="text-[10px] font-mono shrink-0">
+            <Badge variant="outline" className="text-[10px] font-mono shrink-0 hidden xs:inline-flex">
               {badge}
             </Badge>
           )}
@@ -112,9 +129,9 @@ export function PageHeader({
       </div>
 
       {/* Right side: Action items + Theme Toggle */}
-      <div className="flex items-center gap-3 shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
         {children}
-        {children && showThemeToggle && <span className="text-border">|</span>}
+        {children && showThemeToggle && <span className="text-border hidden xs:inline">|</span>}
         {showThemeToggle && <ThemeToggle />}
       </div>
     </header>

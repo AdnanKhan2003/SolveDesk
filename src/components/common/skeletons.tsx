@@ -203,11 +203,11 @@ export function WorkspaceSkeleton() {
       </header>
 
       {/* Dual Panel Split */}
-      <div className="flex-1 flex overflow-hidden">
-        {/* Left Panel: PDF Viewer Placeholder (55%) */}
-        <div className="w-[55%] h-full border-r border-border bg-card/40 flex flex-col min-w-[400px]">
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden min-h-0">
+        {/* Left Panel: PDF Viewer Placeholder (55% on lg, 100% on mobile) */}
+        <div className="w-full lg:w-[55%] h-full lg:border-r border-border bg-card/40 flex flex-col min-w-0 lg:min-w-[380px]">
           {/* PDF Toolbar */}
-          <div className="h-11 px-4 border-b border-border bg-card flex items-center justify-between">
+          <div className="h-11 px-3 sm:px-4 border-b border-border bg-card flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Skeleton className="h-6 w-20 rounded-md" />
               <Skeleton className="h-6 w-16 rounded-md" />
@@ -218,8 +218,8 @@ export function WorkspaceSkeleton() {
             </div>
           </div>
           {/* PDF Canvas Area */}
-          <div className="flex-1 p-6 flex flex-col items-center justify-center bg-muted/10 overflow-hidden">
-            <div className="w-[85%] max-w-xl h-[80%] rounded-lg border border-border/80 bg-card p-8 space-y-6 shadow-sm">
+          <div className="flex-1 p-4 sm:p-6 flex flex-col items-center justify-center bg-muted/10 overflow-hidden">
+            <div className="w-[85%] max-w-xl h-[80%] rounded-lg border border-border/80 bg-card p-6 sm:p-8 space-y-6 shadow-sm">
               <div className="space-y-3">
                 <Skeleton className="h-5 w-48" />
                 <Skeleton className="h-3 w-72" />
@@ -240,8 +240,8 @@ export function WorkspaceSkeleton() {
           </div>
         </div>
 
-        {/* Right Panel: Workspace Tabs & Editor Placeholder (45%) */}
-        <div className="flex-1 h-full flex flex-col bg-card min-w-[380px]">
+        {/* Right Panel: Workspace Tabs & Editor Placeholder (45% on lg, hidden on mobile) */}
+        <div className="hidden lg:flex flex-1 h-full flex-col bg-card min-w-[360px]">
           {/* Tab Header */}
           <div className="h-11 px-4 border-b border-border flex items-center justify-between bg-card">
             <div className="flex items-center gap-2">

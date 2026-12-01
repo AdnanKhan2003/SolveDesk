@@ -111,7 +111,7 @@ function PapersContent() {
       </PageHeader>
 
       {/* Main Content Area */}
-      <div className="flex-1 overflow-auto p-6 max-w-7xl w-full mx-auto space-y-6">
+      <div className="flex-1 overflow-auto p-3.5 sm:p-6 max-w-7xl w-full mx-auto space-y-4 sm:space-y-6">
         {/* Admin Watcher Control Toolbar */}
         {isAdmin && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200 shadow-xs">
@@ -136,12 +136,12 @@ function PapersContent() {
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 bg-background p-1 rounded-lg border border-border shrink-0 self-start sm:self-center">
+            <div className="flex items-center gap-1.5 bg-background p-1 rounded-lg border border-border shrink-0 w-full sm:w-auto justify-between sm:justify-start">
               <button
                 type="button"
                 onClick={() => setWatcherMode(false)}
                 className={cn(
-                  "px-3 py-1 text-xs rounded-md font-medium transition-all cursor-pointer",
+                  "flex-1 sm:flex-initial px-3 py-1 text-xs rounded-md font-medium transition-all cursor-pointer text-center",
                   !watcherMode
                     ? "bg-primary text-primary-foreground shadow-xs font-semibold"
                     : "text-muted-foreground hover:text-foreground"
@@ -153,14 +153,14 @@ function PapersContent() {
                 type="button"
                 onClick={() => setWatcherMode(true)}
                 className={cn(
-                  "px-3 py-1 text-xs rounded-md font-medium transition-all cursor-pointer flex items-center gap-1.5",
+                  "flex-1 sm:flex-initial px-3 py-1 text-xs rounded-md font-medium transition-all cursor-pointer flex items-center justify-center gap-1.5",
                   watcherMode
                     ? "bg-amber-500 text-white shadow-xs font-semibold dark:bg-amber-600"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 <Eye className="w-3.5 h-3.5" />
-                All Students (Watcher)
+                <span>All Students</span>
               </button>
             </div>
           </div>
@@ -202,8 +202,129 @@ function PapersContent() {
           onCategoryChange={setSelectedSubject}
         />
 
-        {/* Papers Table */}
-        <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden select-none">
+        {/* Mobile Card List View (< md) */}
+        <div className="block md:hidden space-y-3 select-none">
+          {filteredPapers.length > 0 ? (
+            filteredPapers.map((paper) => (
+              <div
+                key={paper.id}
+                onClick={() => router.push(`/papers/${paper.id}`)}
+                className="p-4 rounded-xl border border-border bg-card shadow-xs hover:border-primary/40 transition-all cursor-pointer space-y-3 group"
+              >
+                {/* Header: Title + Year + Delete */}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <FileText className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <h3 className="text-xs font-bold text-foreground group-hover:text-primary transition-colors leading-snug">
+                        {paper.title}
+                      </h3>
+                      <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                        <Badge variant="outline" className="text-[10px] font-mono h-4 px-1.5">
+                          {paper.examYear}
+                        </Badge>
+                        <span className="text-[11px] text-muted-foreground">•</span>
+                        <span className="text-[11px] text-muted-foreground truncate">
+                          {paper.subject}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setPaperToDelete(paper);
+                    }}
+                    className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-md shrink-0 cursor-pointer"
+                    title="Delete paper"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </Button>
+                </div>
+
+                {/* Owner Info for Watcher Mode */}
+                {isAdmin && watcherMode && paper.userEmail && (
+                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-muted/40 border border-border/60 text-[10px]">
+                    <UserIcon className="w-3 h-3 text-muted-foreground shrink-0" />
+                    <span className="text-foreground font-medium truncate">
+                      {paper.userName || paper.userEmail.split("@")[0]}
+                    </span>
+                    <span className="text-muted-foreground truncate">
+                      ({paper.userEmail})
+                    </span>
+                  </div>
+                )}
+
+                {/* Progress */}
+                <div className="space-y-1">
+                  <ProgressBar
+                    value={paper.solvedCount}
+                    total={paper.totalQuestions}
+                    showLabel
+                    size="xs"
+                  />
+                </div>
+
+                {/* Footer: Badges + Open */}
+                <div className="flex items-center justify-between pt-2 border-t border-border/60">
+                  <div className="flex items-center gap-1.5">
+                    {paper.doubtCount > 0 && (
+                      <StatusBadge status="doubt" size="xs" />
+                    )}
+                    {paper.revisionCount > 0 && (
+                      <StatusBadge status="revision" size="xs" />
+                    )}
+                    {paper.doubtCount === 0 && paper.revisionCount === 0 && (
+                      <span className="text-[10px] text-muted-foreground">
+                        No pending doubts
+                      </span>
+                    )}
+                  </div>
+
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    className="text-xs group-hover:text-primary gap-1 font-semibold p-0 h-auto cursor-pointer"
+                  >
+                    <span>Solve & Notes</span>
+                    <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+                  </Button>
+                </div>
+              </div>
+            ))
+          ) : (
+            <div className="p-8 rounded-xl border border-border bg-card shadow-xs text-center">
+              <EmptyState
+                icon={FileText}
+                title="No question papers found"
+                description={
+                  isAdmin && watcherMode
+                    ? "No question papers found matching your watcher search query."
+                    : "Try adjusting your search query or subject filter to find papers."
+                }
+                action={
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setSelectedSubject("All");
+                    }}
+                    className="cursor-pointer"
+                  >
+                    Reset Filters
+                  </Button>
+                }
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Papers Desktop Table (hidden on mobile, visible on md+) */}
+        <div className="hidden md:block rounded-xl border border-border bg-card shadow-sm overflow-hidden select-none">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>

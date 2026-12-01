@@ -232,6 +232,48 @@ export async function createPaperService(
 }
 
 /**
+ * Service: Updates the pdfUrl for a paper with tenant validation
+ */
+export async function updatePaperPdfUrlService(
+  paperId: string,
+  pdfUrl: string,
+  authContext?: AuthContext | null
+): Promise<boolean> {
+  const isAdmin = authContext?.role === "admin";
+  const userId = authContext?.userId;
+
+  try {
+    const existing = await papersRepository.findById(paperId);
+    if (existing) {
+      const p = existing.paper;
+      // Normal user cannot update another user's paper
+      if (!isAdmin && userId && p.userId && p.userId !== userId) {
+        console.warn(
+          `[PapersService] User ${userId} unauthorized to update paper ${paperId}`
+        );
+        return false;
+      }
+
+      await papersRepository.updatePdfUrl(paperId, pdfUrl);
+      const memPaper = memoryPapers.find((m) => m.id === paperId);
+      if (memPaper) {
+        memPaper.pdfUrl = pdfUrl;
+      }
+      return true;
+    }
+  } catch (err) {
+    console.error("[PapersService] Error updating paper PDF URL:", err);
+  }
+
+  const mem = memoryPapers.find((p) => p.id === paperId);
+  if (mem) {
+    mem.pdfUrl = pdfUrl;
+    return true;
+  }
+  return false;
+}
+
+/**
  * Service: Deletes a paper only if owned by the user, or if caller is an Admin
  */
 export async function deletePaperService(

@@ -1,0 +1,190 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiClient, type ApiResponseEnvelope } from "@/lib/axios";
+import { useSession } from "@/lib/auth-client";
+import type {
+  Course,
+  Lesson,
+  NodeLevel,
+  NoteDoc,
+  PathSegment,
+  Resource,
+  Semester,
+  Subject,
+  SubjectProgress,
+  Year,
+} from "@/lib/api-types";
+
+const ROOT = "hierarchy";
+
+async function get<T>(url: string): Promise<T> {
+  const res = await apiClient.get<unknown, ApiResponseEnvelope<T>>(url);
+  return res.data;
+}
+
+const keys = {
+  courses: [ROOT, "courses"],
+  item: (level: string, id: string) => [ROOT, level, id],
+  children: (level: string, parentId: string) => [ROOT, level, "children", parentId],
+  path: (level: NodeLevel, id: string) => [ROOT, "path", level, id],
+  progress: [ROOT, "progress"],
+  note: (scope: string, id: string, kind: string) => [ROOT, "note", scope, id, kind],
+};
+
+export const useCourses = () => useQuery({ queryKey: keys.courses, queryFn: () => get<Course[]>("/courses") });
+export const useCourse = (id: string) =>
+  useQuery({ queryKey: keys.item("course", id), queryFn: () => get<Course>(`/courses/${id}`), enabled: !!id });
+export const useYear = (id: string) =>
+  useQuery({ queryKey: keys.item("year", id), queryFn: () => get<Year>(`/years/${id}`), enabled: !!id });
+export const useSemester = (id: string) =>
+  useQuery({ queryKey: keys.item("semester", id), queryFn: () => get<Semester>(`/semesters/${id}`), enabled: !!id });
+export const useSubject = (id: string) =>
+  useQuery({ queryKey: keys.item("subject", id), queryFn: () => get<Subject>(`/subjects/${id}`), enabled: !!id });
+export const useLesson = (id: string) =>
+  useQuery({ queryKey: keys.item("lesson", id), queryFn: () => get<Lesson>(`/lessons/${id}`), enabled: !!id });
+
+export const useYears = (courseId: string) =>
+  useQuery({ queryKey: keys.children("year", courseId), queryFn: () => get<Year[]>(`/courses/${courseId}/years`) });
+export const useSemesters = (yearId: string) =>
+  useQuery({
+    queryKey: keys.children("semester", yearId),
+    queryFn: () => get<Semester[]>(`/years/${yearId}/semesters`),
+  });
+export const useSubjects = (semesterId: string) =>
+  useQuery({
+    queryKey: keys.children("subject", semesterId),
+    queryFn: () => get<Subject[]>(`/semesters/${semesterId}/subjects`),
+  });
+export const useLessons = (subjectId: string) =>
+  useQuery({
+    queryKey: keys.children("lesson", subjectId),
+    queryFn: () => get<Lesson[]>(`/subjects/${subjectId}/lessons`),
+  });
+export const useResources = (subjectId: string) =>
+  useQuery({
+    queryKey: keys.children("resource", subjectId),
+    queryFn: () => get<Resource[]>(`/subjects/${subjectId}/resources`),
+  });
+
+export const usePath = (level: NodeLevel, id: string) =>
+  useQuery({
+    queryKey: keys.path(level, id),
+    queryFn: () => get<PathSegment[]>(`/path?level=${level}&id=${encodeURIComponent(id)}`),
+    enabled: !!id,
+  });
+
+export const useProgress = () =>
+  useQuery({ queryKey: keys.progress, queryFn: () => get<SubjectProgress[]>("/stats") });
+
+export const useNote = (scope: NoteDoc["scope"], scopeId: string, kind: NoteDoc["kind"]) =>
+  useQuery({
+    queryKey: keys.note(scope, scopeId, kind),
+    queryFn: () =>
+      get<NoteDoc>(`/notes?scope=${scope}&scopeId=${encodeURIComponent(scopeId)}&kind=${kind}`),
+    enabled: !!scopeId,
+  });
+
+export type CreatableLevel = NodeLevel | "resource";
+
+const createUrl = (level: CreatableLevel, parentId: string) =>
+  ({
+    course: "/courses",
+    year: `/courses/${parentId}/years`,
+    semester: `/years/${parentId}/semesters`,
+    subject: `/semesters/${parentId}/subjects`,
+    lesson: `/subjects/${parentId}/lessons`,
+    resource: `/subjects/${parentId}/resources`,
+  })[level];
+
+const itemUrl = (level: CreatableLevel, id: string) =>
+  ({
+    course: `/courses/${id}`,
+    year: `/years/${id}`,
+    semester: `/semesters/${id}`,
+    subject: `/subjects/${id}`,
+    lesson: `/lessons/${id}`,
+    resource: `/resources/${id}`,
+  })[level];
+
+function useInvalidateHierarchy() {
+  const queryClient = useQueryClient();
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: [ROOT] });
+  };
+}
+
+export function useCreateNode<T>(level: CreatableLevel, parentId = "") {
+  const invalidate = useInvalidateHierarchy();
+  return useMutation({
+    mutationFn: async (input: Record<string, unknown>) => {
+      const res = await apiClient.post<unknown, ApiResponseEnvelope<T>>(createUrl(level, parentId), input);
+      return res.data;
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateNode<T>(level: CreatableLevel) {
+  const invalidate = useInvalidateHierarchy();
+  return useMutation({
+    mutationFn: async ({ id, input }: { id: string; input: Record<string, unknown> }) => {
+      const res = await apiClient.patch<unknown, ApiResponseEnvelope<T>>(itemUrl(level, id), input);
+      return res.data;
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteNode(level: CreatableLevel) {
+  const invalidate = useInvalidateHierarchy();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await apiClient.delete(itemUrl(level, id));
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useReorder(level: "subject" | "lesson" | "formula") {
+  const invalidate = useInvalidateHierarchy();
+  return useMutation({
+    mutationFn: async (ids: string[]) => {
+      await apiClient.post("/reorder", { level, ids });
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useSaveNote() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: Pick<NoteDoc, "scope" | "scopeId" | "kind" | "bodyMarkdown">) => {
+      const res = await apiClient.put<unknown, ApiResponseEnvelope<NoteDoc>>("/notes", input);
+      return res.data;
+    },
+    onSuccess: (doc) => queryClient.setQueryData(keys.note(doc.scope, doc.scopeId, doc.kind), doc),
+  });
+}
+
+export function useUploadResourcePdf() {
+  const invalidate = useInvalidateHierarchy();
+  return useMutation({
+    mutationFn: async ({ id, file }: { id: string; file: File }) => {
+      const form = new FormData();
+      form.append("file", file, file.name);
+      const res = await fetch(`/api/v1/resources/${encodeURIComponent(id)}/pdf`, { method: "PUT", body: form });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(typeof body?.message === "string" ? body.message : "Could not upload the PDF");
+      }
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export const errorMessage = (error: unknown, fallback: string) =>
+  (error as { message?: string } | null)?.message || fallback;
+
+export function useCanEdit(ownerId: string | undefined): boolean {
+  const { data: session } = useSession();
+  return !!ownerId && session?.user?.id === ownerId;
+}

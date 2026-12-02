@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
-  FileText,
+  GraduationCap,
   User,
   Settings,
   LogOut,
@@ -62,9 +62,9 @@ export function Sidebar() {
       icon: LayoutDashboard,
     },
     {
-      label: "Question Papers",
-      href: "/papers",
-      icon: FileText,
+      label: "Courses",
+      href: "/courses",
+      icon: GraduationCap,
     },
     {
       label: "Profile",
@@ -142,7 +142,7 @@ export function Sidebar() {
               const Icon = item.icon;
               const isActive =
                 pathname === item.href ||
-                (item.href === "/papers" && pathname.startsWith("/papers"));
+                (item.href === "/courses" && ["/courses", "/years", "/semesters", "/subjects", "/lessons"].some((p) => pathname.startsWith(p)));
 
               if (!open) {
                 return (

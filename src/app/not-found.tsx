@@ -11,8 +11,8 @@ export default function NotFound() {
         title="Page Not Found"
         description="The requested resource or exam paper could not be found."
         action={
-          <Link href="/papers">
-            <Button size="sm">Back to Papers</Button>
+          <Link href="/courses">
+            <Button size="sm">Back to Courses</Button>
           </Link>
         }
       />

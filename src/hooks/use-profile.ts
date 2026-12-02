@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient, ApiResponseEnvelope } from "@/lib/axios";
 import { useSession } from "@/lib/auth-client";
-import type { UserProfileRecord } from "@/lib/store";
+import type { UserProfileRecord } from "@/lib/api-types";
 
 export interface UpdateProfileInput {
   name: string;

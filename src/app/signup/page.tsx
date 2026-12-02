@@ -34,7 +34,7 @@ type SignupInput = z.infer<typeof signupSchema>;
 function SignupForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") || "/papers";
+  const callbackUrl = searchParams.get("callbackUrl") || "/courses";
   const [authError, setAuthError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
 

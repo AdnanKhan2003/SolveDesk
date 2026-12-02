@@ -3,6 +3,8 @@ import { getSessionCookie } from "better-auth/cookies";
 import { apiError } from "@/lib/api-response";
 import { UNAUTHORIZED } from "@/constants/http";
 
+const PROTECTED_PREFIXES = ["/dashboard", "/courses", "/years", "/semesters", "/subjects", "/lessons", "/profile"];
+
 // Only checks that a session cookie exists. API routes verify it in withAuth.
 export async function proxy(request: NextRequest) {
   const sessionToken = getSessionCookie(request);
@@ -10,7 +12,7 @@ export async function proxy(request: NextRequest) {
 
   if (pathname === "/") {
     if (sessionToken) {
-      return NextResponse.redirect(new URL("/papers", request.url));
+      return NextResponse.redirect(new URL("/courses", request.url));
     }
     return NextResponse.redirect(new URL("/login", request.url));
   }
@@ -21,13 +23,10 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith("/forgot-password") ||
     pathname.startsWith("/reset-password");
   if (sessionToken && isAuthPage) {
-    return NextResponse.redirect(new URL("/papers", request.url));
+    return NextResponse.redirect(new URL("/courses", request.url));
   }
 
-  const isProtectedPage =
-    pathname.startsWith("/dashboard") ||
-    pathname.startsWith("/papers") ||
-    pathname.startsWith("/profile");
+  const isProtectedPage = PROTECTED_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 
   if (!sessionToken && isProtectedPage) {
     const loginUrl = new URL("/login", request.url);
@@ -50,7 +49,11 @@ export const config = {
   matcher: [
     "/",
     "/dashboard/:path*",
-    "/papers/:path*",
+    "/courses/:path*",
+    "/years/:path*",
+    "/semesters/:path*",
+    "/subjects/:path*",
+    "/lessons/:path*",
     "/profile/:path*",
     "/api/v1/:path*",
     "/login",

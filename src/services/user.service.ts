@@ -1,5 +1,5 @@
 import { userRepository, UserRow } from "@/repositories/user.repository";
-import type { UserProfileRecord } from "@/lib/store";
+import type { UserProfileRecord } from "@/lib/api-types";
 
 export interface UpdateUserProfileInput {
   name: string;

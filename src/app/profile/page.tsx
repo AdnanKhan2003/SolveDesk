@@ -19,7 +19,7 @@ import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { useProfileQuery, useUpdateProfileMutation } from "@/hooks/use-profile";
 import { useSignOut } from "@/hooks/use-sign-out";
-import type { UserProfileRecord } from "@/lib/store";
+import type { UserProfileRecord } from "@/lib/api-types";
 import { PageHeader } from "@/components/common/page-header";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { ProfileSkeleton } from "@/components/common/skeletons";

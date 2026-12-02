@@ -1,15 +1,17 @@
 import {
   pgTable,
+  pgEnum,
   text,
   timestamp,
   boolean,
   integer,
-  jsonb,
   varchar,
+  jsonb,
   index,
   unique,
+  check,
 } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -69,51 +71,136 @@ export const verification = pgTable("verification", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-export const papers = pgTable(
-  "papers",
+export const rateLimits = pgTable("rate_limits", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull(),
+  windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+});
+
+export const lessonStatus = pgEnum("lesson_status", ["not_started", "in_progress", "done", "revise"]);
+export const resourceKind = pgEnum("resource_kind", ["pyq", "syllabus", "textbook", "other"]);
+export const noteKind = pgEnum("note_kind", ["notes", "syllabus"]);
+export const assetSource = pgEnum("asset_source", ["snip", "upload"]);
+
+const ownerColumn = () =>
+  text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" });
+
+const timestamps = {
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+};
+
+export const programs = pgTable(
+  "programs",
   {
     id: text("id").primaryKey(),
-    userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
-    title: varchar("title", { length: 255 }).notNull(),
-    examYear: varchar("exam_year", { length: 80 }).notNull(),
-    subject: varchar("subject", { length: 120 }).notNull(),
-    totalQuestions: integer("total_questions").notNull().default(65),
-    pdfUrl: text("pdf_url").default(""),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    userId: ownerColumn(),
+    course: varchar("course", { length: 120 }).notNull(),
+    exam: varchar("exam", { length: 120 }).notNull(),
+    ...timestamps,
   },
-  (table) => [
-    index("papers_exam_year_idx").on(table.examYear),
-    index("papers_subject_idx").on(table.subject),
-    index("papers_user_id_idx").on(table.userId),
+  (t) => [
+    index("programs_user_id_idx").on(t.userId),
+    unique("programs_user_course_exam_uq").on(t.userId, t.course, t.exam),
   ]
 );
 
-export const questions = pgTable(
-  "questions",
+export const years = pgTable(
+  "years",
   {
     id: text("id").primaryKey(),
-    paperId: text("paper_id")
+    userId: ownerColumn(),
+    programId: text("program_id")
       .notNull()
-      .references(() => papers.id, { onDelete: "cascade" }),
-    questionNumber: varchar("question_number", { length: 30 }).notNull(),
-    pageNumber: integer("page_number").notNull().default(1),
-    promptText: text("prompt_text"),
-    status: varchar("status", { length: 30 }).notNull().default("unattempted"), // unattempted | solved | doubt | revision
-    snipCoords: jsonb("snip_coords").$type<{
-      x: number;
-      y: number;
-      width: number;
-      height: number;
-    }>(),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+      .references(() => programs.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    label: varchar("label", { length: 80 }).notNull(),
+    ...timestamps,
   },
-  (table) => [
-    index("questions_paper_id_idx").on(table.paperId),
-    index("questions_status_idx").on(table.status),
-    index("questions_page_num_idx").on(table.pageNumber),
-    unique("questions_paper_number_unique").on(table.paperId, table.questionNumber),
+  (t) => [
+    index("years_user_id_idx").on(t.userId),
+    unique("years_program_number_uq").on(t.programId, t.number),
+    check("years_number_positive", sql`${t.number} > 0`),
+  ]
+);
+
+export const semesters = pgTable(
+  "semesters",
+  {
+    id: text("id").primaryKey(),
+    userId: ownerColumn(),
+    yearId: text("year_id")
+      .notNull()
+      .references(() => years.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    label: varchar("label", { length: 80 }).notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    index("semesters_user_id_idx").on(t.userId),
+    unique("semesters_year_number_uq").on(t.yearId, t.number),
+    check("semesters_number_positive", sql`${t.number} > 0`),
+  ]
+);
+
+export const subjects = pgTable(
+  "subjects",
+  {
+    id: text("id").primaryKey(),
+    userId: ownerColumn(),
+    semesterId: text("semester_id")
+      .notNull()
+      .references(() => semesters.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 160 }).notNull(),
+    code: varchar("code", { length: 40 }),
+    position: integer("position").notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [
+    index("subjects_user_id_idx").on(t.userId),
+    unique("subjects_semester_name_uq").on(t.semesterId, t.name),
+  ]
+);
+
+export const lessons = pgTable(
+  "lessons",
+  {
+    id: text("id").primaryKey(),
+    userId: ownerColumn(),
+    subjectId: text("subject_id")
+      .notNull()
+      .references(() => subjects.id, { onDelete: "cascade" }),
+    title: varchar("title", { length: 200 }).notNull(),
+    position: integer("position").notNull().default(0),
+    status: lessonStatus("status").notNull().default("not_started"),
+    ...timestamps,
+  },
+  (t) => [
+    index("lessons_user_id_idx").on(t.userId),
+    index("lessons_subject_id_idx").on(t.subjectId),
+  ]
+);
+
+export const resources = pgTable(
+  "resources",
+  {
+    id: text("id").primaryKey(),
+    userId: ownerColumn(),
+    subjectId: text("subject_id")
+      .notNull()
+      .references(() => subjects.id, { onDelete: "cascade" }),
+    title: varchar("title", { length: 200 }).notNull(),
+    kind: resourceKind("kind").notNull().default("other"),
+    examYear: integer("exam_year"),
+    hasFile: boolean("has_file").notNull().default(false),
+    pageCount: integer("page_count"),
+    ...timestamps,
+  },
+  (t) => [
+    index("resources_user_id_idx").on(t.userId),
+    index("resources_subject_id_idx").on(t.subjectId),
   ]
 );
 
@@ -121,21 +208,26 @@ export const notes = pgTable(
   "notes",
   {
     id: text("id").primaryKey(),
-    questionId: text("question_id")
-      .notNull()
-      .unique()
-      .references(() => questions.id, { onDelete: "cascade" }),
-    paperId: text("paper_id")
-      .notNull()
-      .references(() => papers.id, { onDelete: "cascade" }),
-    solutionMarkdown: text("solution_markdown").notNull().default(""),
-    lmrMarkdown: text("lmr_markdown").notNull().default(""),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    userId: ownerColumn(),
+    kind: noteKind("kind").notNull().default("notes"),
+    lessonId: text("lesson_id").references(() => lessons.id, { onDelete: "cascade" }),
+    subjectId: text("subject_id").references(() => subjects.id, { onDelete: "cascade" }),
+    semesterId: text("semester_id").references(() => semesters.id, { onDelete: "cascade" }),
+    yearId: text("year_id").references(() => years.id, { onDelete: "cascade" }),
+    bodyMarkdown: text("body_markdown").notNull().default(""),
+    ...timestamps,
   },
-  (table) => [
-    index("notes_question_id_idx").on(table.questionId),
-    index("notes_paper_id_idx").on(table.paperId),
+  (t) => [
+    index("notes_user_id_idx").on(t.userId),
+    unique("notes_lesson_kind_uq").on(t.lessonId, t.kind),
+    unique("notes_subject_kind_uq").on(t.subjectId, t.kind),
+    unique("notes_semester_kind_uq").on(t.semesterId, t.kind),
+    unique("notes_year_kind_uq").on(t.yearId, t.kind),
+    check(
+      "notes_one_scope",
+      sql`num_nonnulls(${t.lessonId}, ${t.subjectId}, ${t.semesterId}, ${t.yearId}) = 1`
+    ),
+    check("notes_syllabus_on_subject", sql`(${t.kind} = 'syllabus') = (${t.subjectId} is not null)`),
   ]
 );
 
@@ -143,63 +235,40 @@ export const formulas = pgTable(
   "formulas",
   {
     id: text("id").primaryKey(),
-    paperId: text("paper_id")
-      .notNull()
-      .references(() => papers.id, { onDelete: "cascade" }),
-    questionId: text("question_id").references(() => questions.id, {
-      onDelete: "set null",
-    }),
-    title: varchar("title", { length: 255 }).notNull(),
-    latexFormula: text("latex_formula").notNull(),
-    description: text("description").default(""),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    userId: ownerColumn(),
+    lessonId: text("lesson_id").references(() => lessons.id, { onDelete: "cascade" }),
+    semesterId: text("semester_id").references(() => semesters.id, { onDelete: "cascade" }),
+    yearId: text("year_id").references(() => years.id, { onDelete: "cascade" }),
+    title: varchar("title", { length: 200 }).notNull(),
+    latex: text("latex").notNull(),
+    description: text("description").notNull().default(""),
+    position: integer("position").notNull().default(0),
+    ...timestamps,
   },
-  (table) => [
-    index("formulas_paper_id_idx").on(table.paperId),
-    index("formulas_question_id_idx").on(table.questionId),
+  (t) => [
+    index("formulas_user_id_idx").on(t.userId),
+    index("formulas_lesson_id_idx").on(t.lessonId),
+    index("formulas_semester_id_idx").on(t.semesterId),
+    index("formulas_year_id_idx").on(t.yearId),
+    check("formulas_one_scope", sql`num_nonnulls(${t.lessonId}, ${t.semesterId}, ${t.yearId}) = 1`),
   ]
 );
 
-export const rateLimits = pgTable("rate_limits", {
-  key: text("key").primaryKey(),
-  count: integer("count").notNull(),
-  windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
-});
-
-export const paperRelations = relations(papers, ({ many }) => ({
-  questions: many(questions),
-  notes: many(notes),
-  formulas: many(formulas),
-}));
-
-export const questionRelations = relations(questions, ({ one, many }) => ({
-  paper: one(papers, {
-    fields: [questions.paperId],
-    references: [papers.id],
-  }),
-  notes: many(notes),
-  formulas: many(formulas),
-}));
-
-export const noteRelations = relations(notes, ({ one }) => ({
-  question: one(questions, {
-    fields: [notes.questionId],
-    references: [questions.id],
-  }),
-  paper: one(papers, {
-    fields: [notes.paperId],
-    references: [papers.id],
-  }),
-}));
-
-export const formulaRelations = relations(formulas, ({ one }) => ({
-  paper: one(papers, {
-    fields: [formulas.paperId],
-    references: [papers.id],
-  }),
-  question: one(questions, {
-    fields: [formulas.questionId],
-    references: [questions.id],
-  }),
-}));
+export const assets = pgTable(
+  "assets",
+  {
+    id: text("id").primaryKey(),
+    userId: ownerColumn(),
+    noteId: text("note_id")
+      .notNull()
+      .references(() => notes.id, { onDelete: "cascade" }),
+    source: assetSource("source").notNull(),
+    resourceId: text("resource_id").references(() => resources.id, { onDelete: "set null" }),
+    page: integer("page"),
+    rect: jsonb("rect").$type<{ x: number; y: number; width: number; height: number }>(),
+    width: integer("width"),
+    height: integer("height"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("assets_user_id_idx").on(t.userId), index("assets_note_id_idx").on(t.noteId)]
+);

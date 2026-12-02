@@ -1,90 +1,86 @@
 # SolveDesk
 
-> An intelligent, minimal workspace for solving Previous Year Questions (PYQs), linking reference materials, and crafting revision-ready notes.
+A workspace for practising previous-year exam papers (GATE, JEE, UPSC and similar). Upload a paper's PDF, snip questions out of it, track each question's status, and keep solution notes, last-minute revision notes and formulas with LaTeX support.
 
----
+## Stack
 
-## 🗺️ Application Architecture
+- Next.js 16 (App Router, webpack build), React 19, TypeScript
+- PostgreSQL with Drizzle ORM (hosted on Supabase)
+- Better Auth (email and password, admin plugin)
+- TanStack Query on the client
+- Cloudinary for private file storage
+- Tailwind CSS 4 and shadcn-style components
 
-```
-[ Dashboard (/dashboard) ] ──(Click Paper)──> [ Detail Workspace (/papers/[id]) ]
-         │
-         ├──> [ Question Papers Table (/papers) ]
-         │
-         └──> [ Profile Settings (/profile) ]
-```
+## Getting started
 
-### 1. Dashboard (`/dashboard`)
-- Overall solving velocity: Total Solved, Pending Doubts, Revision Queue.
-- Subject breakdown & quick "Continue Solving" shortcut.
-
-### 2. Question Papers Library (`/papers`)
-- Clean data table of all papers with exam year, subject, progress bar, and doubt counters.
-- Search by paper title or exam, and filter chips by subject.
-- **Add Paper** dialog validated with Zod.
-- Clicking any row navigates directly into the Detail Workspace.
-
-### 3. Question Paper Detail Workspace (`/papers/[id]`)
-- **Left Panel (55%)**: Clean Question Paper reader (page jump, zoom, snip tool, question switcher).
-- **Right Panel (45%)** with 3 dedicated tabs:
-  1. **Notes**: Step-by-step derivation with Markdown & KaTeX math (`$E=mc^2$`).
-  2. **Last Minute Revision (LMR)**: Key takeaways, shortcuts, and common traps for rapid pre-exam review.
-  3. **Formula Sheet**: Pinned formulas and theorems with LaTeX rendering and "+ Add Formula" modal.
-- **1-Click Status Picker**: 🟢 Solved | 🔴 Doubt | 🟡 Revise.
-
-### 4. Profile (`/profile`)
-- Aspirant details, target exams, and system health status.
-
----
-
-## 🛠️ Tech Stack & Response Structure
-
-- **Framework**: Next.js (App Router, React 19)
-- **Styling & UI**: Tailwind CSS v4 + Shadcn UI primitives
-- **Database & ORM**: PostgreSQL + Drizzle ORM
-- **Authentication**: Better Auth
-- **Validation**: Zod (all Server Actions validated with strict schemas)
-- **Math Rendering**: KaTeX
-
-### Standardized Backend Response Format:
-All Server Actions implement the requested API response specification:
-```ts
-type FieldError = { field: string; message: string; link?: { label: string; href: string } };
-
-type ApiResponse<T> = {
-  isApiResponse: true;
-  statusCode: number;
-  message: string;
-  data: T;
-};
-
-type ApiError = Error & {
-  isApiError: true;
-  statusCode: number;
-  errors: FieldError[];
-};
-
-type ApiBody<T> = {
-  success: boolean;
-  message: string;
-  data: T | null;
-  errors: FieldError[] | null;
-};
-```
-
----
-
-## ⚡ Getting Started
+Requirements: Node 20.9+, pnpm, a PostgreSQL database and a Cloudinary account.
 
 ```bash
-# 1. Install dependencies
 pnpm install
-
-# 2. Run development server
+cp .env.example .env.local   # then fill in the values
+pnpm db:push                 # create or update tables in the database
 pnpm dev
-
-# 3. Build for production
-pnpm build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) to start.
+Then open http://localhost:3000 and sign up. New accounts get four starter papers.
+
+### Environment variables
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | Postgres connection string. On Supabase use the transaction pooler (port 6543). |
+| `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` | Better Auth signing secret and base URL. |
+| `NEXT_PUBLIC_APP_URL` | Public URL of the app. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | Password reset emails. Optional in development, where the reset link is logged instead. |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Uploaded PDFs and snipped images. |
+
+### Scripts
+
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Development server |
+| `pnpm build` / `pnpm start` | Production build and server |
+| `pnpm lint` | ESLint |
+| `pnpm typecheck` | TypeScript, no emit |
+| `pnpm db:push` | Sync the schema to the database |
+| `pnpm db:generate` | Generate a SQL migration from schema changes |
+| `pnpm db:studio` | Drizzle Studio |
+
+### Database notes
+
+- The live database has been managed with `db:push`, not migrations, so it has no migrations table. Don't run `db:migrate` against it; the first migration would fail on tables that already exist. The files in `drizzle/` still describe the full schema for a fresh database.
+- `drizzle-kit` 0.31.11 crashed while introspecting the Supabase database during `db:push`. If that happens, apply the relevant statements from the newest file in `drizzle/` by hand.
+- The Postgres client sets `prepare: false` and `max_pipeline: 1`. Supabase's transaction pooler doesn't support prepared statements, and pipelined queries hang behind it.
+
+### Admin accounts
+
+Admins can see every user's papers (the "watcher" view). There's no UI to promote a user; set `role = 'admin'` on their row in the `user` table.
+
+## How it fits together
+
+```
+src/
+  proxy.ts            cookie check that redirects signed-out users (not a security boundary)
+  app/api/v1/*        route handlers
+  lib/auth-session.ts withAuth: verifies the session in the DB, applies the per-user rate limit
+  services/           business logic; every read and write checks ownership (access.service.ts)
+  repositories/       Drizzle queries
+  db/schema.ts        tables
+  hooks/              TanStack Query hooks used by pages and components
+```
+
+A request to `/api/v1/...` goes: `withErrorHandling` → `withAuth` (session, rate limit) → Zod validation → service (ownership check) → repository.
+
+- **Auth.** The proxy only checks that a session cookie exists, so it can redirect quickly. Every API route verifies the session against the database through `withAuth`.
+- **Ownership.** A user can only reach rows on papers they own; admins can reach all of them. Missing and not-yours both return 404.
+- **Errors.** Database errors are never swallowed. They reach `withErrorHandling`, which maps constraint violations to 409/422 and everything else to 500.
+- **Rate limiting.** A fixed window per user and per route, stored in the `rate_limits` table, so it holds across instances and deploys.
+- **Files.** PDFs and snips are uploaded to Cloudinary as `authenticated` assets with no public URL. `/api/v1/papers/[id]/pdf` and `/api/v1/questions/[id]/snip` check ownership, then stream the file from a short-lived signed URL. PDFs are limited to 25 MB and snips to 5 MB.
+- **Rendering.** Notes are rendered with react-markdown, remark-math, rehype-sanitize and rehype-katex. Raw HTML in notes is never rendered.
+- **Client state.** Server data lives in TanStack Query. The selected question is kept in the URL (`?q=`).
+
+## Known limitations
+
+- There are no automated tests. `docs/qa-checklist.md` lists the manual checks to run before a release.
+- Search is a plain `ILIKE` match, with no full-text index.
+- Admin role assignment is manual (see above).

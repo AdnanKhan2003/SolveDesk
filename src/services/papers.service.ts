@@ -4,6 +4,7 @@ import type { AuthContext } from "@/lib/auth-session";
 import {
   papersRepository,
   PaperWithUserRow,
+  type PaperStats,
 } from "@/repositories/papers.repository";
 import { canAccessOwner, requirePaperAccess } from "@/services/access.service";
 import { deletePaperFiles, hasUploadedPdf } from "@/services/files.service";
@@ -36,24 +37,38 @@ function toPaperRecord(row: PaperWithUserRow): PaperRecord {
   };
 }
 
+function ownerScope(
+  filters: Pick<PaperFilters, "studentId" | "watcherAll">,
+  auth: AuthContext
+): string | undefined {
+  if (auth.role !== "admin") return auth.userId;
+  if (filters.studentId) return filters.studentId;
+  return filters.watcherAll === false ? auth.userId : undefined;
+}
+
 export async function getPapersService(
   filters: PaperFilters,
   auth: AuthContext
 ): Promise<{ papers: PaperRecord[]; total: number }> {
-  let ownerId: string | undefined = auth.userId;
-  if (auth.role === "admin") {
-    if (filters.studentId) ownerId = filters.studentId;
-    else if (filters.watcherAll !== false) ownerId = undefined;
-  }
-
   const { rows, total } = await papersRepository.findPapers({
-    userId: ownerId,
+    userId: ownerScope(filters, auth),
     search: filters.search || undefined,
     subject: filters.subject && filters.subject !== "All" ? filters.subject : undefined,
     limit: filters.limit,
     offset: filters.offset,
   });
   return { papers: rows.map(toPaperRecord), total };
+}
+
+export async function getPaperStatsService(auth: AuthContext): Promise<PaperStats> {
+  return papersRepository.getStats(auth.userId);
+}
+
+export async function getPaperSubjectsService(
+  filters: Pick<PaperFilters, "studentId" | "watcherAll">,
+  auth: AuthContext
+): Promise<string[]> {
+  return papersRepository.findSubjects(ownerScope(filters, auth));
 }
 
 export async function getPaperByIdService(

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   FileText,
   Bookmark,
@@ -19,10 +19,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { QuestionRecord, FormulaRecord } from "@/lib/store";
+import { QuestionRecord } from "@/lib/store";
 import { QuestionStatus } from "@/lib/validations/question";
 import { MathPreview } from "./math-preview";
-import { StatusBadge } from "@/components/common/status-badge";
 import { EmptyState } from "@/components/common/empty-state";
 import { MarkdownMathEditor } from "./markdown-math-editor";
 import {
@@ -63,7 +62,7 @@ export function NotesPane({
     questionId,
     paperId
   );
-  const { data: formulas = [], isLoading: formulasLoading } =
+  const { data: formulas = [] } =
     useFormulasQuery(paperId);
 
   const saveNoteMutation = useSaveNoteMutation();

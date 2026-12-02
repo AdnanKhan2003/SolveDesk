@@ -51,25 +51,35 @@ export async function createQuestionService(
   await requirePaperAccess(input.paperId, auth);
   const id = crypto.randomUUID();
 
-  let promptText = input.promptText;
   let uploadedSnip: string | null = null;
   if (input.snipImage) {
     uploadedSnip = snipPublicId(input.paperId, id);
     await uploadPrivateFile(decodeSnip(input.snipImage), uploadedSnip, "image");
-    const image = `![Question ${input.questionNumber}](${snipPath(id)})`;
-    promptText = promptText ? `${image}\n\n${promptText}` : image;
   }
 
+  const buildPromptText = (questionNumber: string) => {
+    if (!uploadedSnip) return input.promptText;
+    const altText = questionNumber.replace(/[[\]\\]/g, "");
+    const image = `![Question ${altText}](${snipPath(id)})`;
+    return input.promptText ? `${image}\n\n${input.promptText}` : image;
+  };
+
+  const data = {
+    id,
+    paperId: input.paperId,
+    pageNumber: input.pageNumber,
+    status: input.status,
+    snipCoords: input.snipCoords,
+  };
+
   try {
-    const question = await questionsRepository.create({
-      id,
-      paperId: input.paperId,
-      questionNumber: input.questionNumber,
-      pageNumber: input.pageNumber,
-      promptText,
-      status: input.status,
-      snipCoords: input.snipCoords,
-    });
+    const question = input.questionNumber
+      ? await questionsRepository.create({
+          ...data,
+          questionNumber: input.questionNumber,
+          promptText: buildPromptText(input.questionNumber),
+        })
+      : await questionsRepository.createWithNextNumber(data, buildPromptText);
     return toQuestionRecord(question);
   } catch (error) {
     if (uploadedSnip) {

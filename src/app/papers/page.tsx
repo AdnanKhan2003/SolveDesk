@@ -10,7 +10,6 @@ import {
   Trash2,
   Eye,
   ShieldCheck,
-  UserCheck,
   User as UserIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,7 +23,12 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { AddPaperModal } from "@/components/papers/add-paper-modal";
-import { usePapersInfiniteQuery, useDeletePaperMutation } from "@/hooks/use-papers-query";
+import {
+  usePapersInfiniteQuery,
+  usePaperSubjectsQuery,
+  useDeletePaperMutation,
+} from "@/hooks/use-papers-query";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { PageHeader } from "@/components/common/page-header";
 import { SearchFilterBar } from "@/components/common/search-filter-bar";
 import { ProgressBar } from "@/components/common/progress-bar";
@@ -44,11 +48,10 @@ function PapersContent() {
   const role = (userAny?.role as string) || "user";
   const isAdmin = role === "admin";
 
-  const initialWatcher = searchParams.get("watcher") === "true";
-  const [watcherMode, setWatcherMode] = useState<boolean>(
-    isAdmin ? (initialWatcher || true) : false
-  );
+  const [watcherChoice, setWatcherMode] = useState<boolean | null>(null);
+  const watcherMode = isAdmin && (watcherChoice ?? searchParams.get("watcher") !== "false");
   const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearch = useDebouncedValue(searchQuery.trim());
   const [selectedSubject, setSelectedSubject] = useState("All");
   const [paperToDelete, setPaperToDelete] = useState<PaperRecord | null>(null);
 
@@ -61,19 +64,20 @@ function PapersContent() {
     hasNextPage,
     fetchNextPage,
     isFetchingNextPage,
+    isPlaceholderData,
   } = usePapersInfiniteQuery({
     watcherAll: isAdmin ? watcherMode : undefined,
-    search: searchQuery,
+    search: debouncedSearch,
     subject: selectedSubject,
   });
 
   const papers = data?.pages.flat() ?? [];
   const deleteMutation = useDeletePaperMutation();
 
-  const subjects = [
-    "All",
-    ...Array.from(new Set(papers.map((p) => p.subject))),
-  ];
+  const { data: subjectOptions = [] } = usePaperSubjectsQuery({
+    watcherAll: isAdmin ? watcherMode : undefined,
+  });
+  const subjects = ["All", ...subjectOptions];
 
 
   const handleConfirmDelete = async () => {
@@ -192,7 +196,12 @@ function PapersContent() {
 
         <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden select-none">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
+            <table
+              aria-busy={isPlaceholderData}
+              className={`w-full text-left border-collapse text-xs transition-opacity ${
+                isPlaceholderData ? "opacity-50" : ""
+              }`}
+            >
               <thead>
                 <tr className="border-b border-border bg-muted/40 text-muted-foreground font-semibold">
                   <th className="py-3 px-4">Paper Title</th>
@@ -341,7 +350,7 @@ function PapersContent() {
               </tbody>
             </table>
           </div>
-          {hasNextPage && (
+          {hasNextPage && !isPlaceholderData && (
             <div className="flex justify-center p-3 border-t border-border">
               <Button
                 variant="outline"

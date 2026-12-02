@@ -61,7 +61,7 @@ export function RealPdfViewer({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const loadPdfFromData = useCallback(
-    async (arrayBuffer: ArrayBuffer, fileName: string) => {
+    async (arrayBuffer: ArrayBuffer) => {
       setLoading(true);
       try {
         const pdfjsLib = await import("pdfjs-dist");
@@ -98,7 +98,7 @@ export function RealPdfViewer({
         const serverPdf = await fetchPaperPdf(paperId);
         if (isCancelled) return;
         if (serverPdf) {
-          await loadPdfFromData(serverPdf, "paper.pdf");
+          await loadPdfFromData(serverPdf);
           return;
         }
 
@@ -110,7 +110,7 @@ export function RealPdfViewer({
           setLoading(false);
           return;
         }
-        await loadPdfFromData(await legacy.file.arrayBuffer(), legacy.fileName);
+        await loadPdfFromData(await legacy.file.arrayBuffer());
         await uploadPaperPdf(paperId, legacy.file, legacy.fileName);
         await deletePdfFromStorage(paperId).catch(() => undefined);
       } catch (err) {
@@ -199,7 +199,7 @@ export function RealPdfViewer({
     setFileError(null);
     try {
       await uploadPaperPdf(paperId, file, file.name);
-      await loadPdfFromData(await file.arrayBuffer(), file.name);
+      await loadPdfFromData(await file.arrayBuffer());
     } catch (err) {
       setFileError(err instanceof Error ? err.message : "Could not upload the PDF");
     } finally {

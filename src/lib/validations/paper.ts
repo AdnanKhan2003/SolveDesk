@@ -36,6 +36,11 @@ export const paperQuerySchema = z.strictObject({
   offset: z.coerce.number().int().min(0).max(100_000).default(0),
 });
 
+export const paperSubjectsQuerySchema = paperQuerySchema.pick({
+  studentId: true,
+  watcherAll: true,
+});
+
 export const paperIdParamSchema = z.strictObject({
   id: z
     .string()

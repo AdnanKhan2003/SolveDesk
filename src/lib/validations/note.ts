@@ -14,8 +14,7 @@ export const saveNoteSchema = z.strictObject({
   solutionMarkdown: z
     .string()
     .trim()
-    .max(100000, "Solution notes exceed 100k character limit")
-    .default(""),
+    .max(100000, "Solution notes exceed 100k character limit"),
 });
 
 export const saveLmrSchema = z.strictObject({
@@ -32,8 +31,7 @@ export const saveLmrSchema = z.strictObject({
   lmrMarkdown: z
     .string()
     .trim()
-    .max(50000, "LMR notes exceed 50k character limit")
-    .default(""),
+    .max(50000, "LMR notes exceed 50k character limit"),
 });
 
 export const saveFormulaSchema = z.strictObject({

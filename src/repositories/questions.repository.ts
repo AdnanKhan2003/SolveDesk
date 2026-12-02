@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { questions as questionsTable, papers as papersTable } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { QuestionStatus } from "@/lib/validations/question";
 
 export type QuestionRow = typeof questionsTable.$inferSelect;
@@ -20,7 +20,12 @@ export const questionsRepository = {
     return db
       .select()
       .from(questionsTable)
-      .where(eq(questionsTable.paperId, paperId));
+      .where(eq(questionsTable.paperId, paperId))
+      .orderBy(
+        sql`substring(${questionsTable.questionNumber} from '^Q([0-9]{1,9})$')::int nulls last`,
+        questionsTable.questionNumber,
+        questionsTable.createdAt
+      );
   },
 
   async findById(questionId: string): Promise<QuestionRow | null> {
@@ -57,6 +62,37 @@ export const questionsRepository = {
       .returning();
 
     return result && result.length > 0 ? result[0] : null;
+  },
+
+  async createWithNextNumber(
+    data: Omit<InsertQuestionData, "questionNumber">,
+    buildPromptText: (questionNumber: string) => string | undefined
+  ): Promise<QuestionRow> {
+    return db.transaction(async (tx) => {
+      // serializes numbering per paper so concurrent snips get distinct numbers
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${data.paperId}))`);
+      const [{ maxNumber }] = await tx
+        .select({
+          maxNumber: sql<number>`coalesce(max(substring(${questionsTable.questionNumber} from '^Q([0-9]{1,9})$')::int), 0)`,
+        })
+        .from(questionsTable)
+        .where(eq(questionsTable.paperId, data.paperId));
+      const questionNumber = `Q${maxNumber + 1}`;
+
+      const [row] = await tx
+        .insert(questionsTable)
+        .values({
+          id: data.id,
+          paperId: data.paperId,
+          questionNumber,
+          pageNumber: data.pageNumber,
+          promptText: buildPromptText(questionNumber) || null,
+          status: data.status,
+          snipCoords: data.snipCoords || null,
+        })
+        .returning();
+      return row;
+    });
   },
 
   async create(data: InsertQuestionData): Promise<QuestionRow> {

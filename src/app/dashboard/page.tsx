@@ -23,14 +23,15 @@ import { StatCard } from "@/components/common/stat-card";
 import { ProgressBar } from "@/components/common/progress-bar";
 import { StatusBadge } from "@/components/common/status-badge";
 import { DashboardSkeleton } from "@/components/common/skeletons";
-import { usePapersQuery } from "@/hooks/use-papers-query";
+import { usePapersQuery, usePaperStatsQuery } from "@/hooks/use-papers-query";
 import { useSession } from "@/lib/auth-client";
 
 export default function DashboardPage() {
   const { data: session } = useSession();
-  const { data: papers = [], isLoading } = usePapersQuery({ limit: 100 });
+  const { data: papers = [], isLoading } = usePapersQuery({ watcherAll: false, limit: 100 });
+  const { data: stats, isLoading: statsLoading } = usePaperStatsQuery();
 
-  if (isLoading) {
+  if (isLoading || statsLoading) {
     return <DashboardSkeleton />;
   }
 
@@ -41,13 +42,10 @@ export default function DashboardPage() {
   const role = (userAny?.role as string) || "user";
   const isAdmin = role === "admin";
 
-  const totalSolved = papers.reduce((acc, p) => acc + (p.solvedCount || 0), 0);
-  const totalDoubts = papers.reduce((acc, p) => acc + (p.doubtCount || 0), 0);
-  const totalRevision = papers.reduce((acc, p) => acc + (p.revisionCount || 0), 0);
-  const totalQuestions = papers.reduce(
-    (acc, p) => acc + (p.totalQuestions || 0),
-    0
-  );
+  const totalSolved = stats?.solved ?? 0;
+  const totalDoubts = stats?.doubt ?? 0;
+  const totalRevision = stats?.revision ?? 0;
+  const totalQuestions = stats?.totalQuestions ?? 0;
   const overallPercent =
     totalQuestions > 0 ? Math.round((totalSolved / totalQuestions) * 100) : 0;
 
@@ -151,7 +149,7 @@ export default function DashboardPage() {
 
           <StatCard
             title="Total Exam Papers"
-            value={papers.length}
+            value={stats?.paperCount ?? 0}
             subtitle="Available PYQs"
             icon={FileText}
             variant="primary"

@@ -30,8 +30,10 @@ export const createQuestionSchema = z.strictObject({
   questionNumber: z
     .string()
     .trim()
-    .min(1, "Question number is required (e.g. Q1)")
-    .max(30),
+    .min(1, "Question number cannot be empty (e.g. Q1)")
+    .max(30)
+    .refine((value) => !/^Q[0-9]{9,}$/.test(value), "Question number is too large (max 8 digits)")
+    .optional(),
   pageNumber: z
     .int()
     .min(1, "Page number must be at least 1")

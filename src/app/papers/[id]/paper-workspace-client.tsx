@@ -53,16 +53,14 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
   };
 
   const handleSnipComplete = async (snipDataUrl: string, page: number) => {
-    const nextIndex = questions.length + 1;
     setSnipError(null);
     try {
       const newQuestion = await createQuestionMutation.mutateAsync({
         paperId,
-        questionNumber: `Q${nextIndex}`,
         pageNumber: page,
         status: "unattempted",
         snipImage: snipDataUrl,
-        promptText: `**[Snipped Question Q${nextIndex} - Page ${page}]**`,
+        promptText: `**[Snipped from page ${page}]**`,
       });
 
       if (newQuestion) {

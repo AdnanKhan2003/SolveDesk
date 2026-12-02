@@ -1,4 +1,10 @@
-import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { apiClient, ApiResponseEnvelope } from "@/lib/axios";
 import { PaperRecord, QuestionRecord } from "@/lib/store";
 import { CreatePaperInput } from "@/lib/validations/paper";
@@ -37,6 +43,39 @@ export function usePapersInfiniteQuery(filters?: Omit<PapersQueryFilters, "limit
     },
     getNextPageParam: (lastPage, allPages) =>
       lastPage.length < pageSize ? undefined : allPages.length * pageSize,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export interface PaperStats {
+  paperCount: number;
+  totalQuestions: number;
+  solved: number;
+  doubt: number;
+  revision: number;
+}
+
+export function usePaperStatsQuery() {
+  return useQuery<PaperStats>({
+    queryKey: ["papers", "stats"],
+    queryFn: async () => {
+      const res = await apiClient.get<unknown, ApiResponseEnvelope<PaperStats>>("/papers/stats");
+      return res.data;
+    },
+  });
+}
+
+export function usePaperSubjectsQuery(filters?: Pick<PapersQueryFilters, "watcherAll" | "studentId">) {
+  return useQuery<string[]>({
+    queryKey: ["papers", "subjects", filters],
+    queryFn: async () => {
+      const params = papersParams(filters);
+      const qs = params.toString();
+      const res = await apiClient.get<unknown, ApiResponseEnvelope<string[]>>(
+        qs ? `/papers/subjects?${qs}` : "/papers/subjects"
+      );
+      return res.data || [];
+    },
   });
 }
 

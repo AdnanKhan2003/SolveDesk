@@ -31,6 +31,14 @@ export interface StarterData {
   notes: (typeof notesTable.$inferInsert)[];
 }
 
+export type PaperStats = {
+  paperCount: number;
+  totalQuestions: number;
+  solved: number;
+  doubt: number;
+  revision: number;
+};
+
 export interface PaperQueryCriteria {
   userId?: string;
   search?: string;
@@ -124,7 +132,39 @@ export const papersRepository = {
       total = row.count;
     }
 
-    return { rows: result.map(({ total: _total, ...row }) => row), total };
+    const rows = result.map((r) => ({
+      paper: r.paper,
+      userName: r.userName,
+      userEmail: r.userEmail,
+      solvedCount: r.solvedCount,
+      doubtCount: r.doubtCount,
+      revisionCount: r.revisionCount,
+    }));
+    return { rows, total };
+  },
+
+  async getStats(userId: string): Promise<PaperStats> {
+    const [row] = await db.execute<PaperStats>(sql`
+      select
+        (select count(*)::int from ${papersTable} where ${papersTable.userId} = ${userId}) as "paperCount",
+        (select coalesce(sum(${papersTable.totalQuestions}), 0)::int from ${papersTable} where ${papersTable.userId} = ${userId}) as "totalQuestions",
+        count(*) filter (where ${questionsTable.status} = 'solved')::int as "solved",
+        count(*) filter (where ${questionsTable.status} = 'doubt')::int as "doubt",
+        count(*) filter (where ${questionsTable.status} = 'revision')::int as "revision"
+      from ${questionsTable}
+      join ${papersTable} on ${papersTable.id} = ${questionsTable.paperId}
+      where ${papersTable.userId} = ${userId}
+    `);
+    return row;
+  },
+
+  async findSubjects(userId?: string): Promise<string[]> {
+    const rows = await db
+      .selectDistinct({ subject: papersTable.subject })
+      .from(papersTable)
+      .where(userId ? eq(papersTable.userId, userId) : undefined)
+      .orderBy(papersTable.subject);
+    return rows.map((r) => r.subject);
   },
 
   async findById(paperId: string): Promise<PaperWithUserRow | null> {

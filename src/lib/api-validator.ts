@@ -73,6 +73,25 @@ export function validateTransport(
   return null;
 }
 
+// Content-Length can be missing or wrong, so the limit is enforced on the bytes actually read
+async function readBodyWithLimit(request: NextRequest, maxBytes: number): Promise<string | null> {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 export async function validateJsonBody<T>(
   request: NextRequest,
   schema: ZodSchema<T>,
@@ -85,7 +104,20 @@ export async function validateJsonBody<T>(
 
   let rawBodyText: string;
   try {
-    rawBodyText = await request.text();
+    const text = await readBodyWithLimit(request, maxBytes);
+    if (text === null) {
+      return {
+        success: false,
+        errorResponse: apiError(
+          `Payload Too Large: maximum allowed size is ${Math.round(maxBytes / (1024 * 1024))}MB`,
+          {
+            status: PAYLOAD_TOO_LARGE,
+            errors: [{ field: "body", message: "Payload size limit exceeded" }],
+          }
+        ),
+      };
+    }
+    rawBodyText = text;
   } catch {
     return {
       success: false,

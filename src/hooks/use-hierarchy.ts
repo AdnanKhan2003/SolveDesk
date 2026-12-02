@@ -3,6 +3,8 @@ import { apiClient, type ApiResponseEnvelope } from "@/lib/axios";
 import { useSession } from "@/lib/auth-client";
 import type {
   Course,
+  Formula,
+  FormulaScope,
   Lesson,
   NodeLevel,
   NoteDoc,
@@ -11,6 +13,7 @@ import type {
   Semester,
   Subject,
   SubjectProgress,
+  UploadedAsset,
   Year,
 } from "@/lib/api-types";
 
@@ -28,6 +31,7 @@ const keys = {
   path: (level: NodeLevel, id: string) => [ROOT, "path", level, id],
   progress: [ROOT, "progress"],
   note: (scope: string, id: string, kind: string) => [ROOT, "note", scope, id, kind],
+  formulas: (scope: string, id: string) => [ROOT, "formulas", scope, id],
 };
 
 export const useCourses = () => useQuery({ queryKey: keys.courses, queryFn: () => get<Course[]>("/courses") });
@@ -158,7 +162,7 @@ export function useSaveNote() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: Pick<NoteDoc, "scope" | "scopeId" | "kind" | "bodyMarkdown">) => {
-      const res = await apiClient.put<unknown, ApiResponseEnvelope<NoteDoc>>("/notes", input);
+      const res = await apiClient.put<unknown, ApiResponseEnvelope<NoteDoc>>("/notes", input, { timeout: 60_000 });
       return res.data;
     },
     onSuccess: (doc) => queryClient.setQueryData(keys.note(doc.scope, doc.scopeId, doc.kind), doc),
@@ -178,6 +182,70 @@ export function useUploadResourcePdf() {
       }
     },
     onSuccess: invalidate,
+  });
+}
+
+export const useFormulas = (scope: FormulaScope, scopeId: string) =>
+  useQuery({
+    queryKey: keys.formulas(scope, scopeId),
+    queryFn: () => get<Formula[]>(`/formulas?scope=${scope}&scopeId=${encodeURIComponent(scopeId)}`),
+    enabled: !!scopeId,
+  });
+
+type FormulaInput = { title: string; latex: string; description: string };
+
+export function useCreateFormula(scope: FormulaScope, scopeId: string) {
+  const invalidate = useInvalidateHierarchy();
+  return useMutation({
+    mutationFn: async (input: FormulaInput) => {
+      const res = await apiClient.post<unknown, ApiResponseEnvelope<Formula>>("/formulas", { scope, scopeId, ...input });
+      return res.data;
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateFormula() {
+  const invalidate = useInvalidateHierarchy();
+  return useMutation({
+    mutationFn: async ({ id, input }: { id: string; input: Partial<FormulaInput> }) => {
+      const res = await apiClient.patch<unknown, ApiResponseEnvelope<Formula>>(`/formulas/${id}`, input);
+      return res.data;
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteFormula() {
+  const invalidate = useInvalidateHierarchy();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await apiClient.delete(`/formulas/${id}`);
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export interface AssetMeta {
+  scope: NoteDoc["scope"];
+  scopeId: string;
+  kind?: NoteDoc["kind"];
+  resourceId?: string;
+  page?: number;
+  rect?: { x: number; y: number; width: number; height: number };
+}
+
+export function useUploadAsset() {
+  return useMutation({
+    mutationFn: async ({ meta, image }: { meta: AssetMeta; image: Blob }) => {
+      const form = new FormData();
+      form.append("file", image, "image.png");
+      form.append("meta", JSON.stringify(meta));
+      const res = await fetch("/api/v1/assets", { method: "POST", body: form });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(typeof body?.message === "string" ? body.message : "Could not upload the image");
+      return body.data as UploadedAsset;
+    },
   });
 }
 

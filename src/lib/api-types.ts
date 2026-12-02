@@ -73,6 +73,24 @@ export interface NoteDoc {
   updatedAt: string | null;
 }
 
+export type FormulaScope = "lesson" | "semester" | "year";
+
+export interface Formula {
+  id: string;
+  userId: string;
+  title: string;
+  latex: string;
+  description: string;
+  position: number;
+}
+
+export interface UploadedAsset {
+  id: string;
+  url: string;
+  width: number;
+  height: number;
+}
+
 export interface PathSegment {
   level: NodeLevel;
   id: string;

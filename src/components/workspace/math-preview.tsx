@@ -24,7 +24,7 @@ const sanitizeSchema: SanitizeSchema = {
   },
 };
 
-// snipped questions are stored as base64 PNG data URLs
+// allows inline base64 images pasted into markdown
 const SAFE_DATA_IMAGE = /^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+/=\s]+$/i;
 
 function urlTransform(url: string, key: string, node: { tagName?: string }): string {

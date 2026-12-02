@@ -11,6 +11,11 @@ interface MarkdownMathEditorProps {
   defaultMode?: "edit" | "split" | "preview";
   helperText?: string;
   className?: string;
+  textareaRef?: React.Ref<HTMLTextAreaElement>;
+  onKeyDown?: React.KeyboardEventHandler<HTMLTextAreaElement>;
+  onFocus?: React.FocusEventHandler<HTMLTextAreaElement>;
+  actions?: React.ReactNode;
+  previewClassName?: string;
 }
 
 export function MarkdownMathEditor({
@@ -20,6 +25,11 @@ export function MarkdownMathEditor({
   defaultMode = "split",
   helperText = "Markdown & LaTeX ($...$ inline, $$...$$ block)",
   className,
+  textareaRef,
+  onKeyDown,
+  onFocus,
+  actions,
+  previewClassName,
 }: MarkdownMathEditorProps) {
   const [mode, setMode] = useState<"edit" | "split" | "preview">(defaultMode);
 
@@ -30,6 +40,8 @@ export function MarkdownMathEditor({
           {helperText}
         </span>
 
+        <div className="flex items-center gap-1.5 shrink-0">
+        {actions}
         <div className="flex items-center bg-muted/40 p-0.5 rounded border border-border shrink-0">
           <button
             type="button"
@@ -68,6 +80,7 @@ export function MarkdownMathEditor({
             Preview
           </button>
         </div>
+        </div>
       </div>
 
       <div
@@ -86,6 +99,9 @@ export function MarkdownMathEditor({
             )}
           >
             <textarea
+              ref={textareaRef}
+              onKeyDown={onKeyDown}
+              onFocus={onFocus}
               value={value}
               onChange={(e) => onChange(e.target.value)}
               placeholder={placeholder}
@@ -104,7 +120,7 @@ export function MarkdownMathEditor({
             )}
           >
             {value ? (
-              <MathPreview content={value} />
+              <MathPreview content={value} className={previewClassName} />
             ) : (
               <p className="text-muted-foreground text-xs italic">
                 Type markdown or math on the left to see live LaTeX preview.

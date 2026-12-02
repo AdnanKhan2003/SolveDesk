@@ -47,12 +47,12 @@ export default function RootLayout({
                 <SidebarProvider>
                   <Suspense
                     fallback={
-                      <aside className="w-64 border-r border-border bg-card/60 shrink-0 h-screen" />
+                      <aside className="w-64 border-r border-border bg-card/60 shrink-0 h-screen hidden md:block" />
                     }
                   >
                     <Sidebar />
                   </Suspense>
-                  <main className="flex-1 h-full overflow-auto bg-background">
+                  <main className="flex-1 h-full overflow-auto bg-background min-w-0">
                     {children}
                   </main>
                 </SidebarProvider>

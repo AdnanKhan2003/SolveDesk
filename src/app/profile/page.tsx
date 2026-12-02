@@ -104,27 +104,27 @@ function ProfileContent({ profile }: { profile: UserProfileRecord }) {
           size="xs"
           onClick={handleSignOut}
           disabled={isSigningOut}
-          className="gap-1 text-xs text-destructive hover:text-destructive cursor-pointer"
+          className="gap-1 text-xs text-destructive hover:text-destructive cursor-pointer h-7 px-2 sm:px-2.5"
         >
           {isSigningOut ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
           ) : (
             <LogOut className="w-3.5 h-3.5" />
           )}
-          <span>{isSigningOut ? "Signing out..." : "Sign Out"}</span>
+          <span className="hidden xs:inline">{isSigningOut ? "Signing out..." : "Sign Out"}</span>
         </Button>
         {signOutError && <span className="text-xs text-destructive">{signOutError}</span>}
       </PageHeader>
 
-      <div className="flex-1 overflow-auto p-6 max-w-4xl w-full mx-auto space-y-6">
-        <form onSubmit={handleSave} className="space-y-6">
+      <div className="flex-1 overflow-auto p-3.5 sm:p-6 max-w-4xl w-full mx-auto space-y-4 sm:space-y-6">
+        <form onSubmit={handleSave} className="space-y-4 sm:space-y-6">
           <Card className="bg-card shadow-sm border-border">
-            <CardHeader className="flex flex-row items-center justify-between pb-3">
+            <CardHeader className="flex flex-col xs:flex-row xs:items-center justify-between pb-3 gap-2">
               <CardTitle className="text-sm font-bold flex items-center gap-3">
                 <UserAvatar name={name} email={email} size="md" />
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-foreground">{name}</span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm font-bold text-foreground truncate">{name}</span>
                     {isAdmin ? (
                       <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 text-[10px] gap-1 font-semibold">
                         <ShieldCheck className="w-3 h-3" />
@@ -136,12 +136,12 @@ function ProfileContent({ profile }: { profile: UserProfileRecord }) {
                       </Badge>
                     )}
                   </div>
-                  <div className="text-[11px] text-muted-foreground font-normal">
+                  <div className="text-[11px] text-muted-foreground font-normal truncate">
                     {email}
                   </div>
                 </div>
               </CardTitle>
-              <Badge variant="outline" className="text-[10px] font-mono">
+              <Badge variant="outline" className="text-[10px] font-mono self-start xs:self-center shrink-0">
                 Authenticated
               </Badge>
             </CardHeader>
@@ -322,7 +322,7 @@ function ProfileContent({ profile }: { profile: UserProfileRecord }) {
             </CardContent>
           </Card>
 
-          <div className="flex items-center justify-end gap-3 pt-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-3 pt-2">
             {saveError && (
               <span className="text-xs text-destructive font-medium">
                 {saveError}
@@ -330,7 +330,7 @@ function ProfileContent({ profile }: { profile: UserProfileRecord }) {
             )}
             {saved && (
               <span className="text-xs text-emerald-500 flex items-center gap-1 font-medium animate-in fade-in">
-                <CheckCircle2 className="w-3.5 h-3.5" />
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                 Preferences updated successfully!
               </span>
             )}
@@ -338,7 +338,7 @@ function ProfileContent({ profile }: { profile: UserProfileRecord }) {
               type="submit"
               size="sm"
               disabled={isSaving}
-              className="gap-2 font-semibold cursor-pointer"
+              className="gap-2 font-semibold cursor-pointer w-full sm:w-auto"
             >
               {isSaving ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />

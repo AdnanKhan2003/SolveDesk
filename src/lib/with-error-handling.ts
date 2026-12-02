@@ -36,17 +36,13 @@ const CHECK_VIOLATION = "23514";
 const UNIQUE_VIOLATION_MESSAGES: Record<string, string> = {
   user_email_unique: "An account with this email address already exists.",
   session_token_unique: "Active session token conflict. Please sign in again.",
-  questions_paper_number_unique: "This paper already has a question with that number.",
+  programs_user_course_exam_uq: "You already have this course and exam.",
+  years_program_number_uq: "This course already has that year.",
+  semesters_year_number_uq: "This year already has that semester.",
+  subjects_semester_name_uq: "This semester already has a subject with that name.",
 };
 
-const FOREIGN_KEY_MESSAGES: Record<string, string> = {
-  papers_user_id_user_id_fk: "User account associated with this paper could not be found.",
-  questions_paper_id_papers_id_fk: "The target question paper does not exist or has been removed.",
-  notes_question_id_questions_id_fk: "The target question does not exist or has been removed.",
-  notes_paper_id_papers_id_fk: "The associated question paper could not be found.",
-  formulas_paper_id_papers_id_fk: "The associated question paper could not be found.",
-  formulas_question_id_questions_id_fk: "The target question does not exist or has been removed.",
-};
+const FOREIGN_KEY_MESSAGES: Record<string, string> = {};
 
 function foreignKeyMessage(pgError: PgError, constraint: string): string {
   const known = FOREIGN_KEY_MESSAGES[constraint];

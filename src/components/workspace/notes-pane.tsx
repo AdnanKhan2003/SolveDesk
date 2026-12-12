@@ -25,6 +25,7 @@ import { QuestionStatus } from "@/lib/validations/question";
 import { MathPreview } from "./math-preview";
 import { StatusBadge } from "@/components/common/status-badge";
 import { EmptyState } from "@/components/common/empty-state";
+import { useUnsavedChangesGuard } from "@/components/common/unsaved-changes-guard";
 import { MarkdownMathEditor } from "./markdown-math-editor";
 import {
   useNoteQuery,
@@ -79,6 +80,7 @@ export function NotesPane({
   const saveLmrMutation = useSaveLmrMutation();
   const saveFormulaMutation = useSaveFormulaMutation(paperId);
   const deleteFormulaMutation = useDeleteFormulaMutation(paperId);
+  const { guardDialog } = useUnsavedChangesGuard(!isSaved && !!activeQuestion);
 
   // Adjust state during render when question or loaded note data changes (React recommended pattern)
   const [prevSyncKey, setPrevSyncKey] = useState<string>("");
@@ -338,30 +340,50 @@ export function NotesPane({
         </div>
 
         {activeTab !== "formula" && (
-          <Button
-            size="xs"
-            variant={isSaved ? "outline" : "default"}
-            onClick={handleSaveNotes}
-            disabled={
-              isSaved ||
-              saveNoteMutation.isPending ||
-              saveLmrMutation.isPending
-            }
-            className="gap-1 sm:gap-1.5 text-xs shrink-0 h-7 px-2 sm:px-2.5"
-          >
-            {saveNoteMutation.isPending || saveLmrMutation.isPending ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Save className="w-3.5 h-3.5" />
+          <div className="flex items-center gap-1.5 shrink-0">
+            {!isSaved && (
+              <Button
+                type="button"
+                size="xs"
+                variant="ghost"
+                onClick={() => {
+                  setSolutionMarkdown(noteData?.solutionMarkdown || "");
+                  setLmrMarkdown(noteData?.lmrMarkdown || "");
+                  setIsSaved(true);
+                }}
+                disabled={
+                  saveNoteMutation.isPending || saveLmrMutation.isPending
+                }
+                className="text-xs text-muted-foreground hover:text-foreground h-7 px-2 cursor-pointer"
+              >
+                Cancel
+              </Button>
             )}
-            <span className="hidden xs:inline">
-              {saveNoteMutation.isPending || saveLmrMutation.isPending
-                ? "Saving..."
-                : isSaved
-                ? "Saved"
-                : "Save Notes"}
-            </span>
-          </Button>
+            <Button
+              size="xs"
+              variant={isSaved ? "outline" : "default"}
+              onClick={handleSaveNotes}
+              disabled={
+                isSaved ||
+                saveNoteMutation.isPending ||
+                saveLmrMutation.isPending
+              }
+              className="gap-1 sm:gap-1.5 text-xs shrink-0 h-7 px-2 sm:px-2.5 cursor-pointer"
+            >
+              {saveNoteMutation.isPending || saveLmrMutation.isPending ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Save className="w-3.5 h-3.5" />
+              )}
+              <span className="hidden xs:inline">
+                {saveNoteMutation.isPending || saveLmrMutation.isPending
+                  ? "Saving..."
+                  : isSaved
+                  ? "Saved"
+                  : "Save Notes"}
+              </span>
+            </Button>
+          </div>
         )}
       </div>
 
@@ -528,6 +550,8 @@ export function NotesPane({
           </div>
         )}
       </div>
+
+      {guardDialog}
     </div>
   );
 }

@@ -19,6 +19,7 @@ import { SubjectNoteRecord } from "@/lib/store";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyState } from "@/components/common/empty-state";
 import { SubjectWorkspaceSkeleton } from "@/components/common/skeletons";
+import { useUnsavedChangesGuard } from "@/components/common/unsaved-changes-guard";
 import { ProgressBar } from "@/components/common/progress-bar";
 import { MarkdownMathEditor } from "@/components/workspace/markdown-math-editor";
 import { MathPreview } from "@/components/workspace/math-preview";
@@ -88,6 +89,8 @@ export default function SubjectWorkspacePage() {
   const [lmrMarkdown, setLmrMarkdown] = useState("");
   const [isSaved, setIsSaved] = useState(true);
   const [prevSyncKey, setPrevSyncKey] = useState("");
+  const hasUnsavedDraft = !isSaved || !topicSaved;
+  const { confirmAction, guardDialog } = useUnsavedChangesGuard(hasUnsavedDraft);
 
   const activeTopic =
     topicNotes.find((t) => t.id === selectedTopicId) ?? topicNotes[0] ?? null;
@@ -131,6 +134,19 @@ export default function SubjectWorkspacePage() {
       lmrMarkdown,
     });
     setIsSaved(true);
+  };
+
+  const handleCancelContent = () => {
+    if (activeTab === "notes" && activeTopic) {
+      setTopicContent(activeTopic.contentMarkdown || "");
+      setTopicSaved(true);
+      return;
+    }
+    if (subject) {
+      setNotesMarkdown(subject.notesMarkdown || "");
+      setLmrMarkdown(subject.lmrMarkdown || "");
+      setIsSaved(true);
+    }
   };
 
   const openNewTopicModal = () => {
@@ -304,6 +320,18 @@ export default function SubjectWorkspacePage() {
                   <span className="hidden sm:inline">New Topic</span>
                 </Button>
               )}
+              {(activeTab === "notes" && activeTopic ? !topicSaved : !isSaved) && (
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  onClick={handleCancelContent}
+                  disabled={updateSubject.isPending || updateTopicNote.isPending}
+                  className="text-xs text-muted-foreground hover:text-foreground h-7 px-2 cursor-pointer"
+                >
+                  Cancel
+                </Button>
+              )}
               <Button
                 size="xs"
                 variant={
@@ -387,7 +415,11 @@ export default function SubjectWorkspacePage() {
                   return (
                     <div
                       key={topic.id}
-                      onClick={() => setSelectedTopicId(topic.id)}
+                      onClick={() => {
+                        if (topic.id !== activeTopic?.id) {
+                          confirmAction(() => setSelectedTopicId(topic.id));
+                        }
+                      }}
                       className={cn(
                         "flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors shrink-0 group",
                         isSelected
@@ -731,6 +763,8 @@ export default function SubjectWorkspacePage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      {guardDialog}
     </div>
   );
 }

@@ -121,7 +121,7 @@ export function Sidebar() {
 
       <aside
         className={cn(
-          "border-r border-border bg-card md:bg-card/60 flex flex-col justify-between shrink-0 select-none h-screen transition-all duration-300 ease-in-out z-50",
+          "border-r border-border bg-card md:bg-card/60 flex flex-col justify-between shrink-0 select-none h-screen overflow-hidden transition-[width,transform] duration-200 ease-out z-50",
           // Mobile Drawer vs Desktop Collapsible Sidebar
           "fixed inset-y-0 left-0 shadow-2xl md:shadow-none md:static",
           open
@@ -130,10 +130,10 @@ export function Sidebar() {
         )}
       >
         {/* Brand Header */}
-        <div>
+        <div className="min-w-0">
           <div
             className={cn(
-              "h-14 border-b border-border bg-card/70 flex items-center shrink-0 transition-all duration-300",
+              "h-14 border-b border-border bg-card/70 flex items-center shrink-0 overflow-hidden whitespace-nowrap",
               open ? "px-3.5 justify-between" : "px-0 justify-center"
             )}
           >
@@ -189,13 +189,13 @@ export function Sidebar() {
                   handleNavClick();
                   openGlobalSearch();
                 }}
-                className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg border border-border bg-muted/30 hover:bg-muted/60 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg border border-border bg-muted/30 hover:bg-muted/60 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer whitespace-nowrap overflow-hidden"
               >
-                <span className="flex items-center gap-2">
-                  <Search className="w-3.5 h-3.5" />
-                  <span>Quick Search...</span>
+                <span className="flex items-center gap-2 min-w-0">
+                  <Search className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Quick Search...</span>
                 </span>
-                <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-background border border-border">
+                <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-background border border-border shrink-0">
                   Ctrl+K
                 </kbd>
               </button>
@@ -262,7 +262,7 @@ export function Sidebar() {
                   href={item.href}
                   onClick={handleNavClick}
                   className={cn(
-                    "flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer",
+                    "flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap overflow-hidden",
                     isActive
                       ? "bg-primary text-primary-foreground shadow-sm"
                       : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
@@ -279,12 +279,12 @@ export function Sidebar() {
       {/* User / Bottom info with Better Auth */}
       <div
         className={cn(
-          "border-t border-border/80 bg-muted/20 transition-all duration-300",
+          "border-t border-border/80 bg-muted/20 overflow-hidden",
           open ? "p-3" : "p-2"
         )}
       >
         {open ? (
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2 whitespace-nowrap min-w-0">
             <div className="flex items-center gap-2 overflow-hidden">
               <UserAvatar name={userName} email={session?.user?.email || userName} size="sm" />
               <div className="truncate">
@@ -390,16 +390,21 @@ export function Sidebar() {
               <TooltipTrigger
                 render={
                   <Link
-                    href="/profile"
+                    href="/settings"
                     onClick={handleNavClick}
-                    className="text-muted-foreground hover:text-foreground p-1.5 rounded-md hover:bg-muted transition-colors cursor-pointer"
+                    className={cn(
+                      "p-1.5 rounded-md transition-colors cursor-pointer",
+                      pathname === "/settings"
+                        ? "bg-primary/10 text-primary"
+                        : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                    )}
                   />
                 }
               >
                 <Settings className="w-3.5 h-3.5" />
               </TooltipTrigger>
               <TooltipContent side="right" className="text-xs">
-                Settings & Profile
+                Settings
               </TooltipContent>
             </Tooltip>
           </div>

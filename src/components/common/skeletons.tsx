@@ -515,6 +515,10 @@ export function CoursesSkeleton() {
     <div className="flex flex-col h-full bg-background overflow-hidden">
       <PageHeaderSkeleton />
       <div className="flex-1 overflow-auto p-3.5 sm:p-6 max-w-7xl w-full mx-auto space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <Bone className="h-9 w-full sm:w-72 rounded-lg" />
+          <Bone className="h-8 w-44 rounded-lg" />
+        </div>
         <CoursesGridSkeleton />
       </div>
     </div>

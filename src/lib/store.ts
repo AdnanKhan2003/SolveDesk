@@ -1,10 +1,19 @@
+export interface CourseNestedItem {
+  type: "subject" | "topic" | "paper";
+  title: string;
+  href: string;
+}
+
 export interface CourseRecord {
   id: string;
   userId?: string;
+  userName?: string;
+  userEmail?: string;
   title: string;
   category: "course" | "exam";
   description?: string;
   subjectCount?: number;
+  nestedItems?: CourseNestedItem[];
   createdAt: string;
 }
 

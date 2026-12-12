@@ -16,7 +16,8 @@ import {
 } from "lucide-react";
 import { SolveDeskLogo } from "@/components/brand/logo";
 import { useSidebar, SidebarTrigger } from "@/components/ui/sidebar";
-import { useSession, signOut } from "@/lib/auth-client";
+import { useSession } from "@/lib/auth-client";
+import { useSignOutConfirm } from "@/components/auth/sign-out-dialog";
 import { UserAvatar } from "@/components/common/user-avatar";
 import {
   GlobalSearchModal,
@@ -35,7 +36,8 @@ export function Sidebar() {
   const router = useRouter();
   const { open, setOpen, toggleSidebar } = useSidebar();
   const { data: session } = useSession();
-  const [isSigningOut, setIsSigningOut] = useState(false);
+  const { requestSignOut: handleSignOut, isSigningOut, signOutDialog } =
+    useSignOutConfirm();
 
   // Auto-close drawer on route changes on mobile screens
   React.useEffect(() => {
@@ -47,29 +49,6 @@ export function Sidebar() {
   const handleNavClick = () => {
     if (typeof window !== "undefined" && window.innerWidth < 768) {
       setOpen(false);
-    }
-  };
-
-  const handleSignOut = async () => {
-    try {
-      setIsSigningOut(true);
-      await signOut({
-        fetchOptions: {
-          onSuccess: () => {
-            // Hard replace to purge client-side session store, cache, and force clean proxy check
-            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-            window.location.replace("/login");
-          },
-        },
-      });
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.replace("/login");
-    } catch (err) {
-      console.error("Sign out error:", err);
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.replace("/login");
-    } finally {
-      setIsSigningOut(false);
     }
   };
 
@@ -412,6 +391,7 @@ export function Sidebar() {
       </div>
     </aside>
     <GlobalSearchModal />
+    {signOutDialog}
   </>
   );
 }

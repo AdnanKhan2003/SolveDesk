@@ -4,22 +4,27 @@ import { AuthContext } from "@/lib/auth-session";
 import { coursesRepository } from "@/repositories";
 
 export async function getCoursesService(
-  authContext?: AuthContext | null
+  authContext?: AuthContext | null,
+  watcherAll?: boolean
 ): Promise<CourseRecord[]> {
   const isAdmin = authContext?.role === "admin";
   const userId = authContext?.userId;
+  const shouldScopeToSelf = !isAdmin || watcherAll === false;
 
   const rows = await coursesRepository.findCourses(
-    !isAdmin && userId ? userId : undefined
+    shouldScopeToSelf && userId ? userId : undefined
   );
 
-  return rows.map(({ course: c, subjectCount }) => ({
+  return rows.map(({ course: c, subjectCount, userName, userEmail, nestedItems }) => ({
     id: c.id,
     userId: c.userId || undefined,
+    userName: userName || undefined,
+    userEmail: userEmail || undefined,
     title: c.title,
     category: (c.category as "course" | "exam") || "exam",
     description: c.description || "",
     subjectCount,
+    nestedItems,
     createdAt: c.createdAt.toISOString(),
   }));
 }
@@ -31,8 +36,9 @@ export async function getCourseByIdService(
   const isAdmin = authContext?.role === "admin";
   const userId = authContext?.userId;
 
-  const c = await coursesRepository.findById(courseId);
-  if (!c) return null;
+  const row = await coursesRepository.findByIdWithOwner(courseId);
+  if (!row) return null;
+  const { course: c, userName, userEmail } = row;
 
   if (!isAdmin && userId && c.userId && c.userId !== userId) {
     return null;
@@ -41,6 +47,8 @@ export async function getCourseByIdService(
   return {
     id: c.id,
     userId: c.userId || undefined,
+    userName: userName || undefined,
+    userEmail: userEmail || undefined,
     title: c.title,
     category: (c.category as "course" | "exam") || "exam",
     description: c.description || "",

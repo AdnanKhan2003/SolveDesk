@@ -19,7 +19,10 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
   }
 
   const authContext = await getAuthSession(request);
-  const courses = await getCoursesService(authContext);
+  const watcherParam = request.nextUrl.searchParams.get("watcherAll");
+  const watcherAll =
+    watcherParam === "false" ? false : watcherParam === "true" ? true : undefined;
+  const courses = await getCoursesService(authContext, watcherAll);
   return apiResponse(courses, {
     status: OK,
     message: "Courses retrieved successfully",

@@ -11,8 +11,12 @@ import {
   ArrowRight,
   Loader2,
   Award,
+  Eye,
+  User as UserIcon,
+  Search,
 } from "lucide-react";
 import { CourseRecord } from "@/lib/store";
+import { useSession } from "@/lib/auth-client";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyState } from "@/components/common/empty-state";
 import { CoursesGridSkeleton } from "@/components/common/skeletons";
@@ -34,7 +38,52 @@ import {
 import { cn } from "@/lib/utils";
 
 export default function CoursesPage() {
-  const { data: courses = [], isLoading } = useCoursesQuery();
+  const { data: session } = useSession();
+  const userAny = session?.user as Record<string, unknown> | undefined;
+  const isAdmin = (userAny?.role as string) === "admin";
+  const [watcherMode, setWatcherMode] = useState(true);
+  const [selectedUserFilter, setSelectedUserFilter] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<"all" | "course" | "exam">("all");
+
+  const { data: courses = [], isLoading } = useCoursesQuery({
+    watcherAll: isAdmin ? watcherMode : undefined,
+  });
+
+  const uniqueOwners = Array.from(
+    new Map(
+      courses
+        .filter((c) => c.userId)
+        .map((c) => [
+          c.userId!,
+          { id: c.userId!, label: c.userName || c.userEmail || c.userId! },
+        ])
+    ).values()
+  );
+
+  const visibleCourses = courses.filter((c) => {
+    if (isAdmin && watcherMode && selectedUserFilter !== "all" && c.userId !== selectedUserFilter) {
+      return false;
+    }
+    if (categoryFilter !== "all" && c.category !== categoryFilter) {
+      return false;
+    }
+    const q = searchQuery.trim().toLowerCase();
+    if (q) {
+      const matchesTitle = c.title.toLowerCase().includes(q);
+      const matchesDesc = (c.description || "").toLowerCase().includes(q);
+      const matchesOwner =
+        (c.userName || "").toLowerCase().includes(q) ||
+        (c.userEmail || "").toLowerCase().includes(q);
+      const matchesNested = (c.nestedItems || []).some((item) =>
+        item.title.toLowerCase().includes(q)
+      );
+      if (!matchesTitle && !matchesDesc && !matchesOwner && !matchesNested) {
+        return false;
+      }
+    }
+    return true;
+  });
   const createCourse = useCreateCourseMutation();
   const updateCourse = useUpdateCourseByIdMutation();
   const deleteCourse = useDeleteCourseMutation();
@@ -103,11 +152,11 @@ export default function CoursesPage() {
           { label: "Dashboard", href: "/dashboard" },
           { label: "Courses & Exams" },
         ]}
-        badge={`${courses.length}`}
+        badge={isAdmin && watcherMode ? "Watcher Active" : `${visibleCourses.length}`}
       />
 
       <div className="flex-1 overflow-auto p-3.5 sm:p-6 max-w-7xl w-full mx-auto space-y-5">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 className="text-base sm:text-lg font-bold text-foreground tracking-tight">
               Courses &amp; Exam Tracks
@@ -116,16 +165,104 @@ export default function CoursesPage() {
               Organize subjects, notes, formulas, and exam papers under each course or exam.
             </p>
           </div>
-          <Button
-            size="xs"
-            onClick={openCreateModal}
-            className="gap-1.5 text-xs font-semibold h-8 px-3 cursor-pointer shrink-0"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Add Course / Exam</span>
-            <span className="sm:hidden">Add</span>
-          </Button>
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
+            {isAdmin && watcherMode && uniqueOwners.length > 0 && (
+              <select
+                value={selectedUserFilter}
+                onChange={(e) => setSelectedUserFilter(e.target.value)}
+                aria-label="Filter courses by student"
+                className="h-8 rounded-lg border border-border bg-card px-2.5 text-xs text-foreground outline-none focus:border-primary"
+              >
+                <option value="all">All Students ({uniqueOwners.length})</option>
+                {uniqueOwners.map((owner) => (
+                  <option key={owner.id} value={owner.id}>
+                    {owner.label}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {isAdmin && (
+              <div className="flex items-center gap-1 bg-muted/40 p-1 rounded-lg border border-border">
+                <button
+                  type="button"
+                  onClick={() => setWatcherMode(false)}
+                  className={cn(
+                    "px-2.5 py-1 text-xs rounded-md font-medium transition-all cursor-pointer",
+                    !watcherMode
+                      ? "bg-background text-foreground shadow-xs font-semibold"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  My Workspace
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWatcherMode(true)}
+                  className={cn(
+                    "px-2.5 py-1 text-xs rounded-md font-medium transition-all cursor-pointer flex items-center gap-1.5",
+                    watcherMode
+                      ? "bg-primary text-primary-foreground shadow-xs font-semibold"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>All Students</span>
+                </button>
+              </div>
+            )}
+
+            <Button
+              size="xs"
+              onClick={openCreateModal}
+              className="gap-1.5 text-xs font-semibold h-8 px-3 cursor-pointer shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Add Course / Exam</span>
+              <span className="sm:hidden">Add</span>
+            </Button>
+          </div>
         </div>
+
+        {/* Search & Category Filter Row */}
+        {courses.length > 0 && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="relative w-full sm:w-72">
+              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search courses, subjects, topics, or papers..."
+                className="pl-8 h-9 text-xs bg-card"
+              />
+            </div>
+
+            <div className="flex items-center gap-1 bg-muted/40 p-1 rounded-lg border border-border w-fit">
+              {(
+                [
+                  { id: "all", label: "All" },
+                  { id: "course", label: "Courses" },
+                  { id: "exam", label: "Exams" },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setCategoryFilter(tab.id)}
+                  className={cn(
+                    "px-3 py-1 text-xs rounded-md font-medium transition-all cursor-pointer",
+                    categoryFilter === tab.id
+                      ? "bg-background text-foreground shadow-xs font-semibold"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {isLoading ? (
           <CoursesGridSkeleton />
         ) : courses.length === 0 ? (
@@ -144,9 +281,29 @@ export default function CoursesPage() {
               </Button>
             }
           />
+        ) : visibleCourses.length === 0 ? (
+          <EmptyState
+            icon={Search}
+            title="No matching courses or exams"
+            description="Try clearing your search or switching category filters."
+            action={
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setSearchQuery("");
+                  setCategoryFilter("all");
+                  setSelectedUserFilter("all");
+                }}
+                className="text-xs cursor-pointer"
+              >
+                Reset Filters
+              </Button>
+            }
+          />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {courses.map((course) => (
+            {visibleCourses.map((course) => (
               <div
                 key={course.id}
                 className="rounded-xl border border-border bg-card p-4 sm:p-5 shadow-xs hover:border-primary/40 transition-all flex flex-col justify-between gap-4 group"
@@ -168,12 +325,26 @@ export default function CoursesPage() {
                         >
                           {course.title}
                         </Link>
-                        <Badge
-                          variant="outline"
-                          className="text-[10px] font-mono uppercase mt-0.5 h-4 px-1.5"
-                        >
-                          {course.category}
-                        </Badge>
+                        <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] font-mono uppercase h-4 px-1.5"
+                          >
+                            {course.category}
+                          </Badge>
+                          {isAdmin && watcherMode && (course.userName || course.userEmail) && (
+                            <Badge
+                              variant="secondary"
+                              className="text-[10px] h-4 px-1.5 gap-1 font-normal"
+                              title={course.userEmail}
+                            >
+                              <UserIcon className="w-2.5 h-2.5 shrink-0" />
+                              <span className="truncate max-w-[110px]">
+                                {course.userName || course.userEmail}
+                              </span>
+                            </Badge>
+                          )}
+                        </div>
                       </div>
                     </div>
 
@@ -204,6 +375,30 @@ export default function CoursesPage() {
                       {course.description}
                     </p>
                   )}
+
+                  {searchQuery.trim() && (course.nestedItems || []).length > 0 && (() => {
+                    const q = searchQuery.trim().toLowerCase();
+                    const matched = (course.nestedItems || [])
+                      .filter((item) => item.title.toLowerCase().includes(q))
+                      .slice(0, 4);
+                    if (matched.length === 0) return null;
+                    return (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {matched.map((item, idx) => (
+                          <Link
+                            key={`${item.href}-${idx}`}
+                            href={item.href}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-primary/25 bg-primary/5 hover:bg-primary/10 text-[10px] text-foreground transition-colors max-w-full"
+                          >
+                            <span className="uppercase font-mono text-[9px] text-primary font-semibold shrink-0">
+                              {item.type}
+                            </span>
+                            <span className="truncate">{item.title}</span>
+                          </Link>
+                        ))}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <div className="flex items-center justify-between pt-3 border-t border-border/60">

@@ -30,7 +30,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { useSession, signOut } from "@/lib/auth-client";
+import { useSession } from "@/lib/auth-client";
+import { useSignOutConfirm } from "@/components/auth/sign-out-dialog";
 import { cn } from "@/lib/utils";
 
 const TIMER_PRESETS = [15, 30, 45, 60, 90, 180] as const;
@@ -47,7 +48,8 @@ export default function SettingsPage() {
   );
   const [cacheCleared, setCacheCleared] = useState(false);
   const [prefsSaved, setPrefsSaved] = useState(false);
-  const [isSigningOut, setIsSigningOut] = useState(false);
+  const { requestSignOut: handleSignOut, isSigningOut, signOutDialog } =
+    useSignOutConfirm();
 
   useEffect(() => {
     setMounted(true);
@@ -92,25 +94,6 @@ export default function SettingsPage() {
     queryClient.clear();
     setCacheCleared(true);
     setTimeout(() => setCacheCleared(false), 2500);
-  };
-
-  const handleSignOut = async () => {
-    try {
-      setIsSigningOut(true);
-      await signOut({
-        fetchOptions: {
-          onSuccess: () => {
-            window.location.replace("/login");
-          },
-        },
-      });
-      window.location.replace("/login");
-    } catch (err) {
-      console.error("Sign out error:", err);
-      window.location.replace("/login");
-    } finally {
-      setIsSigningOut(false);
-    }
   };
 
   if (isPending) {
@@ -426,6 +409,8 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
       </div>
+
+      {signOutDialog}
     </div>
   );
 }

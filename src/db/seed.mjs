@@ -13,7 +13,7 @@ if (!process.env.DATABASE_URL) {
 const sql = postgres(process.env.DATABASE_URL, { max: 1 });
 
 function buildSeedData(userId) {
-  const prefix = `seed-${userId.slice(0, 8)}`;
+  const prefix = `seed-${userId.replace(/[^a-zA-Z0-9]/g, "").slice(-10)}`;
 
   const coursesData = [
     {
@@ -646,30 +646,52 @@ async function ensureSchema() {
   `);
 }
 
+async function ensureDefaultUsers() {
+  const defaultPassword = "password123";
+  const hashed = await hashPassword(defaultPassword);
+
+  const seedAccounts = [
+    {
+      id: "seed-user-adnan",
+      name: "Adnan",
+      email: "adnan@solvedesk.app",
+      role: "user",
+      targetExam: "GATE CSE 2026",
+      targetScore: "Top 100 Rank / 85+ Marks",
+    },
+    {
+      id: "seed-user-admin",
+      name: "Admin Watcher",
+      email: "admin@solvedesk.app",
+      role: "admin",
+      targetExam: "SolveDesk Superuser",
+      targetScore: "All Student Workspaces",
+    },
+  ];
+
+  for (const acc of seedAccounts) {
+    const existing = await sql`SELECT id FROM "user" WHERE email = ${acc.email} LIMIT 1`;
+    if (existing.length === 0) {
+      await sql`
+        INSERT INTO "user" (id, name, email, email_verified, role, target_exam, target_score)
+        VALUES (${acc.id}, ${acc.name}, ${acc.email}, TRUE, ${acc.role}, ${acc.targetExam}, ${acc.targetScore})
+        ON CONFLICT (id) DO NOTHING
+      `;
+
+      await sql`
+        INSERT INTO account (id, account_id, provider_id, user_id, password)
+        VALUES (${`${acc.id}-cred`}, ${acc.id}, 'credential', ${acc.id}, ${hashed})
+        ON CONFLICT (id) DO NOTHING
+      `;
+      console.log(`👤 Created ${acc.role} user: ${acc.email} (password: ${defaultPassword})`);
+    }
+  }
+}
+
 async function main() {
   await ensureSchema();
-  let users = await sql`SELECT id, name, email FROM "user"`;
-  if (users.length === 0) {
-    const demoUserId = "seed-user-adnan";
-    const demoEmail = "adnan@solvedesk.app";
-    const demoPassword = "password123";
-    const hashed = await hashPassword(demoPassword);
-
-    await sql`
-      INSERT INTO "user" (id, name, email, email_verified, role, target_exam, target_score)
-      VALUES (${demoUserId}, 'Adnan', ${demoEmail}, TRUE, 'user', 'GATE CSE 2026', 'Top 100 Rank / 85+ Marks')
-      ON CONFLICT (id) DO NOTHING
-    `;
-
-    await sql`
-      INSERT INTO account (id, account_id, provider_id, user_id, password)
-      VALUES (${`${demoUserId}-cred`}, ${demoUserId}, 'credential', ${demoUserId}, ${hashed})
-      ON CONFLICT (id) DO NOTHING
-    `;
-
-    console.log(`👤 Created default user: ${demoEmail} (password: ${demoPassword})`);
-    users = await sql`SELECT id, name, email FROM "user"`;
-  }
+  await ensureDefaultUsers();
+  const users = await sql`SELECT id, name, email FROM "user"`;
 
   console.log(`Found ${users.length} user(s). Seeding academic hierarchy & PYQs...`);
 

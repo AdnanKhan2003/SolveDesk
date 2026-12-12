@@ -19,6 +19,18 @@ export const metadata: Metadata = {
       { url: "/icon.svg", type: "image/svg+xml" },
     ],
   },
+  openGraph: {
+    title: "SolveDesk | Intelligent PYQ & Revision Workspace",
+    description:
+      "Organize courses and subjects, snip PDF questions, write LaTeX solutions, and build last-minute revision sheets.",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "SolveDesk | Intelligent PYQ & Revision Workspace",
+    description:
+      "Organize courses and subjects, snip PDF questions, write LaTeX solutions, and build last-minute revision sheets.",
+  },
 };
 
 export default function RootLayout({

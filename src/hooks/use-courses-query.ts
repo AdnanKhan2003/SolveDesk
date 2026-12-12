@@ -3,11 +3,17 @@ import { apiClient, ApiResponseEnvelope } from "@/lib/axios";
 import { CourseRecord } from "@/lib/store";
 import { CreateCourseInput, UpdateCourseInput } from "@/lib/validations/course";
 
-export function useCoursesQuery() {
+export function useCoursesQuery(filters?: { watcherAll?: boolean }) {
   return useQuery<CourseRecord[]>({
-    queryKey: ["courses"],
+    queryKey: ["courses", filters?.watcherAll ?? "default"],
     queryFn: async () => {
-      const res = await apiClient.get<unknown, ApiResponseEnvelope<CourseRecord[]>>("/courses");
+      const params =
+        filters?.watcherAll !== undefined
+          ? { watcherAll: String(filters.watcherAll) }
+          : undefined;
+      const res = await apiClient.get<unknown, ApiResponseEnvelope<CourseRecord[]>>("/courses", {
+        params,
+      });
       return res.data || [];
     },
   });

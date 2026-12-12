@@ -25,7 +25,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { useSession, signOut } from "@/lib/auth-client";
+import { useSession } from "@/lib/auth-client";
+import { useSignOutConfirm } from "@/components/auth/sign-out-dialog";
 import { PageHeader } from "@/components/common/page-header";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { ProfileSkeleton } from "@/components/common/skeletons";
@@ -67,30 +68,8 @@ export default function ProfilePage() {
   const [isSaving, setIsSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [isSigningOut, setIsSigningOut] = useState(false);
-
-  const handleSignOut = async () => {
-    try {
-      setIsSigningOut(true);
-      await signOut({
-        fetchOptions: {
-          onSuccess: () => {
-            // Hard replace to purge client-side session store, cache, and force clean proxy check
-            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-            window.location.replace("/login");
-          },
-        },
-      });
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.replace("/login");
-    } catch (err) {
-      console.error("Sign out error:", err);
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.replace("/login");
-    } finally {
-      setIsSigningOut(false);
-    }
-  };
+  const { requestSignOut: handleSignOut, isSigningOut, signOutDialog } =
+    useSignOutConfirm();
 
   useEffect(() => {
     if (session?.user) {
@@ -475,6 +454,8 @@ export default function ProfilePage() {
           </div>
         </form>
       </div>
+
+      {signOutDialog}
     </div>
   );
 }

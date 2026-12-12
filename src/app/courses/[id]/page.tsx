@@ -27,6 +27,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useCourseQuery } from "@/hooks/use-courses-query";
+import { useSession } from "@/lib/auth-client";
 import {
   useSubjectsQuery,
   useCreateSubjectMutation,
@@ -38,6 +39,10 @@ export default function CourseSubjectsPage() {
   const params = useParams<{ id: string }>();
   const courseId = params?.id || "";
 
+  const { data: session } = useSession();
+  const isAdmin =
+    ((session?.user as Record<string, unknown> | undefined)?.role as string) ===
+    "admin";
   const { data: course } = useCourseQuery(courseId);
   const { data: subjects = [], isLoading } = useSubjectsQuery(courseId);
   const createSubject = useCreateSubjectMutation();
@@ -108,9 +113,16 @@ export default function CourseSubjectsPage() {
       <div className="flex-1 overflow-auto p-3.5 sm:p-6 max-w-7xl w-full mx-auto space-y-5">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-base sm:text-lg font-bold text-foreground tracking-tight truncate">
-              {course?.title || "Subjects"}
-            </h1>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-base sm:text-lg font-bold text-foreground tracking-tight truncate">
+                {course?.title || "Subjects"}
+              </h1>
+              {isAdmin && (course?.userName || course?.userEmail) && (
+                <Badge variant="secondary" className="text-[10px] font-mono h-5 px-2">
+                  Owner: {course.userName || course.userEmail}
+                </Badge>
+              )}
+            </div>
             <p className="text-xs text-muted-foreground truncate">
               {course?.description || "Select a subject to open Notes, LMR, Formulas, and Exam Preparation."}
             </p>

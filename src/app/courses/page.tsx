@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import {
   GraduationCap,
   BookOpen,
@@ -26,6 +27,8 @@ import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -92,6 +95,7 @@ export default function CoursesPage() {
 
   const [open, setOpen] = useState(false);
   const [editingCourse, setEditingCourse] = useState<CourseRecord | null>(null);
+  const [courseToDelete, setCourseToDelete] = useState<CourseRecord | null>(null);
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<"course" | "exam">("exam");
   const [description, setDescription] = useState("");
@@ -129,21 +133,23 @@ export default function CoursesPage() {
             description: description.trim(),
           },
         });
+        toast.success(`Updated "${title.trim()}"`);
       } else {
         await createCourse.mutateAsync({
           title: title.trim(),
           category,
           description: description.trim(),
         });
+        toast.success(`Created "${title.trim()}"`);
       }
       setTitle("");
       setDescription("");
       setEditingCourse(null);
       setOpen(false);
     } catch (err) {
-      setFormError(
-        err instanceof Error ? err.message : "Failed to save course"
-      );
+      const msg = err instanceof Error ? err.message : "Failed to save course";
+      setFormError(msg);
+      toast.error(msg);
     }
   };
 
@@ -154,7 +160,7 @@ export default function CoursesPage() {
         badge={isAdmin && watcherMode ? "Watcher Active" : `${visibleCourses.length}`}
       />
 
-      <div className="flex-1 overflow-auto p-3.5 sm:p-6 max-w-7xl w-full mx-auto space-y-5">
+      <div className="flex-1 overflow-auto px-3 sm:px-4 py-4 sm:py-6 w-full space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 className="text-base sm:text-lg font-bold text-foreground tracking-tight">
@@ -360,7 +366,7 @@ export default function CoursesPage() {
                       <Button
                         variant="ghost"
                         size="icon-xs"
-                        onClick={() => deleteCourse.mutate(course.id)}
+                        onClick={() => setCourseToDelete(course)}
                         className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer"
                         title="Delete course"
                       >
@@ -509,6 +515,61 @@ export default function CoursesPage() {
               </Button>
             </div>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Course Confirmation Dialog */}
+      <Dialog
+        open={courseToDelete !== null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen && !deleteCourse.isPending) setCourseToDelete(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md bg-card">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-foreground">
+              Delete &ldquo;{courseToDelete?.title}&rdquo;?
+            </DialogTitle>
+            <DialogDescription className="text-xs leading-relaxed">
+              This will permanently delete this{" "}
+              {courseToDelete?.category === "course" ? "course" : "exam"} along
+              with all its subjects, unit/sub-topic notes, formulas, and linked
+              question papers. This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={deleteCourse.isPending}
+              onClick={() => setCourseToDelete(null)}
+              className="text-xs cursor-pointer"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={deleteCourse.isPending}
+              onClick={async () => {
+                if (!courseToDelete) return;
+                try {
+                  await deleteCourse.mutateAsync(courseToDelete.id);
+                  toast.success(`Deleted "${courseToDelete.title}"`);
+                  setCourseToDelete(null);
+                } catch (err) {
+                  toast.error(
+                    err instanceof Error ? err.message : "Failed to delete course"
+                  );
+                }
+              }}
+              className="text-xs font-semibold cursor-pointer"
+            >
+              {deleteCourse.isPending ? "Deleting..." : "Delete Permanently"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

@@ -3,6 +3,15 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { toast } from "sonner";
+import { Download, FileCode2, FileJson } from "lucide-react";
+import { exportSubjectBackup } from "@/lib/export-backup";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   FileText,
   Bookmark,
@@ -127,19 +136,27 @@ export default function SubjectWorkspacePage() {
   }
 
   const handleSaveContent = async () => {
-    if (activeTab === "notes" && activeTopic) {
-      await updateTopicNote.mutateAsync({
-        noteId: activeTopic.id,
-        data: { contentMarkdown: topicContent },
+    try {
+      if (activeTab === "notes" && activeTopic) {
+        await updateTopicNote.mutateAsync({
+          noteId: activeTopic.id,
+          data: { contentMarkdown: topicContent },
+        });
+        setTopicSaved(true);
+        toast.success(`Saved "${activeTopic.title}"`);
+        return;
+      }
+      await updateSubject.mutateAsync({
+        notesMarkdown,
+        lmrMarkdown,
       });
-      setTopicSaved(true);
-      return;
+      setIsSaved(true);
+      toast.success(
+        activeTab === "lmr" ? "Last Minute Notes saved" : "Subject notes saved"
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to save notes");
     }
-    await updateSubject.mutateAsync({
-      notesMarkdown,
-      lmrMarkdown,
-    });
-    setIsSaved(true);
   };
 
   const handleCancelContent = () => {
@@ -191,40 +208,55 @@ export default function SubjectWorkspacePage() {
     e.preventDefault();
     if (!newTopicTitle.trim()) return;
     const unit = newUnitName.trim() || "General";
-    if (editingTopic) {
-      await updateTopicNote.mutateAsync({
-        noteId: editingTopic.id,
-        data: { unitName: unit, title: newTopicTitle.trim() },
-      });
-    } else {
-      const created = await createTopicNote.mutateAsync({
-        unitName: unit,
-        title: newTopicTitle.trim(),
-        contentMarkdown: "",
-      });
-      if (created) {
-        setSelectedTopicId(created.id);
-        setCollapsedUnits((prev) => ({ ...prev, [unit]: false }));
+    try {
+      if (editingTopic) {
+        await updateTopicNote.mutateAsync({
+          noteId: editingTopic.id,
+          data: { unitName: unit, title: newTopicTitle.trim() },
+        });
+        toast.success(`Updated "${newTopicTitle.trim()}"`);
+      } else {
+        const created = await createTopicNote.mutateAsync({
+          unitName: unit,
+          title: newTopicTitle.trim(),
+          contentMarkdown: "",
+        });
+        if (created) {
+          setSelectedTopicId(created.id);
+          setCollapsedUnits((prev) => ({ ...prev, [unit]: false }));
+        }
+        toast.success(`Created "${newTopicTitle.trim()}" in ${unit}`);
       }
+      setNewTopicTitle("");
+      setEditingTopic(null);
+      setTopicModalOpen(false);
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to save sub-topic"
+      );
     }
-    setNewTopicTitle("");
-    setEditingTopic(null);
-    setTopicModalOpen(false);
   };
 
   const handleAddFormula = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formulaTitle.trim() || !latexFormula.trim()) return;
-    await saveFormula.mutateAsync({
-      subjectId,
-      title: formulaTitle.trim(),
-      latexFormula: latexFormula.trim(),
-      description: formulaDesc.trim(),
-    });
-    setFormulaTitle("");
-    setLatexFormula("");
-    setFormulaDesc("");
-    setFormulaOpen(false);
+    try {
+      await saveFormula.mutateAsync({
+        subjectId,
+        title: formulaTitle.trim(),
+        latexFormula: latexFormula.trim(),
+        description: formulaDesc.trim(),
+      });
+      toast.success(`Added formula "${formulaTitle.trim()}"`);
+      setFormulaTitle("");
+      setLatexFormula("");
+      setFormulaDesc("");
+      setFormulaOpen(false);
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to save formula"
+      );
+    }
   };
 
   if (isLoading) {
@@ -327,6 +359,67 @@ export default function SubjectWorkspacePage() {
 
         {/* Contextual Page Actions */}
         <div className="flex items-center gap-1.5 shrink-0">
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  size="xs"
+                  variant="outline"
+                  className="gap-1 text-xs h-7 px-2 cursor-pointer"
+                  title="Export Subject Backup (.md / .json)"
+                />
+              }
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Export</span>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuItem
+                className="cursor-pointer text-xs"
+                onClick={() => {
+                  const filename = exportSubjectBackup(
+                    {
+                      subjectName: subject.name,
+                      subjectCode: subject.code,
+                      courseTitle: course?.title,
+                      notesMarkdown,
+                      lmrMarkdown,
+                      topicNotes,
+                      formulas,
+                      papers,
+                    },
+                    "md"
+                  );
+                  toast.success(`Exported ${filename}`);
+                }}
+              >
+                <FileCode2 className="w-3.5 h-3.5" />
+                <span>Markdown (.md)</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="cursor-pointer text-xs"
+                onClick={() => {
+                  const filename = exportSubjectBackup(
+                    {
+                      subjectName: subject.name,
+                      subjectCode: subject.code,
+                      courseTitle: course?.title,
+                      notesMarkdown,
+                      lmrMarkdown,
+                      topicNotes,
+                      formulas,
+                      papers,
+                    },
+                    "json"
+                  );
+                  toast.success(`Exported ${filename}`);
+                }}
+              >
+                <FileJson className="w-3.5 h-3.5" />
+                <span>JSON Backup (.json)</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <SubjectRevisionModal
             subjectName={subject.name}
             subjectCode={subject.code}
@@ -520,11 +613,20 @@ export default function SubjectWorkspacePage() {
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={(e) => {
+                                      onClick={async (e) => {
                                         e.stopPropagation();
-                                        deleteTopicNote.mutate(topic.id);
-                                        if (selectedTopicId === topic.id) {
-                                          setSelectedTopicId(null);
+                                        try {
+                                          await deleteTopicNote.mutateAsync(topic.id);
+                                          if (selectedTopicId === topic.id) {
+                                            setSelectedTopicId(null);
+                                          }
+                                          toast.success(`Deleted "${topic.title}"`);
+                                        } catch (err) {
+                                          toast.error(
+                                            err instanceof Error
+                                              ? err.message
+                                              : "Failed to delete sub-topic"
+                                          );
                                         }
                                       }}
                                       className={cn(
@@ -590,7 +692,7 @@ export default function SubjectWorkspacePage() {
         )}
 
         {activeTab === "formulas" && (
-          <div className="h-full overflow-auto p-3.5 sm:p-6 max-w-6xl mx-auto">
+          <div className="h-full overflow-auto px-3 sm:px-4 py-4 sm:py-6 max-w-6xl w-full">
             {formulasLoading ? (
               <div className="flex justify-center py-16">
                 <Loader2 className="w-6 h-6 animate-spin text-primary" />
@@ -635,7 +737,18 @@ export default function SubjectWorkspacePage() {
                       <Button
                         variant="ghost"
                         size="icon-xs"
-                        onClick={() => deleteFormula.mutate(f.id)}
+                        onClick={async () => {
+                          try {
+                            await deleteFormula.mutateAsync(f.id);
+                            toast.success(`Deleted formula "${f.title}"`);
+                          } catch (err) {
+                            toast.error(
+                              err instanceof Error
+                                ? err.message
+                                : "Failed to delete formula"
+                            );
+                          }
+                        }}
                         className="h-7 w-7 text-muted-foreground hover:text-destructive shrink-0 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -659,7 +772,7 @@ export default function SubjectWorkspacePage() {
         )}
 
         {activeTab === "exam-prep" && (
-          <div className="h-full overflow-auto p-3.5 sm:p-6 max-w-6xl mx-auto">
+          <div className="h-full overflow-auto px-3 sm:px-4 py-4 sm:py-6 max-w-6xl w-full">
             {papersLoading ? (
               <div className="flex justify-center py-16">
                 <Loader2 className="w-6 h-6 animate-spin text-primary" />

@@ -138,7 +138,7 @@ export const papers = pgTable(
     id: text("id").primaryKey(),
     userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
     subjectId: text("subject_id").references(() => subjects.id, {
-      onDelete: "set null",
+      onDelete: "cascade",
     }),
     title: varchar("title", { length: 255 }).notNull(),
     examYear: varchar("exam_year", { length: 80 }).notNull(), // e.g. "GATE 2024", "JEE Advanced 2023"

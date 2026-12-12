@@ -51,53 +51,7 @@ export async function getPapersService(
       criteria = { subjectId: filters.subjectId };
     }
 
-    let rows = await papersRepository.findPapers(criteria);
-
-    // 2. Auto-seed starter exam papers only if the user truly has 0 papers
-    if (rows.length === 0 && userId && !filters?.subjectId) {
-      const count = await papersRepository.countByUserId(userId);
-      if (count === 0) {
-        for (const def of defaultPapers) {
-          const personalId = `${def.id}-${userId.slice(-6)}`;
-          await papersRepository.insertIfNotExist({
-            id: personalId,
-            userId: userId,
-            title: def.title,
-            examYear: def.examYear,
-            subject: def.subject,
-            totalQuestions: def.totalQuestions,
-            pdfUrl: def.pdfUrl,
-          });
-
-          if (def.id === "paper-gate-2024") {
-            for (const q of defaultQuestions) {
-              const personalQId = `${q.id}-${userId.slice(-6)}`;
-              await questionsRepository.insertIfNotExist({
-                id: personalQId,
-                paperId: personalId,
-                questionNumber: q.questionNumber,
-                pageNumber: q.pageNumber,
-                promptText: q.promptText,
-                status: q.status,
-                snipCoords: q.snipCoords,
-              });
-
-              const note = defaultNotes[q.id];
-              if (note) {
-                await notesRepository.insertIfNotExist({
-                  id: `note-${personalQId}`,
-                  questionId: personalQId,
-                  paperId: personalId,
-                  solutionMarkdown: note.solutionMarkdown,
-                  lmrMarkdown: note.lmrMarkdown,
-                });
-              }
-            }
-          }
-        }
-        rows = await papersRepository.findPapers(criteria);
-      }
-    }
+    const rows = await papersRepository.findPapers(criteria);
 
     if (rows && rows.length > 0) {
       papers = rows.map(({ paper: p, userName, userEmail }) => ({

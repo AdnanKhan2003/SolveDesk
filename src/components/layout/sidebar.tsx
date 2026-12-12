@@ -28,6 +28,13 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 
@@ -84,6 +91,11 @@ export function Sidebar() {
       label: "Profile",
       href: "/profile",
       icon: User,
+    },
+    {
+      label: "Settings",
+      href: "/settings",
+      icon: Settings,
     },
   ];
 
@@ -308,84 +320,72 @@ export function Sidebar() {
                   <LogIn className="w-3.5 h-3.5" />
                 </Link>
               )}
-              <Link
-                href="/settings"
-                onClick={handleNavClick}
-                className={cn(
-                  "p-1.5 rounded-md transition-colors cursor-pointer",
-                  pathname === "/settings"
-                    ? "bg-primary/10 text-primary"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted"
-                )}
-                title="Settings"
-              >
-                <Settings className="w-3.5 h-3.5" />
-              </Link>
             </div>
           </div>
         ) : (
-          <div className="flex flex-col items-center gap-2">
-            <Tooltip>
-              <TooltipTrigger
+          <div className="flex flex-col items-center">
+            <DropdownMenu>
+              <DropdownMenuTrigger
                 render={
-                  <Link
-                    href={isAuthenticated ? "/profile" : "/login"}
-                    onClick={handleNavClick}
-                    className="hover:scale-105 transition-transform cursor-pointer"
+                  <button
+                    type="button"
+                    title={`${userName} (${userSubtitle})`}
+                    aria-label="Account menu"
+                    className="rounded-full hover:scale-105 transition-transform cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   />
                 }
               >
-                <UserAvatar name={userName} email={userSubtitle} size="md" />
-              </TooltipTrigger>
-              <TooltipContent side="right" className="text-xs">
-                {userName} ({userSubtitle})
-              </TooltipContent>
-            </Tooltip>
-            {isAuthenticated && (
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      onClick={handleSignOut}
-                      disabled={isSigningOut}
-                      className="text-muted-foreground hover:text-destructive p-1.5 rounded-md hover:bg-muted transition-colors cursor-pointer"
-                    />
-                  }
-                >
-                  {isSigningOut ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <LogOut className="w-3.5 h-3.5" />
-                  )}
-                </TooltipTrigger>
-                <TooltipContent side="right" className="text-xs">
-                  {isSigningOut ? "Signing out..." : "Sign Out"}
-                </TooltipContent>
-              </Tooltip>
-            )}
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Link
-                    href="/settings"
-                    onClick={handleNavClick}
-                    className={cn(
-                      "p-1.5 rounded-md transition-colors cursor-pointer",
-                      pathname === "/settings"
-                        ? "bg-primary/10 text-primary"
-                        : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                <UserAvatar
+                  name={userName}
+                  email={session?.user?.email || userName}
+                  size="md"
+                />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="right" align="end" sideOffset={8} className="w-52">
+                <div className="px-2 py-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-semibold text-foreground truncate">
+                      {userName}
+                    </span>
+                    {isAdmin && (
+                      <span className="px-1 py-0.5 bg-amber-500/20 text-amber-600 dark:text-amber-400 font-mono text-[9px] rounded font-bold uppercase shrink-0">
+                        ADMIN
+                      </span>
                     )}
-                  />
-                }
-              >
-                <Settings className="w-3.5 h-3.5" />
-              </TooltipTrigger>
-              <TooltipContent side="right" className="text-xs">
-                Settings
-              </TooltipContent>
-            </Tooltip>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground truncate">
+                    {userSubtitle}
+                  </p>
+                </div>
+                <DropdownMenuSeparator />
+                {isAuthenticated ? (
+                  <DropdownMenuItem
+                    variant="destructive"
+                    disabled={isSigningOut}
+                    onClick={handleSignOut}
+                    className="cursor-pointer text-xs"
+                  >
+                    {isSigningOut ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <LogOut className="w-3.5 h-3.5" />
+                    )}
+                    <span>{isSigningOut ? "Signing out..." : "Sign Out"}</span>
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem
+                    onClick={() => {
+                      handleNavClick();
+                      router.push("/login");
+                    }}
+                    className="cursor-pointer text-xs"
+                  >
+                    <LogIn className="w-3.5 h-3.5" />
+                    <span>Sign In</span>
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         )}
       </div>

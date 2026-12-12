@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { toast } from "sonner";
 import {
   FileText,
   Bookmark,
@@ -145,8 +146,10 @@ export function NotesPane({
         }),
       ]);
       setIsSaved(true);
+      toast.success("Notes saved");
     } catch (err) {
       console.error("Failed to save notes:", err);
+      toast.error("Failed to save notes");
     }
   };
 
@@ -167,16 +170,20 @@ export function NotesPane({
       setFormulaTitle("");
       setLatexFormula("");
       setFormulaDesc("");
+      toast.success("Formula added");
     } catch (err) {
       console.error("Failed to save formula:", err);
+      toast.error("Failed to save formula");
     }
   };
 
   const handleDeleteFormula = async (id: string) => {
     try {
       await deleteFormulaMutation.mutateAsync(id);
+      toast.success("Formula deleted");
     } catch (err) {
       console.error("Failed to delete formula:", err);
+      toast.error("Failed to delete formula");
     }
   };
 

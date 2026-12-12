@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { toast } from "sonner";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -105,11 +106,14 @@ export default function ProfilePage() {
       }
 
       setSaved(true);
+      toast.success("Profile & exam goals saved");
       router.refresh();
       setTimeout(() => setSaved(false), 3000);
     } catch (err) {
       console.error("[ProfilePage] Save error:", err);
-      setSaveError(err instanceof Error ? err.message : "An error occurred");
+      const message = err instanceof Error ? err.message : "An error occurred";
+      setSaveError(message);
+      toast.error(message);
     } finally {
       setIsSaving(false);
     }
@@ -130,7 +134,7 @@ export default function ProfilePage() {
       />
 
       {/* Main Content Area */}
-      <div className="flex-1 overflow-auto p-3.5 sm:p-6 max-w-4xl w-full mx-auto space-y-4 sm:space-y-6">
+      <div className="flex-1 overflow-auto px-3 sm:px-4 py-4 sm:py-6 max-w-4xl w-full space-y-4 sm:space-y-6">
         <form onSubmit={handleSave} className="space-y-4 sm:space-y-6">
           {/* X / Twitter-style Profile Header Card */}
           <Card className="bg-card shadow-sm border-border overflow-hidden p-0">

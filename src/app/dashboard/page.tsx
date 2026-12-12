@@ -1,7 +1,11 @@
 "use client";
 
-import React from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { apiClient, ApiResponseEnvelope } from "@/lib/axios";
+import type { RevisionQueueItem } from "@/app/api/v1/revision-queue/route";
+import { cn } from "@/lib/utils";
 import {
   CheckCircle2,
   HelpCircle,
@@ -36,6 +40,36 @@ export default function DashboardPage() {
   const { data: session } = useSession();
   const { data: papers = [], isLoading } = usePapersQuery();
   const { data: courses = [] } = useCoursesQuery();
+  const { data: revisionQueue = [] } = useQuery<RevisionQueueItem[]>({
+    queryKey: ["revision-queue"],
+    queryFn: async () => {
+      const res = await apiClient.get<unknown, ApiResponseEnvelope<RevisionQueueItem[]>>(
+        "/revision-queue"
+      );
+      return res.data || [];
+    },
+  });
+
+  const [queueFilter, setQueueFilter] = useState<"all" | "doubt" | "revision">("all");
+  const [courseFilter, setCourseFilter] = useState<string>("all");
+
+  const queueCourses = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of revisionQueue) {
+      if (item.courseId && item.courseTitle) {
+        map.set(item.courseId, item.courseTitle);
+      }
+    }
+    return Array.from(map.entries()).map(([id, title]) => ({ id, title }));
+  }, [revisionQueue]);
+
+  const filteredQueue = useMemo(() => {
+    return revisionQueue.filter((item) => {
+      if (queueFilter !== "all" && item.status !== queueFilter) return false;
+      if (courseFilter !== "all" && item.courseId !== courseFilter) return false;
+      return true;
+    });
+  }, [revisionQueue, queueFilter, courseFilter]);
 
   if (isLoading) {
     return <DashboardSkeleton />;
@@ -75,7 +109,7 @@ export default function DashboardPage() {
       />
 
       {/* Main Content Area */}
-      <div className="flex-1 overflow-auto p-3.5 sm:p-6 max-w-7xl w-full mx-auto space-y-4 sm:space-y-6">
+      <div className="flex-1 overflow-auto px-3 sm:px-4 py-4 sm:py-6 w-full space-y-4 sm:space-y-6">
         {/* Personalized Target Exam Header Banner */}
         <div className="relative overflow-hidden rounded-xl border border-border bg-gradient-to-r from-card via-card to-primary/5 p-4 sm:p-5 shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
@@ -219,21 +253,105 @@ export default function DashboardPage() {
             </div>
           )}
 
-          {/* Quick Revision & Doubt Queue (Takes 1 col on lg) */}
-          <div className="p-4 sm:p-6 rounded-xl border border-border bg-card shadow-sm space-y-4">
+          {/* Due for Revision Queue (Takes 1 col on lg) */}
+          <div className="p-4 sm:p-6 rounded-xl border border-border bg-card shadow-sm space-y-3.5 flex flex-col">
             <div className="flex items-center justify-between border-b border-border/60 pb-2">
               <div className="flex items-center gap-1.5">
                 <Sparkles className="w-4 h-4 text-amber-500" />
                 <h4 className="text-xs font-bold text-foreground uppercase tracking-wider font-mono">
-                  Concept Review Queue
+                  Due for Revision
                 </h4>
               </div>
               <span className="text-[10px] font-mono text-muted-foreground">
-                {totalDoubts + totalRevision} items
+                {filteredQueue.length} / {revisionQueue.length} items
               </span>
             </div>
 
-            {papersNeedingAttention.length > 0 ? (
+            {revisionQueue.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1 bg-muted/40 p-0.5 rounded-lg border border-border">
+                  {(
+                    [
+                      { id: "all", label: `All (${revisionQueue.length})` },
+                      {
+                        id: "doubt",
+                        label: `Doubt (${revisionQueue.filter((q) => q.status === "doubt").length})`,
+                      },
+                      {
+                        id: "revision",
+                        label: `Revise (${revisionQueue.filter((q) => q.status === "revision").length})`,
+                      },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setQueueFilter(tab.id)}
+                      className={cn(
+                        "px-2 py-1 text-[10px] rounded-md font-medium transition-all cursor-pointer",
+                        queueFilter === tab.id
+                          ? "bg-background text-foreground shadow-xs font-semibold"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {queueCourses.length > 1 && (
+                  <select
+                    value={courseFilter}
+                    onChange={(e) => setCourseFilter(e.target.value)}
+                    aria-label="Filter revision queue by course"
+                    className="h-7 rounded-md border border-border bg-background px-2 text-[10px] text-foreground outline-none focus:border-primary max-w-[140px]"
+                  >
+                    <option value="all">All Courses</option>
+                    {queueCourses.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.title}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            )}
+
+            {filteredQueue.length > 0 ? (
+              <div className="space-y-2 max-h-64 overflow-y-auto pr-0.5">
+                {filteredQueue.slice(0, 8).map((item) => (
+                  <Link
+                    key={item.id}
+                    href={`/papers/${item.paperId}`}
+                    className="block p-2.5 rounded-lg border border-border/70 bg-muted/20 hover:bg-muted/40 transition-colors group"
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-xs font-bold text-primary shrink-0">
+                          {item.questionNumber}
+                        </span>
+                        <span className="text-xs font-medium text-foreground group-hover:text-primary transition-colors truncate">
+                          {item.paperTitle}
+                        </span>
+                      </div>
+                      <ArrowRight className="w-3 h-3 text-muted-foreground group-hover:text-primary transition-transform group-hover:translate-x-0.5 shrink-0" />
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <span className="text-[10px] text-muted-foreground truncate">
+                        {item.courseTitle ? `${item.courseTitle} · ` : ""}
+                        {item.subjectName} · P.{item.pageNumber}
+                      </span>
+                      <StatusBadge
+                        status={item.status}
+                        label={item.status === "doubt" ? "Doubt" : "Revise"}
+                        size="xs"
+                      />
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            ) : papersNeedingAttention.length > 0 && revisionQueue.length === 0 ? (
               <div className="space-y-2.5">
                 {papersNeedingAttention.slice(0, 3).map((p) => (
                   <Link
@@ -271,10 +389,14 @@ export default function DashboardPage() {
               <div className="py-8 text-center text-muted-foreground space-y-2">
                 <CheckCheck className="w-8 h-8 mx-auto text-emerald-500/60" />
                 <p className="text-xs font-medium text-foreground">
-                  All caught up!
+                  {revisionQueue.length > 0
+                    ? "No matching items for this filter"
+                    : "All caught up!"}
                 </p>
                 <p className="text-[11px] text-muted-foreground">
-                  No pending doubts or revision markers across your exam papers.
+                  {revisionQueue.length > 0
+                    ? "Try switching between All, Doubt, or Revise filters."
+                    : "No pending doubts or revision markers across your exam papers."}
                 </p>
               </div>
             )}

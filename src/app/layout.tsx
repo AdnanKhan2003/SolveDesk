@@ -9,8 +9,12 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { QueryProvider } from "@/providers/query-provider";
 import { ReduxProvider } from "@/providers/redux-provider";
 import { SmoothScrollProvider } from "@/providers/smooth-scroll-provider";
+import { Toaster } from "@/components/ui/sonner";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
+  ),
   title: {
     default: "SolveDesk | Intelligent PYQ & Revision Workspace",
     template: "%s | SolveDesk",
@@ -80,6 +84,7 @@ export default function RootLayout({
                   </main>
                 </SidebarProvider>
               </TooltipProvider>
+              <Toaster richColors position="bottom-right" />
             </ThemeProvider>
           </QueryProvider>
         </ReduxProvider>

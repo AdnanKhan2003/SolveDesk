@@ -43,7 +43,7 @@ export function DashboardSkeleton() {
     <div className="flex flex-col h-full bg-background overflow-hidden">
       <PageHeaderSkeleton />
 
-      <div className="flex-1 overflow-auto p-3.5 sm:p-6 max-w-7xl w-full mx-auto space-y-4 sm:space-y-6">
+      <div className="flex-1 overflow-auto px-3 sm:px-4 py-4 sm:py-6 w-full space-y-4 sm:space-y-6">
         {/* Personalized Target Exam Header Banner */}
         <div className="rounded-xl border border-border bg-card p-4 sm:p-5 shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
@@ -176,7 +176,7 @@ export function PapersSkeleton() {
     <div className="flex flex-col h-full bg-background overflow-hidden">
       <PageHeaderSkeleton />
 
-      <div className="flex-1 overflow-auto p-3.5 sm:p-6 max-w-7xl w-full mx-auto space-y-4 sm:space-y-6">
+      <div className="flex-1 overflow-auto px-3 sm:px-4 py-4 sm:py-6 w-full space-y-4 sm:space-y-6">
         {/* Search & Filter Bar + Status & Course Filter Row */}
         <div className="space-y-2.5">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-1 rounded-xl">
@@ -382,7 +382,7 @@ export function ProfileSkeleton() {
     <div className="flex flex-col h-full bg-background overflow-hidden">
       <PageHeaderSkeleton />
 
-      <div className="flex-1 overflow-auto p-3.5 sm:p-6 max-w-4xl w-full mx-auto space-y-4 sm:space-y-6">
+      <div className="flex-1 overflow-auto px-3 sm:px-4 py-4 sm:py-6 max-w-4xl w-full space-y-4 sm:space-y-6">
         {/* X / Twitter-style Profile Header Card */}
         <Card className="bg-card shadow-sm border-border overflow-hidden p-0">
           {/* Cover Banner */}
@@ -514,7 +514,7 @@ export function CoursesSkeleton() {
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
       <PageHeaderSkeleton />
-      <div className="flex-1 overflow-auto p-3.5 sm:p-6 max-w-7xl w-full mx-auto space-y-5">
+      <div className="flex-1 overflow-auto px-3 sm:px-4 py-4 sm:py-6 w-full space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <Bone className="h-9 w-full sm:w-72 rounded-lg" />
           <Bone className="h-8 w-44 rounded-lg" />
@@ -575,7 +575,7 @@ export function CourseSubjectsSkeleton() {
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
       <PageHeaderSkeleton />
-      <div className="flex-1 overflow-auto p-3.5 sm:p-6 max-w-7xl w-full mx-auto space-y-5">
+      <div className="flex-1 overflow-auto px-3 sm:px-4 py-4 sm:py-6 w-full space-y-5">
         <CourseSubjectsGridSkeleton />
       </div>
     </div>
@@ -715,7 +715,7 @@ export function SettingsSkeleton() {
     <div className="flex flex-col h-full bg-background overflow-hidden">
       <PageHeaderSkeleton />
 
-      <div className="flex-1 overflow-auto p-3.5 sm:p-6 max-w-4xl w-full mx-auto space-y-4 sm:space-y-6">
+      <div className="flex-1 overflow-auto px-3 sm:px-4 py-4 sm:py-6 max-w-4xl w-full space-y-4 sm:space-y-6">
         <div className="space-y-1.5">
           <Bone className="h-6 w-28" />
           <Bone className="h-3.5 w-64" />

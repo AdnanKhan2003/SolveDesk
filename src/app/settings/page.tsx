@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { toast } from "sonner";
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import { useQueryClient } from "@tanstack/react-query";
@@ -78,6 +79,7 @@ export default function SettingsPage() {
       // Ignore storage errors
     }
     setPrefsSaved(true);
+    toast.success(`Default exam timer set to ${mins} mins`);
     setTimeout(() => setPrefsSaved(false), 2000);
   };
 
@@ -89,12 +91,14 @@ export default function SettingsPage() {
       // Ignore storage errors
     }
     setPrefsSaved(true);
+    toast.success(`Default mobile tab set to ${tab === "pdf" ? "PDF" : "Notes"}`);
     setTimeout(() => setPrefsSaved(false), 2000);
   };
 
   const handleClearCache = () => {
     queryClient.clear();
     setCacheCleared(true);
+    toast.success("Query cache cleared");
     setTimeout(() => setCacheCleared(false), 2500);
   };
 
@@ -111,7 +115,7 @@ export default function SettingsPage() {
         badge="Preferences"
       />
 
-      <div className="flex-1 overflow-auto p-3.5 sm:p-6 max-w-4xl w-full mx-auto space-y-4 sm:space-y-6">
+      <div className="flex-1 overflow-auto px-3 sm:px-4 py-4 sm:py-6 max-w-4xl w-full space-y-4 sm:space-y-6">
         <div className="flex items-center justify-between gap-3">
           <div>
             <h1 className="text-base sm:text-lg font-bold text-foreground tracking-tight">

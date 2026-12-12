@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef } from "react";
+import { toast } from "sonner";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus, Upload, AlertCircle, FileCheck, X, Loader2 } from "@/components/icons/animated-icons";
@@ -92,11 +93,13 @@ export function AddPaperModal({
             }
           } catch (err) {
             console.error("Failed to upload/save PDF:", err);
+            toast.error("Failed to upload PDF");
           } finally {
             setUploadingPdf(false);
           }
         }
 
+        toast.success(`Paper "${created.title}" added`);
         onPaperAdded?.(created);
         reset();
         setSelectedFile(null);
@@ -104,6 +107,7 @@ export function AddPaperModal({
       }
     } catch (err) {
       console.error("Failed to create paper:", err);
+      toast.error("Failed to create paper");
     }
   };
 

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { FileText, Bookmark } from "@/components/icons/animated-icons";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { setActiveQuestionId } from "@/store/slices/workspace-slice";
@@ -81,18 +82,30 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
   const handleUpdateStatus = async (status: QuestionStatus) => {
     if (!activeQuestion) return;
 
-    await updateStatusMutation.mutateAsync({
-      questionId: activeQuestion.id,
-      status,
-    });
+    try {
+      await updateStatusMutation.mutateAsync({
+        questionId: activeQuestion.id,
+        status,
+      });
+      toast.success(`Marked as ${status}`);
+    } catch (err) {
+      console.error("Failed to update status:", err);
+      toast.error("Failed to update status");
+    }
   };
 
   const handleRenameQuestion = async (questionNumber: string) => {
     if (!activeQuestion || !questionNumber.trim()) return;
-    await updateStatusMutation.mutateAsync({
-      questionId: activeQuestion.id,
-      questionNumber: questionNumber.trim(),
-    });
+    try {
+      await updateStatusMutation.mutateAsync({
+        questionId: activeQuestion.id,
+        questionNumber: questionNumber.trim(),
+      });
+      toast.success(`Renamed to ${questionNumber.trim()}`);
+    } catch (err) {
+      console.error("Failed to rename question:", err);
+      toast.error("Failed to rename question");
+    }
   };
 
   const handleSnipComplete = async (snipDataUrl: string, page: number) => {

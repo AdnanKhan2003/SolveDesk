@@ -3,6 +3,20 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { toast } from "sonner";
+import { Download, FileCode2, FileJson } from "lucide-react";
+import { apiClient, ApiResponseEnvelope } from "@/lib/axios";
+import {
+  exportCourseBackup,
+  ExportFormula,
+  ExportTopicNote,
+} from "@/lib/export-backup";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   BookOpen,
   FileText,
@@ -23,6 +37,8 @@ import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -53,9 +69,56 @@ export default function CourseSubjectsPage() {
 
   const [open, setOpen] = useState(false);
   const [editingSubject, setEditingSubject] = useState<SubjectRecord | null>(null);
+  const [subjectToDelete, setSubjectToDelete] = useState<SubjectRecord | null>(null);
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+
+  const [isExporting, setIsExporting] = useState(false);
+
+  const handleExportCourse = async (format: "md" | "json") => {
+    if (!course) return;
+    setIsExporting(true);
+    try {
+      const exportedSubjects = await Promise.all(
+        subjects.map(async (subj) => {
+          const [notesRes, formulasRes] = await Promise.all([
+            apiClient.get<unknown, ApiResponseEnvelope<ExportTopicNote[]>>(
+              `/subjects/${subj.id}/notes`
+            ),
+            apiClient.get<unknown, ApiResponseEnvelope<ExportFormula[]>>(
+              `/formulas?subjectId=${encodeURIComponent(subj.id)}`
+            ),
+          ]);
+          return {
+            subjectName: subj.name,
+            subjectCode: subj.code,
+            courseTitle: course.title,
+            notesMarkdown: subj.notesMarkdown || "",
+            lmrMarkdown: subj.lmrMarkdown || "",
+            topicNotes: notesRes.data || [],
+            formulas: formulasRes.data || [],
+          };
+        })
+      );
+
+      const filename = exportCourseBackup(
+        {
+          courseTitle: course.title,
+          category: course.category,
+          description: course.description,
+          subjects: exportedSubjects,
+        },
+        format
+      );
+      toast.success(`Exported ${filename}`);
+    } catch (err) {
+      console.error("Course export failed:", err);
+      toast.error("Failed to export course backup");
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   const openCreateModal = () => {
     setEditingSubject(null);
@@ -83,21 +146,23 @@ export default function CourseSubjectsPage() {
           id: editingSubject.id,
           data: { name: name.trim(), code: code.trim() },
         });
+        toast.success(`Updated "${name.trim()}"`);
       } else {
         await createSubject.mutateAsync({
           courseId,
           name: name.trim(),
           code: code.trim(),
         });
+        toast.success(`Added subject "${name.trim()}"`);
       }
       setName("");
       setCode("");
       setEditingSubject(null);
       setOpen(false);
     } catch (err) {
-      setFormError(
-        err instanceof Error ? err.message : "Failed to save subject"
-      );
+      const msg = err instanceof Error ? err.message : "Failed to save subject";
+      setFormError(msg);
+      toast.error(msg);
     }
   };
 
@@ -111,7 +176,7 @@ export default function CourseSubjectsPage() {
         badge={course?.category?.toUpperCase()}
       />
 
-      <div className="flex-1 overflow-auto p-3.5 sm:p-6 max-w-7xl w-full mx-auto space-y-5">
+      <div className="flex-1 overflow-auto px-3 sm:px-4 py-4 sm:py-6 w-full space-y-5">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
@@ -128,15 +193,56 @@ export default function CourseSubjectsPage() {
               {course?.description || "Select a subject to open Notes, LMR, Formulas, and Exam Preparation."}
             </p>
           </div>
-          <Button
-            size="xs"
-            onClick={openCreateModal}
-            className="gap-1.5 text-xs font-semibold h-8 px-3 cursor-pointer shrink-0"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Add Subject</span>
-            <span className="sm:hidden">Add</span>
-          </Button>
+          <div className="flex items-center gap-2 shrink-0">
+            {subjects.length > 0 && course && (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      disabled={isExporting}
+                      className="gap-1.5 text-xs h-8 px-2.5 cursor-pointer"
+                    />
+                  }
+                >
+                  {isExporting ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5" />
+                  )}
+                  <span className="hidden sm:inline">
+                    {isExporting ? "Exporting..." : "Export"}
+                  </span>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-44">
+                  <DropdownMenuItem
+                    className="cursor-pointer text-xs"
+                    onClick={() => handleExportCourse("md")}
+                  >
+                    <FileCode2 className="w-3.5 h-3.5" />
+                    <span>Markdown (.md)</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="cursor-pointer text-xs"
+                    onClick={() => handleExportCourse("json")}
+                  >
+                    <FileJson className="w-3.5 h-3.5" />
+                    <span>JSON Backup (.json)</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            <Button
+              size="xs"
+              onClick={openCreateModal}
+              className="gap-1.5 text-xs font-semibold h-8 px-3 cursor-pointer shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Add Subject</span>
+              <span className="sm:hidden">Add</span>
+            </Button>
+          </div>
         </div>
         {isLoading ? (
           <CourseSubjectsGridSkeleton />
@@ -200,7 +306,7 @@ export default function CourseSubjectsPage() {
                       <Button
                         variant="ghost"
                         size="icon-xs"
-                        onClick={() => deleteSubject.mutate(subj.id)}
+                        onClick={() => setSubjectToDelete(subj)}
                         className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer"
                         title="Delete subject"
                       >
@@ -309,6 +415,60 @@ export default function CourseSubjectsPage() {
               </Button>
             </div>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Subject Confirmation Dialog */}
+      <Dialog
+        open={subjectToDelete !== null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen && !deleteSubject.isPending) setSubjectToDelete(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md bg-card">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-foreground">
+              Delete &ldquo;{subjectToDelete?.name}&rdquo;?
+            </DialogTitle>
+            <DialogDescription className="text-xs leading-relaxed">
+              This will permanently delete this subject along with all its
+              units, sub-topic notes, last-minute revision notes, formulas, and
+              linked question papers. This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={deleteSubject.isPending}
+              onClick={() => setSubjectToDelete(null)}
+              className="text-xs cursor-pointer"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={deleteSubject.isPending}
+              onClick={async () => {
+                if (!subjectToDelete) return;
+                try {
+                  await deleteSubject.mutateAsync(subjectToDelete.id);
+                  toast.success(`Deleted "${subjectToDelete.name}"`);
+                  setSubjectToDelete(null);
+                } catch (err) {
+                  toast.error(
+                    err instanceof Error ? err.message : "Failed to delete subject"
+                  );
+                }
+              }}
+              className="text-xs font-semibold cursor-pointer"
+            >
+              {deleteSubject.isPending ? "Deleting..." : "Delete Permanently"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

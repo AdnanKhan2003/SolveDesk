@@ -594,7 +594,7 @@ async function ensureSchema() {
     CREATE TABLE IF NOT EXISTS papers (
       id TEXT PRIMARY KEY,
       user_id TEXT REFERENCES "user"(id) ON DELETE CASCADE,
-      subject_id TEXT REFERENCES subjects(id) ON DELETE SET NULL,
+      subject_id TEXT REFERENCES subjects(id) ON DELETE CASCADE,
       title VARCHAR(255) NOT NULL,
       exam_year VARCHAR(80) NOT NULL,
       subject VARCHAR(120) NOT NULL,
@@ -603,7 +603,9 @@ async function ensureSchema() {
       created_at TIMESTAMP NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMP NOT NULL DEFAULT NOW()
     );
-    ALTER TABLE papers ADD COLUMN IF NOT EXISTS subject_id TEXT REFERENCES subjects(id) ON DELETE SET NULL;
+    ALTER TABLE papers ADD COLUMN IF NOT EXISTS subject_id TEXT REFERENCES subjects(id) ON DELETE CASCADE;
+    ALTER TABLE papers DROP CONSTRAINT IF EXISTS papers_subject_id_fkey;
+    ALTER TABLE papers ADD CONSTRAINT papers_subject_id_fkey FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE;
     CREATE INDEX IF NOT EXISTS papers_exam_year_idx ON papers(exam_year);
     CREATE INDEX IF NOT EXISTS papers_subject_idx ON papers(subject);
     CREATE INDEX IF NOT EXISTS papers_user_id_idx ON papers(user_id);

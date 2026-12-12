@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, Suspense } from "react";
+import { toast } from "sonner";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   FileText,
@@ -113,11 +114,14 @@ function PapersContent() {
 
   const handleConfirmDelete = async () => {
     if (!paperToDelete) return;
+    const title = paperToDelete.title;
     try {
       await deleteMutation.mutateAsync(paperToDelete.id);
       setPaperToDelete(null);
+      toast.success(`Paper "${title}" deleted`);
     } catch (err) {
       console.error("Failed to delete paper:", err);
+      toast.error("Failed to delete paper");
     }
   };
 
@@ -134,7 +138,7 @@ function PapersContent() {
       />
 
       {/* Main Content Area */}
-      <div className="flex-1 overflow-auto p-3.5 sm:p-6 max-w-7xl w-full mx-auto space-y-4 sm:space-y-6">
+      <div className="flex-1 overflow-auto px-3 sm:px-4 py-4 sm:py-6 w-full space-y-4 sm:space-y-6">
         <div className="flex items-center justify-between gap-3">
           <div>
             <h1 className="text-base sm:text-lg font-bold text-foreground tracking-tight">

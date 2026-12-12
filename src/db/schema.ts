@@ -77,11 +77,68 @@ export const verification = pgTable("verification", {
 // 2. SolveDesk Core Domain Tables
 // ==========================================
 
+export const courses = pgTable(
+  "courses",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
+    title: varchar("title", { length: 160 }).notNull(),
+    category: varchar("category", { length: 60 }).notNull().default("exam"), // 'course' | 'exam'
+    description: text("description").default(""),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [index("courses_user_id_idx").on(table.userId)]
+);
+
+export const subjects = pgTable(
+  "subjects",
+  {
+    id: text("id").primaryKey(),
+    courseId: text("course_id")
+      .notNull()
+      .references(() => courses.id, { onDelete: "cascade" }),
+    userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 160 }).notNull(),
+    code: varchar("code", { length: 40 }).default(""),
+    notesMarkdown: text("notes_markdown").notNull().default(""),
+    lmrMarkdown: text("lmr_markdown").notNull().default(""),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("subjects_course_id_idx").on(table.courseId),
+    index("subjects_user_id_idx").on(table.userId),
+  ]
+);
+
+export const subjectNotes = pgTable(
+  "subject_notes",
+  {
+    id: text("id").primaryKey(),
+    subjectId: text("subject_id")
+      .notNull()
+      .references(() => subjects.id, { onDelete: "cascade" }),
+    userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
+    title: varchar("title", { length: 160 }).notNull(),
+    contentMarkdown: text("content_markdown").notNull().default(""),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("subject_notes_subject_id_idx").on(table.subjectId),
+    index("subject_notes_user_id_idx").on(table.userId),
+  ]
+);
+
 export const papers = pgTable(
   "papers",
   {
     id: text("id").primaryKey(),
     userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
+    subjectId: text("subject_id").references(() => subjects.id, {
+      onDelete: "set null",
+    }),
     title: varchar("title", { length: 255 }).notNull(),
     examYear: varchar("exam_year", { length: 80 }).notNull(), // e.g. "GATE 2024", "JEE Advanced 2023"
     subject: varchar("subject", { length: 120 }).notNull(), // e.g. "Computer Science & IT"
@@ -94,6 +151,7 @@ export const papers = pgTable(
     index("papers_exam_year_idx").on(table.examYear),
     index("papers_subject_idx").on(table.subject),
     index("papers_user_id_idx").on(table.userId),
+    index("papers_subject_id_idx").on(table.subjectId),
   ]
 );
 
@@ -151,9 +209,12 @@ export const formulas = pgTable(
   "formulas",
   {
     id: text("id").primaryKey(),
-    paperId: text("paper_id")
-      .notNull()
-      .references(() => papers.id, { onDelete: "cascade" }),
+    paperId: text("paper_id").references(() => papers.id, {
+      onDelete: "cascade",
+    }),
+    subjectId: text("subject_id").references(() => subjects.id, {
+      onDelete: "cascade",
+    }),
     questionId: text("question_id").references(() => questions.id, {
       onDelete: "set null",
     }),
@@ -165,6 +226,7 @@ export const formulas = pgTable(
   },
   (table) => [
     index("formulas_paper_id_idx").on(table.paperId),
+    index("formulas_subject_id_idx").on(table.subjectId),
     index("formulas_question_id_idx").on(table.questionId),
   ]
 );
@@ -173,7 +235,24 @@ export const formulas = pgTable(
 // 3. Table Relations
 // ==========================================
 
-export const paperRelations = relations(papers, ({ many }) => ({
+export const courseRelations = relations(courses, ({ many }) => ({
+  subjects: many(subjects),
+}));
+
+export const subjectRelations = relations(subjects, ({ one, many }) => ({
+  course: one(courses, {
+    fields: [subjects.courseId],
+    references: [courses.id],
+  }),
+  papers: many(papers),
+  formulas: many(formulas),
+}));
+
+export const paperRelations = relations(papers, ({ one, many }) => ({
+  subjectRef: one(subjects, {
+    fields: [papers.subjectId],
+    references: [subjects.id],
+  }),
   questions: many(questions),
   notes: many(notes),
   formulas: many(formulas),
@@ -203,6 +282,10 @@ export const formulaRelations = relations(formulas, ({ one }) => ({
   paper: one(papers, {
     fields: [formulas.paperId],
     references: [papers.id],
+  }),
+  subjectRef: one(subjects, {
+    fields: [formulas.subjectId],
+    references: [subjects.id],
   }),
   question: one(questions, {
     fields: [formulas.questionId],

@@ -15,6 +15,8 @@ import {
   Trophy,
   ShieldCheck,
   Eye,
+  GraduationCap,
+  Award,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -24,11 +26,13 @@ import { ProgressBar } from "@/components/common/progress-bar";
 import { StatusBadge } from "@/components/common/status-badge";
 import { DashboardSkeleton } from "@/components/common/skeletons";
 import { usePapersQuery } from "@/hooks/use-papers-query";
+import { useCoursesQuery } from "@/hooks/use-courses-query";
 import { useSession } from "@/lib/auth-client";
 
 export default function DashboardPage() {
   const { data: session } = useSession();
   const { data: papers = [], isLoading } = usePapersQuery();
+  const { data: courses = [] } = useCoursesQuery();
 
   if (isLoading) {
     return <DashboardSkeleton />;
@@ -265,6 +269,70 @@ export default function DashboardPage() {
               </div>
             )}
           </div>
+        </div>
+
+        {/* Courses & Subjects Quick Access */}
+        <div className="p-4 sm:p-6 rounded-xl border border-border bg-card shadow-sm space-y-4">
+          <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
+            <div className="flex items-center gap-2">
+              <GraduationCap className="w-4 h-4 text-primary" />
+              <h4 className="text-xs font-bold text-foreground uppercase tracking-wider font-mono">
+                Courses &amp; Exam Tracks ({courses.length})
+              </h4>
+            </div>
+            <Link href="/courses">
+              <Button variant="ghost" size="xs" className="text-xs gap-1 cursor-pointer">
+                <span>View All</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Button>
+            </Link>
+          </div>
+
+          {courses.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {courses.slice(0, 6).map((course) => (
+                <Link
+                  key={course.id}
+                  href={`/courses/${course.id}`}
+                  className="p-3.5 rounded-lg border border-border/70 bg-muted/20 hover:bg-muted/40 hover:border-primary/40 transition-all flex items-center justify-between gap-3 group"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
+                      {course.category === "course" ? (
+                        <GraduationCap className="w-4 h-4 text-primary" />
+                      ) : (
+                        <Award className="w-4 h-4 text-amber-500" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <span className="text-xs font-bold text-foreground group-hover:text-primary transition-colors block truncate">
+                        {course.title}
+                      </span>
+                      <span className="text-[11px] text-muted-foreground">
+                        {course.subjectCount ?? 0} Subjects •{" "}
+                        <span className="uppercase font-mono text-[10px]">
+                          {course.category}
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                  <ArrowRight className="w-3.5 h-3.5 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" />
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <div className="py-6 text-center space-y-2">
+              <p className="text-xs text-muted-foreground">
+                Organize subjects, topic notes, formulas, and PYQ papers under Courses or Exams.
+              </p>
+              <Link href="/courses">
+                <Button variant="outline" size="xs" className="text-xs gap-1.5 cursor-pointer">
+                  <GraduationCap className="w-3.5 h-3.5" />
+                  Create First Course / Exam
+                </Button>
+              </Link>
+            </div>
+          )}
         </div>
       </div>
     </div>

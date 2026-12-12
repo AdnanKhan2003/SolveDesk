@@ -38,13 +38,22 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
 
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
   const [mobileTab, setMobileTab] = useState<"pdf" | "notes">("pdf");
+  const [pendingSnip, setPendingSnip] = useState<{
+    id: number;
+    markdown: string;
+  } | null>(null);
 
-  const activeQuestion =
+  const activeQuestion: QuestionRecord =
     questions.find(
       (q) => q.id === (selectedQuestionId ?? reduxActiveQuestionId)
     ) ??
-    questions[0] ??
-    null;
+    questions[0] ?? {
+      id: `q-${paperId}-general`,
+      paperId,
+      questionNumber: "General",
+      pageNumber: 1,
+      status: "unattempted",
+    };
 
   const handleSelectQuestion = (q: QuestionRecord) => {
     setSelectedQuestionId(q.id);
@@ -61,30 +70,14 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
   };
 
   const handleSnipComplete = async (snipDataUrl: string, page: number) => {
-    const nextIndex = questions.length + 1;
-    try {
-      const newQuestion = await createQuestionMutation.mutateAsync({
-        paperId,
-        questionNumber: `Q${nextIndex}`,
-        pageNumber: page,
-        status: "unattempted",
-        promptText: `![Question Q${nextIndex}](${snipDataUrl})\n\n**[Snipped Question Q${nextIndex} - Page ${page}]**`,
-      });
-
-      if (newQuestion) {
-        handleSelectQuestion(newQuestion);
-        if (typeof window !== "undefined" && window.innerWidth < 1024) {
-          setMobileTab("notes");
-        }
-      }
-    } catch (err) {
-      console.error("Failed to snip question:", err);
+    setPendingSnip({
+      id: Date.now(),
+      markdown: `![Snip - Page ${page}](${snipDataUrl})\n\n**[Snipped from Page ${page}]**`,
+    });
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      setMobileTab("notes");
     }
   };
-
-  if (paperLoading || questionsLoading) {
-    return <WorkspaceSkeleton />;
-  }
 
   const solvedCount = questions.filter((q) => q.status === "solved").length;
   const doubtCount = questions.filter((q) => q.status === "doubt").length;
@@ -172,6 +165,7 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
         >
           <PdfPane
             paperId={paperId}
+            pdfUrl={paper?.pdfUrl}
             questions={questions}
             activeQuestion={activeQuestion}
             onSelectQuestion={handleSelectQuestion}
@@ -190,6 +184,7 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
             paperId={paperId}
             activeQuestion={activeQuestion}
             onUpdateStatus={handleUpdateStatus}
+            pendingSnip={pendingSnip}
           />
         </div>
       </div>

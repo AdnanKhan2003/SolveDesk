@@ -28,6 +28,8 @@ export async function proxy(request: NextRequest) {
   // 3. Protected UI pages: redirect unauthenticated users to /login
   const isProtectedPage =
     pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/courses") ||
+    pathname.startsWith("/subjects") ||
     pathname.startsWith("/papers") ||
     pathname.startsWith("/profile");
 
@@ -53,6 +55,8 @@ export const config = {
   matcher: [
     "/",
     "/dashboard/:path*",
+    "/courses/:path*",
+    "/subjects/:path*",
     "/papers/:path*",
     "/profile/:path*",
     "/api/v1/:path*",

@@ -92,9 +92,25 @@ export function useFormulasQuery(paperId: string, enabled: boolean = true) {
 }
 
 /**
- * Pins a new LaTeX formula to the formula sheet
+ * Fetches all formulas for a subject (direct subject formulas + linked paper formulas)
  */
-export function useSaveFormulaMutation(paperId: string) {
+export function useSubjectFormulasQuery(subjectId: string, enabled = true) {
+  return useQuery<FormulaRecord[]>({
+    queryKey: ["formulas", "subject", subjectId],
+    queryFn: async () => {
+      const res = await apiClient.get<unknown, ApiResponseEnvelope<FormulaRecord[]>>(
+        `/formulas?subjectId=${subjectId}`
+      );
+      return res.data || [];
+    },
+    enabled: !!subjectId && enabled,
+  });
+}
+
+/**
+ * Pins a new LaTeX formula to a paper or subject formula sheet
+ */
+export function useSaveFormulaMutation(scopeKey: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -103,7 +119,9 @@ export function useSaveFormulaMutation(paperId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["formulas", paperId] });
+      queryClient.invalidateQueries({ queryKey: ["formulas", scopeKey] });
+      queryClient.invalidateQueries({ queryKey: ["formulas", "subject", scopeKey] });
+      queryClient.invalidateQueries({ queryKey: ["subjects"] });
     },
   });
 }
@@ -111,7 +129,7 @@ export function useSaveFormulaMutation(paperId: string) {
 /**
  * Deletes a formula from the formula sheet
  */
-export function useDeleteFormulaMutation(paperId: string) {
+export function useDeleteFormulaMutation(scopeKey: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -120,7 +138,9 @@ export function useDeleteFormulaMutation(paperId: string) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["formulas", paperId] });
+      queryClient.invalidateQueries({ queryKey: ["formulas", scopeKey] });
+      queryClient.invalidateQueries({ queryKey: ["formulas", "subject", scopeKey] });
+      queryClient.invalidateQueries({ queryKey: ["subjects"] });
     },
   });
 }

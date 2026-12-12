@@ -20,6 +20,7 @@ export const createPaperSchema = z.strictObject({
     .int("Total questions must be an integer")
     .min(1, "Total questions must be at least 1")
     .max(500, "Maximum 500 questions allowed"),
+  subjectId: z.string().trim().max(100).optional(),
   pdfUrl: z.string().trim().optional(),
 });
 
@@ -28,6 +29,7 @@ export const updatePaperSchema = createPaperSchema.partial();
 export const paperQuerySchema = z.strictObject({
   search: z.string().trim().max(100).optional(),
   subject: z.string().trim().max(80).optional(),
+  subjectId: z.string().trim().max(100).optional(),
   studentId: z.string().trim().max(100).optional(),
   watcherAll: z
     .string()

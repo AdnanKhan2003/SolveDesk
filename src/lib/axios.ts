@@ -9,7 +9,7 @@ export interface ApiResponseEnvelope<T> {
 
 export const apiClient = axios.create({
   baseURL: "/api/v1",
-  timeout: 15000,
+  timeout: 30000,
   headers: {
     "Content-Type": "application/json",
   },
@@ -24,6 +24,12 @@ apiClient.interceptors.response.use(
       error.message ||
       "An unexpected error occurred";
     const errors = error.response?.data?.errors || null;
-    return Promise.reject({ message, errors, statusCode: error.response?.status || 500 });
+    const err = new Error(message) as Error & {
+      errors?: Array<{ field: string; message: string }> | null;
+      statusCode?: number;
+    };
+    err.errors = errors;
+    err.statusCode = error.response?.status || 500;
+    return Promise.reject(err);
   }
 );

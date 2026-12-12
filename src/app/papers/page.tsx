@@ -25,6 +25,8 @@ import {
 } from "@/components/ui/dialog";
 import { AddPaperModal } from "@/components/papers/add-paper-modal";
 import { usePapersQuery, useDeletePaperMutation } from "@/hooks/use-papers-query";
+import { useCoursesQuery } from "@/hooks/use-courses-query";
+import { useSubjectsQuery } from "@/hooks/use-subjects-query";
 import { PageHeader } from "@/components/common/page-header";
 import { SearchFilterBar } from "@/components/common/search-filter-bar";
 import { ProgressBar } from "@/components/common/progress-bar";
@@ -50,7 +52,14 @@ function PapersContent() {
   );
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedSubject, setSelectedSubject] = useState("All");
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "has-pdf" | "doubts" | "revision"
+  >("all");
+  const [selectedCourseId, setSelectedCourseId] = useState<string>("all");
   const [paperToDelete, setPaperToDelete] = useState<PaperRecord | null>(null);
+
+  const { data: courses = [] } = useCoursesQuery();
+  const { data: allSubjects = [] } = useSubjectsQuery();
 
   const {
     data: papers = [],
@@ -71,6 +80,15 @@ function PapersContent() {
     ...Array.from(new Set(papers.map((p) => p.subject))),
   ];
 
+  const courseSubjectIds =
+    selectedCourseId === "all"
+      ? null
+      : new Set(
+          allSubjects
+            .filter((s) => s.courseId === selectedCourseId)
+            .map((s) => s.id)
+        );
+
   const filteredPapers = papers.filter((paper) => {
     const matchesSearch =
       paper.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -80,7 +98,15 @@ function PapersContent() {
       (paper.userName && paper.userName.toLowerCase().includes(searchQuery.toLowerCase()));
     const matchesSubject =
       selectedSubject === "All" || paper.subject === selectedSubject;
-    return matchesSearch && matchesSubject;
+    const matchesStatus =
+      statusFilter === "all" ||
+      (statusFilter === "has-pdf" && Boolean(paper.pdfUrl)) ||
+      (statusFilter === "doubts" && (paper.doubtCount || 0) > 0) ||
+      (statusFilter === "revision" && (paper.revisionCount || 0) > 0);
+    const matchesCourse =
+      !courseSubjectIds ||
+      (paper.subjectId ? courseSubjectIds.has(paper.subjectId) : false);
+    return matchesSearch && matchesSubject && matchesStatus && matchesCourse;
   });
 
   const handleConfirmDelete = async () => {
@@ -189,18 +215,64 @@ function PapersContent() {
         )}
 
         {/* Search & Filter Bar */}
-        <SearchFilterBar
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          placeholder={
-            isAdmin && watcherMode
-              ? "Search by paper title, exam, or student name/email..."
-              : "Search papers by name or exam..."
-          }
-          categories={subjects}
-          selectedCategory={selectedSubject}
-          onCategoryChange={setSelectedSubject}
-        />
+        <div className="space-y-2.5">
+          <SearchFilterBar
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            placeholder={
+              isAdmin && watcherMode
+                ? "Search by paper title, exam, or student name/email..."
+                : "Search papers by name or exam..."
+            }
+            categories={subjects}
+            selectedCategory={selectedSubject}
+            onCategoryChange={setSelectedSubject}
+          />
+
+          {/* Status & Course Filter Row */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 select-none">
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
+              {(
+                [
+                  { id: "all", label: "All Papers" },
+                  { id: "has-pdf", label: "Has PDF" },
+                  { id: "doubts", label: "Has Doubts" },
+                  { id: "revision", label: "Needs Revision" },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setStatusFilter(tab.id)}
+                  className={cn(
+                    "px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors shrink-0 cursor-pointer",
+                    statusFilter === tab.id
+                      ? "bg-primary text-primary-foreground border-primary font-semibold"
+                      : "bg-card text-muted-foreground border-border hover:text-foreground"
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {courses.length > 0 && (
+              <select
+                value={selectedCourseId}
+                onChange={(e) => setSelectedCourseId(e.target.value)}
+                aria-label="Filter by Course"
+                className="h-7 rounded-md border border-border bg-card px-2.5 text-[11px] text-foreground outline-none focus:border-primary w-full sm:w-52"
+              >
+                <option value="all">All Courses / Exams</option>
+                {courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        </div>
 
         {/* Mobile Card List View (< md) */}
         <div className="block md:hidden space-y-3 select-none">

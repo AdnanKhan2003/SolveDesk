@@ -36,43 +36,45 @@ export const saveLmrSchema = z.strictObject({
     .default(""),
 });
 
-export const saveFormulaSchema = z.strictObject({
-  paperId: z
-    .string()
-    .trim()
-    .min(1, "Paper ID cannot be empty")
-    .max(100),
-  questionId: z.string().trim().max(100).optional(),
-  title: z
-    .string()
-    .trim()
-    .min(2, "Formula title must be at least 2 characters")
-    .max(120, "Title is too long (max 120 characters)"),
-  latexFormula: z
-    .string()
-    .trim()
-    .min(1, "LaTeX formula cannot be empty")
-    .max(5000, "LaTeX formula is too long (max 5000 characters)"),
-  description: z
-    .string()
-    .trim()
-    .max(500, "Description cannot exceed 500 characters")
-    .optional()
-    .default(""),
-});
+export const saveFormulaSchema = z
+  .strictObject({
+    paperId: z.string().trim().max(100).optional(),
+    subjectId: z.string().trim().max(100).optional(),
+    questionId: z.string().trim().max(100).optional(),
+    title: z
+      .string()
+      .trim()
+      .min(2, "Formula title must be at least 2 characters")
+      .max(120, "Title is too long (max 120 characters)"),
+    latexFormula: z
+      .string()
+      .trim()
+      .min(1, "LaTeX formula cannot be empty")
+      .max(5000, "LaTeX formula is too long (max 5000 characters)"),
+    description: z
+      .string()
+      .trim()
+      .max(500, "Description cannot exceed 500 characters")
+      .optional()
+      .default(""),
+  })
+  .refine((d) => Boolean(d.paperId || d.subjectId), {
+    message: "Either paperId or subjectId is required",
+  });
 
 export const noteQuerySchema = z.strictObject({
   questionId: z.string().trim().max(100).optional(),
   paperId: z.string().trim().max(100).optional(),
 });
 
-export const formulaQuerySchema = z.strictObject({
-  paperId: z
-    .string()
-    .trim()
-    .min(1, "paperId cannot be empty")
-    .max(100),
-});
+export const formulaQuerySchema = z
+  .strictObject({
+    paperId: z.string().trim().max(100).optional(),
+    subjectId: z.string().trim().max(100).optional(),
+  })
+  .refine((d) => Boolean(d.paperId || d.subjectId), {
+    message: "Either paperId or subjectId is required",
+  });
 
 export const deleteFormulaQuerySchema = z.strictObject({
   id: z

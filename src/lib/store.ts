@@ -1,6 +1,40 @@
+export interface CourseRecord {
+  id: string;
+  userId?: string;
+  title: string;
+  category: "course" | "exam";
+  description?: string;
+  subjectCount?: number;
+  createdAt: string;
+}
+
+export interface SubjectRecord {
+  id: string;
+  courseId: string;
+  userId?: string;
+  name: string;
+  code?: string;
+  notesMarkdown: string;
+  lmrMarkdown: string;
+  paperCount?: number;
+  formulaCount?: number;
+  createdAt: string;
+}
+
+export interface SubjectNoteRecord {
+  id: string;
+  subjectId: string;
+  userId?: string;
+  title: string;
+  contentMarkdown: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface PaperRecord {
   id: string;
   userId?: string;
+  subjectId?: string;
   userEmail?: string;
   userName?: string;
   title: string;
@@ -35,7 +69,8 @@ export interface NoteRecord {
 
 export interface FormulaRecord {
   id: string;
-  paperId: string;
+  paperId?: string;
+  subjectId?: string;
   questionId?: string;
   title: string;
   latexFormula: string;

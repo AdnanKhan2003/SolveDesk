@@ -12,6 +12,7 @@ export interface PapersQueryFilters {
   studentId?: string;
   search?: string;
   subject?: string;
+  subjectId?: string;
 }
 
 export function usePapersQuery(filters?: PapersQueryFilters) {
@@ -30,6 +31,9 @@ export function usePapersQuery(filters?: PapersQueryFilters) {
       }
       if (filters?.subject && filters.subject !== "All") {
         params.set("subject", filters.subject);
+      }
+      if (filters?.subjectId) {
+        params.set("subjectId", filters.subjectId);
       }
       const qs = params.toString();
       const endpoint = qs ? `/papers?${qs}` : "/papers";
@@ -60,6 +64,7 @@ export function useCreatePaperMutation() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["papers"] });
+      queryClient.invalidateQueries({ queryKey: ["subjects"] });
     },
   });
 }
@@ -74,6 +79,7 @@ export function useDeletePaperMutation() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["papers"] });
+      queryClient.invalidateQueries({ queryKey: ["subjects"] });
     },
   });
 }

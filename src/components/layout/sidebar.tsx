@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
+  GraduationCap,
   FileText,
   User,
   Settings,
@@ -84,6 +85,11 @@ export function Sidebar() {
       label: "Dashboard",
       href: "/dashboard",
       icon: LayoutDashboard,
+    },
+    {
+      label: "Courses & Exams",
+      href: "/courses",
+      icon: GraduationCap,
     },
     {
       label: "Question Papers",
@@ -170,6 +176,8 @@ export function Sidebar() {
               const Icon = item.icon;
               const isActive =
                 pathname === item.href ||
+                (item.href === "/courses" &&
+                  (pathname.startsWith("/courses") || pathname.startsWith("/subjects"))) ||
                 (item.href === "/papers" && pathname.startsWith("/papers"));
 
               if (!open) {

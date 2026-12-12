@@ -44,7 +44,32 @@ export async function getQuestionsByPaperService(
     }));
   }
 
-  return [];
+  // Option 1: Auto-create a default paper-wide note context ("General")
+  // so Solution Notes, LMR, and Formulas are immediately usable without Snip
+  const generalQuestion: QuestionRecord = {
+    id: `q-${paperId}-general`,
+    paperId,
+    questionNumber: "General",
+    pageNumber: 1,
+    promptText: "",
+    status: "unattempted",
+  };
+
+  try {
+    await questionsRepository.insertIfNotExist({
+      id: generalQuestion.id,
+      paperId,
+      questionNumber: generalQuestion.questionNumber,
+      pageNumber: generalQuestion.pageNumber,
+      status: generalQuestion.status,
+      promptText: "",
+    });
+  } catch (err) {
+    console.error("[QuestionsService] Error creating default paper note context:", err);
+  }
+
+  memoryQuestions = [...memoryQuestions, generalQuestion];
+  return [generalQuestion];
 }
 
 /**

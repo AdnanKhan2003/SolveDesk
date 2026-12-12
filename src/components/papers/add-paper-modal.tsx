@@ -12,21 +12,34 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useQueryClient } from "@tanstack/react-query";
 import { createPaperSchema, CreatePaperInput } from "@/lib/validations/paper";
 import { PaperRecord } from "@/lib/store";
 import { savePdfToStorage } from "@/lib/pdf-storage";
 import { useCreatePaperMutation } from "@/hooks/use-papers-query";
+import { useCoursesQuery } from "@/hooks/use-courses-query";
+import { useSubjectsQuery } from "@/hooks/use-subjects-query";
 
 interface AddPaperModalProps {
   onPaperAdded?: (paper: PaperRecord) => void;
+  defaultSubjectId?: string;
+  defaultSubjectName?: string;
 }
 
-export function AddPaperModal({ onPaperAdded }: AddPaperModalProps) {
+export function AddPaperModal({
+  onPaperAdded,
+  defaultSubjectId,
+  defaultSubjectName,
+}: AddPaperModalProps) {
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadingPdf, setUploadingPdf] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const createPaperMutation = useCreatePaperMutation();
+  const { data: courses = [] } = useCoursesQuery();
+  const { data: allSubjects = [] } = useSubjectsQuery();
 
   const {
     register,
@@ -39,7 +52,8 @@ export function AddPaperModal({ onPaperAdded }: AddPaperModalProps) {
     defaultValues: {
       title: "",
       examYear: "",
-      subject: "",
+      subject: defaultSubjectName || "",
+      subjectId: defaultSubjectId || undefined,
       totalQuestions: 65,
       pdfUrl: "",
     },
@@ -58,15 +72,28 @@ export function AddPaperModal({ onPaperAdded }: AddPaperModalProps) {
     try {
       const created = await createPaperMutation.mutateAsync({
         ...data,
+        subjectId: defaultSubjectId || data.subjectId,
         totalQuestions: Number(data.totalQuestions),
       });
 
       if (created) {
         if (selectedFile) {
+          setUploadingPdf(true);
           try {
             await savePdfToStorage(created.id, selectedFile, selectedFile.name);
+            const formData = new FormData();
+            formData.append("file", selectedFile);
+            const res = await fetch(`/api/v1/papers/${created.id}/pdf`, {
+              method: "POST",
+              body: formData,
+            });
+            if (res.ok) {
+              queryClient.invalidateQueries({ queryKey: ["papers"] });
+            }
           } catch (err) {
-            console.error("Failed to save PDF to storage:", err);
+            console.error("Failed to upload/save PDF:", err);
+          } finally {
+            setUploadingPdf(false);
           }
         }
 
@@ -80,7 +107,7 @@ export function AddPaperModal({ onPaperAdded }: AddPaperModalProps) {
     }
   };
 
-  const isPending = isSubmitting || createPaperMutation.isPending;
+  const isPending = isSubmitting || createPaperMutation.isPending || uploadingPdf;
 
   return (
     <>
@@ -209,6 +236,37 @@ export function AddPaperModal({ onPaperAdded }: AddPaperModalProps) {
               </div>
             </div>
 
+            {!defaultSubjectId && allSubjects.length > 0 && (
+              <div>
+                <label className="text-xs font-medium text-foreground mb-1 block">
+                  Link to Course / Subject (Optional)
+                </label>
+                <select
+                  {...register("subjectId")}
+                  onChange={(e) => {
+                    const id = e.target.value || undefined;
+                    setValue("subjectId", id);
+                    const matched = allSubjects.find((s) => s.id === id);
+                    if (matched) {
+                      setValue("subject", matched.name, { shouldValidate: true });
+                    }
+                  }}
+                  className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-primary"
+                >
+                  <option value="">Standalone Paper (No Course Link)</option>
+                  {allSubjects.map((subj) => {
+                    const courseTitle =
+                      courses.find((c) => c.id === subj.courseId)?.title || "Course";
+                    return (
+                      <option key={subj.id} value={subj.id}>
+                        {courseTitle} &rarr; {subj.name}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+            )}
+
             <div>
               <label className="text-xs font-medium text-foreground mb-1 block">
                 Total Questions
@@ -240,7 +298,7 @@ export function AddPaperModal({ onPaperAdded }: AddPaperModalProps) {
                 {isPending ? (
                   <span className="flex items-center gap-1.5">
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    Adding Paper...
+                    {uploadingPdf ? "Uploading PDF..." : "Adding Paper..."}
                   </span>
                 ) : (
                   "Add Paper"

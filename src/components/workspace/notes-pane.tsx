@@ -38,12 +38,14 @@ interface NotesPaneProps {
   paperId: string;
   activeQuestion: QuestionRecord | null;
   onUpdateStatus: (status: QuestionStatus) => void;
+  pendingSnip?: { id: number; markdown: string } | null;
 }
 
 export function NotesPane({
   paperId,
   activeQuestion,
   onUpdateStatus,
+  pendingSnip,
 }: NotesPaneProps) {
   const [activeTab, setActiveTab] = useState<"notes" | "lmr" | "formula">(
     "notes"
@@ -82,6 +84,17 @@ export function NotesPane({
     setSolutionMarkdown(noteData?.solutionMarkdown || "");
     setLmrMarkdown(noteData?.lmrMarkdown || "");
     setIsSaved(true);
+  }
+
+  // Insert optional PDF snip directly into Solution Notes
+  const [lastSnipId, setLastSnipId] = useState<number>(0);
+  if (pendingSnip && pendingSnip.id !== lastSnipId) {
+    setLastSnipId(pendingSnip.id);
+    setSolutionMarkdown((prev) =>
+      prev ? `${prev}\n\n${pendingSnip.markdown}` : pendingSnip.markdown
+    );
+    setActiveTab("notes");
+    setIsSaved(false);
   }
 
   if (!activeQuestion) {
@@ -166,11 +179,15 @@ export function NotesPane({
       <div className="h-14 px-3 sm:px-4 border-b border-border bg-card flex items-center justify-between shrink-0 gap-1.5">
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <span className="font-extrabold text-sm sm:text-base text-primary">
-            {activeQuestion.questionNumber}
+            {activeQuestion.questionNumber === "General"
+              ? "Paper Notes"
+              : activeQuestion.questionNumber}
           </span>
-          <span className="text-[11px] sm:text-xs text-muted-foreground font-mono">
-            P.{activeQuestion.pageNumber}
-          </span>
+          {activeQuestion.questionNumber !== "General" && (
+            <span className="text-[11px] sm:text-xs text-muted-foreground font-mono">
+              P.{activeQuestion.pageNumber}
+            </span>
+          )}
         </div>
 
         {/* Status buttons */}

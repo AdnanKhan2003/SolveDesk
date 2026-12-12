@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { papers as papersTable, user as userTable } from "@/db/schema";
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 
 export interface PaperWithUserRow {
   paper: typeof papersTable.$inferSelect;
@@ -11,6 +11,7 @@ export interface PaperWithUserRow {
 export interface InsertPaperData {
   id: string;
   userId?: string | null;
+  subjectId?: string | null;
   title: string;
   examYear: string;
   subject: string;
@@ -21,6 +22,7 @@ export interface InsertPaperData {
 export interface PaperQueryCriteria {
   userId?: string;
   studentId?: string;
+  subjectId?: string;
 }
 
 /**
@@ -53,10 +55,18 @@ export const papersRepository = {
       .leftJoin(userTable, eq(papersTable.userId, userTable.id))
       .orderBy(desc(papersTable.createdAt));
 
+    const conditions = [];
     if (criteria?.studentId) {
-      query = query.where(eq(papersTable.userId, criteria.studentId)) as any;
+      conditions.push(eq(papersTable.userId, criteria.studentId));
     } else if (criteria?.userId) {
-      query = query.where(eq(papersTable.userId, criteria.userId)) as any;
+      conditions.push(eq(papersTable.userId, criteria.userId));
+    }
+    if (criteria?.subjectId) {
+      conditions.push(eq(papersTable.subjectId, criteria.subjectId));
+    }
+
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions)) as any;
     }
 
     return query;
@@ -87,6 +97,7 @@ export const papersRepository = {
     await db.insert(papersTable).values({
       id: data.id,
       userId: data.userId || null,
+      subjectId: data.subjectId || null,
       title: data.title,
       examYear: data.examYear,
       subject: data.subject,

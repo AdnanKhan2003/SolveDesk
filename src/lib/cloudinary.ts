@@ -1,6 +1,9 @@
-import { v2 as cloudinary, UploadApiResponse, UploadApiErrorResponse } from "cloudinary";
+import {
+  v2 as cloudinary,
+  UploadApiResponse,
+  UploadApiErrorResponse,
+} from "cloudinary";
 
-// Configure Cloudinary with environment variables
 const cloudName =
   process.env.CLOUDINARY_CLOUD_NAME ||
   process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
@@ -25,18 +28,14 @@ export interface CloudinaryUploadResult {
   format: string;
 }
 
-/**
- * Uploads a Buffer (such as an uploaded PDF file) directly to Cloudinary.
- * Uses resource_type: "auto" / "image" so that PDF documents are accessible
- * with full CORS headers and can be rendered by pdfjs.
- */
-export async function uploadPdfBufferToCloudinary(
+function uploadBufferToCloudinary(
   buffer: Buffer,
   options: {
-    folder?: string;
+    resourceType: "auto" | "image";
+    folder: string;
     publicId?: string;
-    fileName?: string;
-  } = {}
+    format?: string;
+  }
 ): Promise<CloudinaryUploadResult> {
   if (!cloudName || !apiKey || !apiSecret) {
     throw new Error(
@@ -47,11 +46,12 @@ export async function uploadPdfBufferToCloudinary(
   return new Promise((resolve, reject) => {
     const uploadStream = cloudinary.uploader.upload_stream(
       {
-        resource_type: "auto",
-        folder: options.folder || "solvedesk/papers",
+        resource_type: options.resourceType,
+        folder: options.folder,
         public_id: options.publicId,
+        format: options.format,
         use_filename: true,
-        unique_filename: true,
+        unique_filename: !options.publicId,
       },
       (
         error: UploadApiErrorResponse | undefined,
@@ -59,9 +59,7 @@ export async function uploadPdfBufferToCloudinary(
       ) => {
         if (error || !result) {
           reject(
-            new Error(
-              error?.message || "Failed to upload PDF document to Cloudinary"
-            )
+            new Error(error?.message || "Failed to upload asset to Cloudinary")
           );
         } else {
           resolve({
@@ -76,6 +74,76 @@ export async function uploadPdfBufferToCloudinary(
 
     uploadStream.end(buffer);
   });
+}
+
+/**
+ * Uploads a PDF Buffer to Cloudinary under `solvedesk/papers`.
+ */
+export async function uploadPdfBufferToCloudinary(
+  buffer: Buffer,
+  options: {
+    folder?: string;
+    publicId?: string;
+    fileName?: string;
+  } = {}
+): Promise<CloudinaryUploadResult> {
+  return uploadBufferToCloudinary(buffer, {
+    resourceType: "auto",
+    folder: options.folder || "solvedesk/papers",
+    publicId: options.publicId,
+  });
+}
+
+/**
+ * Uploads a cropped snip image Buffer to Cloudinary under an organized user/paper folder.
+ */
+export async function uploadImageBufferToCloudinary(
+  buffer: Buffer,
+  options: {
+    folder: string;
+    publicId?: string;
+    format?: string;
+  }
+): Promise<CloudinaryUploadResult> {
+  return uploadBufferToCloudinary(buffer, {
+    resourceType: "image",
+    folder: options.folder,
+    publicId: options.publicId,
+    format: options.format || "webp",
+  });
+}
+
+/**
+ * Generates a cryptographic signature for direct browser-to-Cloudinary uploads
+ * without exposing `CLOUDINARY_API_SECRET`.
+ */
+export function generateCloudinaryUploadSignature(options: {
+  folder: string;
+  publicId: string;
+}) {
+  if (!cloudName || !apiKey || !apiSecret) {
+    throw new Error(
+      "Cloudinary credentials missing. Ensure NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET are set in .env.local"
+    );
+  }
+
+  const timestamp = Math.round(Date.now() / 1000);
+  const paramsToSign = {
+    folder: options.folder,
+    public_id: options.publicId,
+    timestamp,
+  };
+
+  const signature = cloudinary.utils.api_sign_request(paramsToSign, apiSecret);
+
+  return {
+    signature,
+    timestamp,
+    cloudName,
+    apiKey,
+    folder: options.folder,
+    publicId: options.publicId,
+  };
 }
 
 export { cloudinary };

@@ -11,6 +11,7 @@ let memoryPapers: PaperRecord[] = [...defaultPapers];
 export interface PaperFilters {
   search?: string;
   subject?: string;
+  subjectId?: string;
   studentId?: string;
   watcherAll?: boolean;
 }
@@ -30,8 +31,30 @@ export async function getPapersService(
   let papers: PaperRecord[] = [];
 
   try {
-    // 1. Auto-seed starter exam papers for a student with zero papers
-    if (userId) {
+    // 1. Build Repository Query Criteria with Tenant Isolation
+    let criteria: PaperQueryCriteria | undefined;
+
+    if (isAdmin) {
+      if (filters?.studentId) {
+        criteria = { studentId: filters.studentId, subjectId: filters.subjectId };
+      } else if (filters?.watcherAll === false && userId) {
+        // Admin viewing only their own papers
+        criteria = { userId, subjectId: filters.subjectId };
+      } else if (filters?.subjectId) {
+        criteria = { subjectId: filters.subjectId };
+      }
+      // If watcherAll is true / default, criteria remains undefined (all papers)
+    } else if (userId) {
+      // Normal Student: Strictly isolate to their own records
+      criteria = { userId, subjectId: filters?.subjectId };
+    } else if (filters?.subjectId) {
+      criteria = { subjectId: filters.subjectId };
+    }
+
+    let rows = await papersRepository.findPapers(criteria);
+
+    // 2. Auto-seed starter exam papers only if the user truly has 0 papers
+    if (rows.length === 0 && userId && !filters?.subjectId) {
       const count = await papersRepository.countByUserId(userId);
       if (count === 0) {
         for (const def of defaultPapers) {
@@ -46,7 +69,6 @@ export async function getPapersService(
             pdfUrl: def.pdfUrl,
           });
 
-          // Auto-seed starter questions and notes for the starter GATE paper
           if (def.id === "paper-gate-2024") {
             for (const q of defaultQuestions) {
               const personalQId = `${q.id}-${userId.slice(-6)}`;
@@ -73,31 +95,15 @@ export async function getPapersService(
             }
           }
         }
+        rows = await papersRepository.findPapers(criteria);
       }
     }
-
-    // 2. Build Repository Query Criteria with Tenant Isolation
-    let criteria: PaperQueryCriteria | undefined;
-
-    if (isAdmin) {
-      if (filters?.studentId) {
-        criteria = { studentId: filters.studentId };
-      } else if (filters?.watcherAll === false && userId) {
-        // Admin viewing only their own papers
-        criteria = { userId };
-      }
-      // If watcherAll is true / default, criteria remains undefined (all papers)
-    } else if (userId) {
-      // Normal Student: Strictly isolate to their own records
-      criteria = { userId };
-    }
-
-    const rows = await papersRepository.findPapers(criteria);
 
     if (rows && rows.length > 0) {
       papers = rows.map(({ paper: p, userName, userEmail }) => ({
         id: p.id,
         userId: p.userId || undefined,
+        subjectId: p.subjectId || undefined,
         userName: userName || undefined,
         userEmail: userEmail || undefined,
         title: p.title,
@@ -199,6 +205,7 @@ export async function createPaperService(
   const newPaper: PaperRecord = {
     id: newPaperId,
     userId: userId || undefined,
+    subjectId: input.subjectId || undefined,
     userEmail: authContext?.email,
     userName: authContext?.name,
     title: input.title,
@@ -218,6 +225,7 @@ export async function createPaperService(
     await papersRepository.create({
       id: newPaper.id,
       userId: userId,
+      subjectId: input.subjectId || null,
       title: newPaper.title,
       examYear: newPaper.examYear,
       subject: newPaper.subject,

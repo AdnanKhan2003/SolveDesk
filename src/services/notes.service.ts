@@ -10,6 +10,7 @@ import {
   FormulaRecord,
 } from "@/lib/store";
 import { notesRepository } from "@/repositories/notes.repository";
+import { questionsRepository } from "@/repositories/questions.repository";
 
 const memoryNotes: Record<string, NoteRecord> = { ...defaultNotes };
 let memoryFormulas: FormulaRecord[] = [...defaultFormulas];
@@ -106,6 +107,16 @@ export async function saveNoteService(
   memoryNotes[questionId] = updated;
 
   try {
+    if (questionId === `q-${paperId}-general`) {
+      await questionsRepository.insertIfNotExist({
+        id: questionId,
+        paperId,
+        questionNumber: "General",
+        pageNumber: 1,
+        status: "unattempted",
+        promptText: "",
+      });
+    }
     await notesRepository.upsertSolution(
       updated.id,
       questionId,
@@ -145,6 +156,16 @@ export async function saveLmrService(
   memoryNotes[questionId] = updated;
 
   try {
+    if (questionId === `q-${paperId}-general`) {
+      await questionsRepository.insertIfNotExist({
+        id: questionId,
+        paperId,
+        questionNumber: "General",
+        pageNumber: 1,
+        status: "unattempted",
+        promptText: "",
+      });
+    }
     await notesRepository.upsertLmr(
       updated.id,
       questionId,
@@ -171,7 +192,8 @@ export async function getFormulasByPaperService(
     if (dbFormulas && dbFormulas.length > 0) {
       return dbFormulas.map((f) => ({
         id: f.id,
-        paperId: f.paperId,
+        paperId: f.paperId || undefined,
+        subjectId: f.subjectId || undefined,
         questionId: f.questionId || undefined,
         title: f.title,
         latexFormula: f.latexFormula,
@@ -186,7 +208,34 @@ export async function getFormulasByPaperService(
 }
 
 /**
- * Service: Pins a new formula to a paper
+ * Service: Retrieves all formulas for a subject (including linked paper formulas)
+ */
+export async function getFormulasBySubjectService(
+  subjectId: string
+): Promise<FormulaRecord[]> {
+  try {
+    const dbFormulas = await notesRepository.findFormulasBySubjectId(subjectId);
+
+    if (dbFormulas && dbFormulas.length > 0) {
+      return dbFormulas.map((f) => ({
+        id: f.id,
+        paperId: f.paperId || undefined,
+        subjectId: f.subjectId || undefined,
+        questionId: f.questionId || undefined,
+        title: f.title,
+        latexFormula: f.latexFormula,
+        description: f.description || "",
+      }));
+    }
+  } catch (err) {
+    console.error("[NotesService] Error fetching subject formulas from repository:", err);
+  }
+
+  return memoryFormulas.filter((f) => f.subjectId === subjectId);
+}
+
+/**
+ * Service: Pins a new formula to a paper or subject
  */
 export async function saveFormulaService(
   input: SaveFormulaInput
@@ -194,6 +243,7 @@ export async function saveFormulaService(
   const newFormula: FormulaRecord = {
     id: `formula-${Date.now()}`,
     paperId: input.paperId,
+    subjectId: input.subjectId,
     questionId: input.questionId,
     title: input.title,
     latexFormula: input.latexFormula,
@@ -205,7 +255,8 @@ export async function saveFormulaService(
   try {
     await notesRepository.createFormula({
       id: newFormula.id,
-      paperId: newFormula.paperId,
+      paperId: newFormula.paperId || null,
+      subjectId: newFormula.subjectId || null,
       questionId: newFormula.questionId,
       title: newFormula.title,
       latexFormula: newFormula.latexFormula,

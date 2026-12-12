@@ -12,6 +12,7 @@ import {
 } from "@/lib/validations/note";
 import {
   getFormulasByPaperService,
+  getFormulasBySubjectService,
   saveFormulaService,
   deleteFormulaService,
 } from "@/services/notes.service";
@@ -35,8 +36,10 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
     return queryResult.errorResponse;
   }
 
-  const { paperId } = queryResult.data;
-  const formulas = await getFormulasByPaperService(paperId);
+  const { paperId, subjectId } = queryResult.data;
+  const formulas = subjectId
+    ? await getFormulasBySubjectService(subjectId)
+    : await getFormulasByPaperService(paperId!);
   return apiResponse(formulas, {
     status: OK,
     message: "Formulas retrieved successfully",

@@ -1,6 +1,10 @@
 import { db } from "@/db";
-import { notes as notesTable, formulas as formulasTable } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import {
+  notes as notesTable,
+  formulas as formulasTable,
+  papers as papersTable,
+} from "@/db/schema";
+import { eq, inArray, or } from "drizzle-orm";
 
 export type NoteRow = typeof notesTable.$inferSelect;
 export type FormulaRow = typeof formulasTable.$inferSelect;
@@ -15,7 +19,8 @@ export interface InsertNoteData {
 
 export interface InsertFormulaData {
   id: string;
-  paperId: string;
+  paperId?: string | null;
+  subjectId?: string | null;
   questionId?: string | null;
   title: string;
   latexFormula: string;
@@ -132,6 +137,35 @@ export const notesRepository = {
   },
 
   /**
+   * Retrieves all formulas for a subject (direct subject formulas + formulas from its papers)
+   */
+  async findFormulasBySubjectId(subjectId: string): Promise<FormulaRow[]> {
+    const subjectPapers = await db
+      .select({ id: papersTable.id })
+      .from(papersTable)
+      .where(eq(papersTable.subjectId, subjectId));
+
+    const paperIds = subjectPapers.map((p) => p.id);
+
+    if (paperIds.length === 0) {
+      return db
+        .select()
+        .from(formulasTable)
+        .where(eq(formulasTable.subjectId, subjectId));
+    }
+
+    return db
+      .select()
+      .from(formulasTable)
+      .where(
+        or(
+          eq(formulasTable.subjectId, subjectId),
+          inArray(formulasTable.paperId, paperIds)
+        )
+      );
+  },
+
+  /**
    * Inserts a pinned formula
    */
   async createFormula(data: InsertFormulaData): Promise<FormulaRow> {
@@ -139,7 +173,8 @@ export const notesRepository = {
       .insert(formulasTable)
       .values({
         id: data.id,
-        paperId: data.paperId,
+        paperId: data.paperId || null,
+        subjectId: data.subjectId || null,
         questionId: data.questionId || null,
         title: data.title,
         latexFormula: data.latexFormula,

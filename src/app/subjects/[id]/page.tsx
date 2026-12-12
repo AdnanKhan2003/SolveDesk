@@ -1,0 +1,736 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import {
+  FileText,
+  Bookmark,
+  Sigma,
+  GraduationCap,
+  Save,
+  Plus,
+  Pencil,
+  Trash2,
+  ArrowRight,
+  Loader2,
+} from "lucide-react";
+import { SubjectNoteRecord } from "@/lib/store";
+import { PageHeader } from "@/components/common/page-header";
+import { EmptyState } from "@/components/common/empty-state";
+import { ProgressBar } from "@/components/common/progress-bar";
+import { MarkdownMathEditor } from "@/components/workspace/markdown-math-editor";
+import { MathPreview } from "@/components/workspace/math-preview";
+import { SubjectRevisionModal } from "@/components/workspace/subject-revision-modal";
+import { AddPaperModal } from "@/components/papers/add-paper-modal";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useCourseQuery } from "@/hooks/use-courses-query";
+import {
+  useSubjectQuery,
+  useUpdateSubjectMutation,
+  useSubjectNotesQuery,
+  useCreateSubjectNoteMutation,
+  useUpdateSubjectNoteMutation,
+  useDeleteSubjectNoteMutation,
+} from "@/hooks/use-subjects-query";
+import { usePapersQuery } from "@/hooks/use-papers-query";
+import {
+  useSubjectFormulasQuery,
+  useSaveFormulaMutation,
+  useDeleteFormulaMutation,
+} from "@/hooks/use-notes-query";
+import { cn } from "@/lib/utils";
+
+type SubjectTab = "notes" | "lmr" | "formulas" | "exam-prep";
+
+export default function SubjectWorkspacePage() {
+  const params = useParams<{ id: string }>();
+  const subjectId = params?.id || "";
+
+  const { data: subject, isLoading } = useSubjectQuery(subjectId);
+  const { data: course } = useCourseQuery(subject?.courseId || "");
+  const updateSubject = useUpdateSubjectMutation(subjectId);
+
+  const { data: papers = [], isLoading: papersLoading } = usePapersQuery({
+    subjectId,
+  });
+  const { data: formulas = [], isLoading: formulasLoading } =
+    useSubjectFormulasQuery(subjectId);
+  const saveFormula = useSaveFormulaMutation(subjectId);
+  const deleteFormula = useDeleteFormulaMutation(subjectId);
+
+  const { data: topicNotes = [] } = useSubjectNotesQuery(subjectId);
+  const createTopicNote = useCreateSubjectNoteMutation(subjectId);
+  const updateTopicNote = useUpdateSubjectNoteMutation(subjectId);
+  const deleteTopicNote = useDeleteSubjectNoteMutation(subjectId);
+
+  const [activeTab, setActiveTab] = useState<SubjectTab>("notes");
+  const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null);
+  const [topicContent, setTopicContent] = useState("");
+  const [topicSaved, setTopicSaved] = useState(true);
+  const [prevTopicSyncKey, setPrevTopicSyncKey] = useState("");
+
+  // New / rename topic modal state
+  const [topicModalOpen, setTopicModalOpen] = useState(false);
+  const [editingTopic, setEditingTopic] = useState<SubjectNoteRecord | null>(null);
+  const [newTopicTitle, setNewTopicTitle] = useState("");
+
+  const [notesMarkdown, setNotesMarkdown] = useState("");
+  const [lmrMarkdown, setLmrMarkdown] = useState("");
+  const [isSaved, setIsSaved] = useState(true);
+  const [prevSyncKey, setPrevSyncKey] = useState("");
+
+  const activeTopic =
+    topicNotes.find((t) => t.id === selectedTopicId) ?? topicNotes[0] ?? null;
+
+  const topicSyncKey = `${activeTopic?.id || ""}:${
+    activeTopic?.contentMarkdown || ""
+  }`;
+  if (activeTopic && topicSyncKey !== prevTopicSyncKey) {
+    setPrevTopicSyncKey(topicSyncKey);
+    setTopicContent(activeTopic.contentMarkdown || "");
+    setTopicSaved(true);
+  }
+
+  // New formula modal state
+  const [formulaOpen, setFormulaOpen] = useState(false);
+  const [formulaTitle, setFormulaTitle] = useState("");
+  const [latexFormula, setLatexFormula] = useState("");
+  const [formulaDesc, setFormulaDesc] = useState("");
+
+  const syncKey = `${subject?.id || ""}:${subject?.notesMarkdown || ""}:${
+    subject?.lmrMarkdown || ""
+  }`;
+  if (subject && syncKey !== prevSyncKey) {
+    setPrevSyncKey(syncKey);
+    setNotesMarkdown(subject.notesMarkdown || "");
+    setLmrMarkdown(subject.lmrMarkdown || "");
+    setIsSaved(true);
+  }
+
+  const handleSaveContent = async () => {
+    if (activeTab === "notes" && activeTopic) {
+      await updateTopicNote.mutateAsync({
+        noteId: activeTopic.id,
+        data: { contentMarkdown: topicContent },
+      });
+      setTopicSaved(true);
+      return;
+    }
+    await updateSubject.mutateAsync({
+      notesMarkdown,
+      lmrMarkdown,
+    });
+    setIsSaved(true);
+  };
+
+  const openNewTopicModal = () => {
+    setEditingTopic(null);
+    setNewTopicTitle("");
+    setTopicModalOpen(true);
+  };
+
+  const openRenameTopicModal = (topic: SubjectNoteRecord) => {
+    setEditingTopic(topic);
+    setNewTopicTitle(topic.title);
+    setTopicModalOpen(true);
+  };
+
+  const handleSaveTopicModal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTopicTitle.trim()) return;
+    if (editingTopic) {
+      await updateTopicNote.mutateAsync({
+        noteId: editingTopic.id,
+        data: { title: newTopicTitle.trim() },
+      });
+    } else {
+      const created = await createTopicNote.mutateAsync({
+        title: newTopicTitle.trim(),
+        contentMarkdown: "",
+      });
+      if (created) {
+        setSelectedTopicId(created.id);
+      }
+    }
+    setNewTopicTitle("");
+    setEditingTopic(null);
+    setTopicModalOpen(false);
+  };
+
+  const handleAddFormula = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formulaTitle.trim() || !latexFormula.trim()) return;
+    await saveFormula.mutateAsync({
+      subjectId,
+      title: formulaTitle.trim(),
+      latexFormula: latexFormula.trim(),
+      description: formulaDesc.trim(),
+    });
+    setFormulaTitle("");
+    setLatexFormula("");
+    setFormulaDesc("");
+    setFormulaOpen(false);
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <Loader2 className="w-6 h-6 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!subject) {
+    return (
+      <div className="flex items-center justify-center h-full p-6">
+        <EmptyState
+          icon={GraduationCap}
+          title="Subject Not Found"
+          description="This subject does not exist or you do not have permission to view it."
+          action={
+            <Link href="/courses">
+              <Button size="sm">Back to Courses</Button>
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col h-full bg-background overflow-hidden">
+      <PageHeader
+        title={[
+          { label: "Courses", href: "/courses" },
+          ...(course
+            ? [{ label: course.title, href: `/courses/${course.id}` }]
+            : []),
+          { label: subject.name },
+        ]}
+        badge={subject.code || undefined}
+      >
+        <div className="flex items-center gap-1.5">
+          <SubjectRevisionModal
+            subjectName={subject.name}
+            subjectCode={subject.code}
+            courseTitle={course?.title}
+            generalNotesMarkdown={notesMarkdown}
+            lmrMarkdown={lmrMarkdown}
+            topicNotes={topicNotes}
+            formulas={formulas}
+          />
+          {(activeTab === "notes" || activeTab === "lmr") && (
+            <>
+              {activeTab === "notes" && (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  onClick={openNewTopicModal}
+                  className="gap-1 text-xs h-7 px-2 cursor-pointer"
+                >
+                <Plus className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">New Topic</span>
+              </Button>
+            )}
+            <Button
+              size="xs"
+              variant={
+                (activeTab === "notes" && activeTopic ? topicSaved : isSaved)
+                  ? "outline"
+                  : "default"
+              }
+              onClick={handleSaveContent}
+              disabled={
+                (activeTab === "notes" && activeTopic ? topicSaved : isSaved) ||
+                updateSubject.isPending ||
+                updateTopicNote.isPending
+              }
+              className="gap-1.5 text-xs h-7 px-2.5 cursor-pointer"
+            >
+              {updateSubject.isPending || updateTopicNote.isPending ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Save className="w-3.5 h-3.5" />
+              )}
+              <span className="hidden xs:inline">
+                {updateSubject.isPending || updateTopicNote.isPending
+                  ? "Saving..."
+                  : (activeTab === "notes" && activeTopic ? topicSaved : isSaved)
+                  ? "Saved"
+                  : "Save"}
+              </span>
+            </Button>
+          </>
+        )}
+        {activeTab === "formulas" && (
+          <Button
+            size="xs"
+            onClick={() => setFormulaOpen(true)}
+            className="gap-1.5 text-xs font-semibold h-7 px-2.5 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span className="hidden xs:inline">Add Formula</span>
+          </Button>
+        )}
+        {activeTab === "exam-prep" && (
+          <AddPaperModal
+            defaultSubjectId={subject.id}
+            defaultSubjectName={subject.name}
+          />
+        )}
+        </div>
+      </PageHeader>
+
+      {/* 4-Tab Bar */}
+      <div className="h-11 px-3 sm:px-4 border-b border-border bg-muted/20 flex items-center gap-1.5 overflow-x-auto scrollbar-none shrink-0">
+        <button
+          type="button"
+          onClick={() => setActiveTab("notes")}
+          className={cn(
+            "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all shrink-0 cursor-pointer",
+            activeTab === "notes"
+              ? "bg-background text-foreground shadow-xs border border-border"
+              : "text-muted-foreground hover:text-foreground"
+          )}
+        >
+          <FileText className="w-3.5 h-3.5 text-primary" />
+          <span>Notes</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("lmr")}
+          className={cn(
+            "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all shrink-0 cursor-pointer",
+            activeTab === "lmr"
+              ? "bg-background text-foreground shadow-xs border border-border"
+              : "text-muted-foreground hover:text-foreground"
+          )}
+        >
+          <Bookmark className="w-3.5 h-3.5 text-amber-500" />
+          <span className="hidden sm:inline">Last Minute Notes</span>
+          <span className="sm:hidden">LMR</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("formulas")}
+          className={cn(
+            "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all shrink-0 cursor-pointer",
+            activeTab === "formulas"
+              ? "bg-background text-foreground shadow-xs border border-border"
+              : "text-muted-foreground hover:text-foreground"
+          )}
+        >
+          <Sigma className="w-3.5 h-3.5 text-purple-500" />
+          <span>Formulas ({formulas.length})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("exam-prep")}
+          className={cn(
+            "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all shrink-0 cursor-pointer",
+            activeTab === "exam-prep"
+              ? "bg-background text-foreground shadow-xs border border-border"
+              : "text-muted-foreground hover:text-foreground"
+          )}
+        >
+          <GraduationCap className="w-3.5 h-3.5 text-emerald-500" />
+          <span className="hidden sm:inline">
+            Exam Preparation ({papers.length})
+          </span>
+          <span className="sm:hidden">Exams ({papers.length})</span>
+        </button>
+      </div>
+
+      {/* Tab Content */}
+      <div className="flex-1 overflow-hidden">
+        {activeTab === "notes" && (
+          <div className="h-full flex flex-col md:flex-row overflow-hidden">
+            {/* Topic Sidebar (Desktop) & Horizontal Strip (Mobile) */}
+            <aside className="md:w-56 border-b md:border-b-0 md:border-r border-border bg-card/40 shrink-0 flex flex-row md:flex-col items-center md:items-stretch gap-1.5 p-2 overflow-x-auto md:overflow-y-auto scrollbar-none">
+              <div className="hidden md:flex items-center justify-between px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
+                <span>Topics ({topicNotes.length})</span>
+                <button
+                  type="button"
+                  onClick={() => setTopicModalOpen(true)}
+                  className="text-primary hover:underline font-semibold cursor-pointer"
+                >
+                  + Add
+                </button>
+              </div>
+
+              {topicNotes.length === 0 ? (
+                <div className="flex items-center md:flex-col md:items-start gap-2 px-2 py-1 text-[11px] text-muted-foreground">
+                  <span className="whitespace-nowrap">General Notes</span>
+                  <button
+                    type="button"
+                    onClick={() => setTopicModalOpen(true)}
+                    className="text-[11px] text-primary hover:underline font-medium whitespace-nowrap cursor-pointer"
+                  >
+                    + Create Topic Page
+                  </button>
+                </div>
+              ) : (
+                topicNotes.map((topic) => {
+                  const isSelected = activeTopic?.id === topic.id;
+                  return (
+                    <div
+                      key={topic.id}
+                      onClick={() => setSelectedTopicId(topic.id)}
+                      className={cn(
+                        "flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors shrink-0 group",
+                        isSelected
+                          ? "bg-primary text-primary-foreground shadow-xs font-semibold"
+                          : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
+                      )}
+                    >
+                      <span className="truncate max-w-[130px] md:max-w-none">
+                        {topic.title}
+                      </span>
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openRenameTopicModal(topic);
+                          }}
+                          className={cn(
+                            "p-0.5 rounded opacity-70 hover:opacity-100 cursor-pointer",
+                            isSelected
+                              ? "hover:bg-primary-foreground/20"
+                              : "hover:text-foreground"
+                          )}
+                          title="Rename topic"
+                        >
+                          <Pencil className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            deleteTopicNote.mutate(topic.id);
+                            if (selectedTopicId === topic.id) {
+                              setSelectedTopicId(null);
+                            }
+                          }}
+                          className={cn(
+                            "p-0.5 rounded opacity-70 hover:opacity-100 cursor-pointer",
+                            isSelected
+                              ? "hover:bg-primary-foreground/20"
+                              : "hover:text-destructive"
+                          )}
+                          title="Delete topic"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </aside>
+
+            {/* Active Topic Editor (or General Subject Notes fallback) */}
+            <div className="flex-1 h-full overflow-hidden flex flex-col">
+              {activeTopic ? (
+                <MarkdownMathEditor
+                  value={topicContent}
+                  onChange={(val) => {
+                    setTopicContent(val);
+                    setTopicSaved(false);
+                  }}
+                  placeholder={`Write notes for "${activeTopic.title}" using Markdown & LaTeX ($...$ or $$...$$)...`}
+                  helperText={`Topic: ${activeTopic.title} • Markdown & LaTeX`}
+                />
+              ) : (
+                <MarkdownMathEditor
+                  value={notesMarkdown}
+                  onChange={(val) => {
+                    setNotesMarkdown(val);
+                    setIsSaved(false);
+                  }}
+                  placeholder={`Write structured study notes for ${subject.name} using Markdown & LaTeX ($...$ or $$...$$)...`}
+                  helperText="Subject Notes • Markdown & LaTeX"
+                />
+              )}
+            </div>
+          </div>
+        )}
+
+        {activeTab === "lmr" && (
+          <MarkdownMathEditor
+            value={lmrMarkdown}
+            onChange={(val) => {
+              setLmrMarkdown(val);
+              setIsSaved(false);
+            }}
+            placeholder={`Write last-minute revision (LMR) key takeaways, traps, and shortcuts for ${subject.name}...`}
+            helperText="Last Minute Revision (LMR) • High-yield summary"
+          />
+        )}
+
+        {activeTab === "formulas" && (
+          <div className="h-full overflow-auto p-3.5 sm:p-6 max-w-6xl mx-auto">
+            {formulasLoading ? (
+              <div className="flex justify-center py-16">
+                <Loader2 className="w-6 h-6 animate-spin text-primary" />
+              </div>
+            ) : formulas.length === 0 ? (
+              <EmptyState
+                icon={Sigma}
+                title="No Formulas Added Yet"
+                description="Add subject formulas directly here, or pin formulas inside this subject's Exam Papers—they will automatically appear here too."
+                action={
+                  <Button
+                    size="sm"
+                    onClick={() => setFormulaOpen(true)}
+                    className="gap-1.5 text-xs font-semibold cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Add First Formula
+                  </Button>
+                }
+              />
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {formulas.map((f) => (
+                  <div
+                    key={f.id}
+                    className="p-4 rounded-xl border border-border bg-card shadow-xs space-y-2.5 flex flex-col justify-between"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h4 className="text-xs font-bold text-foreground">
+                          {f.title}
+                        </h4>
+                        {f.paperId && (
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] font-mono mt-1 h-4 px-1.5"
+                          >
+                            From Exam Paper
+                          </Badge>
+                        )}
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        onClick={() => deleteFormula.mutate(f.id)}
+                        className="h-7 w-7 text-muted-foreground hover:text-destructive shrink-0 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
+
+                    <div className="p-3 rounded-lg bg-muted/30 border border-border/60 overflow-x-auto">
+                      <MathPreview content={`$$${f.latexFormula}$$`} />
+                    </div>
+
+                    {f.description && (
+                      <p className="text-[11px] text-muted-foreground">
+                        {f.description}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === "exam-prep" && (
+          <div className="h-full overflow-auto p-3.5 sm:p-6 max-w-6xl mx-auto">
+            {papersLoading ? (
+              <div className="flex justify-center py-16">
+                <Loader2 className="w-6 h-6 animate-spin text-primary" />
+              </div>
+            ) : papers.length === 0 ? (
+              <EmptyState
+                icon={GraduationCap}
+                title="No Exam Papers Linked Yet"
+                description={`Add a PYQ, university paper, or mock test for ${subject.name} to solve questions with PDF viewing, LMR notes, and formulas.`}
+                action={
+                  <AddPaperModal
+                    defaultSubjectId={subject.id}
+                    defaultSubjectName={subject.name}
+                  />
+                }
+              />
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {papers.map((paper) => (
+                  <Link
+                    key={paper.id}
+                    href={`/papers/${paper.id}`}
+                    className="p-4 sm:p-5 rounded-xl border border-border bg-card shadow-xs hover:border-primary/40 transition-all space-y-3 group block"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h4 className="text-sm font-bold text-foreground group-hover:text-primary transition-colors truncate">
+                          {paper.title}
+                        </h4>
+                        <div className="flex items-center gap-1.5 mt-1">
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] font-mono h-4 px-1.5"
+                          >
+                            {paper.examYear}
+                          </Badge>
+                          <span className="text-[11px] text-muted-foreground">
+                            {paper.totalQuestions} Questions
+                          </span>
+                        </div>
+                      </div>
+                      <ArrowRight className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-transform group-hover:translate-x-0.5 shrink-0" />
+                    </div>
+
+                    <ProgressBar
+                      value={paper.solvedCount}
+                      total={paper.totalQuestions}
+                      showLabel
+                      size="xs"
+                    />
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Add Formula Modal */}
+      <Dialog open={formulaOpen} onOpenChange={setFormulaOpen}>
+        <DialogContent className="sm:max-w-md bg-card max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold">
+              Add Formula to {subject.name}
+            </DialogTitle>
+          </DialogHeader>
+
+          <form onSubmit={handleAddFormula} className="space-y-4 pt-2">
+            <div>
+              <label className="text-xs font-medium block mb-1">
+                Formula Title
+              </label>
+              <Input
+                value={formulaTitle}
+                onChange={(e) => setFormulaTitle(e.target.value)}
+                placeholder="e.g. Little's Law, Bayes' Theorem"
+                required
+                className="text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-medium block mb-1">
+                LaTeX Expression
+              </label>
+              <Input
+                value={latexFormula}
+                onChange={(e) => setLatexFormula(e.target.value)}
+                placeholder="e.g. L = \lambda \cdot W"
+                required
+                className="text-xs font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-medium block mb-1">
+                Notes / Usage Hint (Optional)
+              </label>
+              <Input
+                value={formulaDesc}
+                onChange={(e) => setFormulaDesc(e.target.value)}
+                placeholder="e.g. Valid for any stable queueing system"
+                className="text-xs"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setFormulaOpen(false)}
+                className="text-xs"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={saveFormula.isPending}
+                className="text-xs font-semibold"
+              >
+                {saveFormula.isPending ? "Saving..." : "Save Formula"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* New / Rename Topic Modal */}
+      <Dialog open={topicModalOpen} onOpenChange={setTopicModalOpen}>
+        <DialogContent className="sm:max-w-md bg-card max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold">
+              {editingTopic
+                ? "Rename Topic"
+                : `New Topic Note in ${subject.name}`}
+            </DialogTitle>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveTopicModal} className="space-y-4 pt-2">
+            <div>
+              <label className="text-xs font-medium block mb-1">
+                Topic / Chapter Title
+              </label>
+              <Input
+                value={newTopicTitle}
+                onChange={(e) => setNewTopicTitle(e.target.value)}
+                placeholder="e.g. Deadlocks, Paging, CPU Scheduling"
+                required
+                className="text-xs"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setTopicModalOpen(false)}
+                className="text-xs"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={createTopicNote.isPending || updateTopicNote.isPending}
+                className="text-xs font-semibold"
+              >
+                {createTopicNote.isPending || updateTopicNote.isPending
+                  ? "Saving..."
+                  : editingTopic
+                  ? "Save Name"
+                  : "Create Topic"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

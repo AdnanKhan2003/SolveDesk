@@ -5,17 +5,24 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
+  GraduationCap,
   FileText,
   User,
   Settings,
   LogOut,
   LogIn,
   Loader2,
+  Search,
+  PanelLeft,
 } from "lucide-react";
 import { SolveDeskLogo } from "@/components/brand/logo";
 import { useSidebar, SidebarTrigger } from "@/components/ui/sidebar";
 import { useSession, signOut } from "@/lib/auth-client";
 import { UserAvatar } from "@/components/common/user-avatar";
+import {
+  GlobalSearchModal,
+  openGlobalSearch,
+} from "@/components/common/global-search-modal";
 import {
   Tooltip,
   TooltipContent,
@@ -86,6 +93,11 @@ export function Sidebar() {
       icon: LayoutDashboard,
     },
     {
+      label: "Courses & Exams",
+      href: "/courses",
+      icon: GraduationCap,
+    },
+    {
       label: "Question Papers",
       href: "/papers",
       icon: FileText,
@@ -151,14 +163,58 @@ export function Sidebar() {
                       variant="ghost"
                       size="icon-xs"
                       onClick={toggleSidebar}
-                      className="text-primary hover:bg-primary/10 rounded-md h-8 w-8 cursor-pointer flex items-center justify-center"
+                      className="group/logo text-primary hover:bg-primary/10 rounded-md h-8 w-8 cursor-pointer flex items-center justify-center"
+                      aria-label="Expand sidebar"
                     />
                   }
                 >
-                  <SolveDeskLogo size={20} />
+                  <SolveDeskLogo
+                    size={20}
+                    className="group-hover/logo:hidden"
+                  />
+                  <PanelLeft className="w-4 h-4 hidden group-hover/logo:block text-foreground" />
                 </TooltipTrigger>
                 <TooltipContent side="right">
                   Expand Sidebar (Ctrl+B)
+                </TooltipContent>
+              </Tooltip>
+            )}
+          </div>
+
+          {/* Quick Search Trigger */}
+          <div className={cn("px-2 pt-2", !open && "px-2")}>
+            {open ? (
+              <button
+                type="button"
+                onClick={() => {
+                  handleNavClick();
+                  openGlobalSearch();
+                }}
+                className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg border border-border bg-muted/30 hover:bg-muted/60 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <Search className="w-3.5 h-3.5" />
+                  <span>Quick Search...</span>
+                </span>
+                <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-background border border-border">
+                  Ctrl+K
+                </kbd>
+              </button>
+            ) : (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <button
+                      type="button"
+                      onClick={openGlobalSearch}
+                      className="flex items-center justify-center p-2.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors w-full cursor-pointer"
+                    />
+                  }
+                >
+                  <Search className="w-4 h-4 shrink-0" />
+                </TooltipTrigger>
+                <TooltipContent side="right" className="font-medium text-xs">
+                  Quick Search (Ctrl+K)
                 </TooltipContent>
               </Tooltip>
             )}
@@ -170,6 +226,8 @@ export function Sidebar() {
               const Icon = item.icon;
               const isActive =
                 pathname === item.href ||
+                (item.href === "/courses" &&
+                  (pathname.startsWith("/courses") || pathname.startsWith("/subjects"))) ||
                 (item.href === "/papers" && pathname.startsWith("/papers"));
 
               if (!open) {
@@ -343,6 +401,7 @@ export function Sidebar() {
         )}
       </div>
     </aside>
+    <GlobalSearchModal />
   </>
   );
 }

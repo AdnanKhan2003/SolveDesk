@@ -53,6 +53,30 @@ export function useUpdateCourseMutation(id: string) {
   });
 }
 
+export function useUpdateCourseByIdMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      id,
+      data,
+    }: {
+      id: string;
+      data: UpdateCourseInput;
+    }) => {
+      const res = await apiClient.patch<unknown, ApiResponseEnvelope<CourseRecord>>(
+        `/courses/${id}`,
+        data
+      );
+      return res.data;
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["courses"] });
+      queryClient.invalidateQueries({ queryKey: ["courses", variables.id] });
+    },
+  });
+}
+
 export function useDeleteCourseMutation() {
   const queryClient = useQueryClient();
 

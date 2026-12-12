@@ -13,6 +13,7 @@ import {
 import { PageHeader } from "@/components/common/page-header";
 import { StatusBadge } from "@/components/common/status-badge";
 import { RevisionCheatSheetModal } from "@/components/workspace/revision-cheat-sheet-modal";
+import { ExamTimer } from "@/components/workspace/exam-timer";
 import { PdfPane } from "@/components/workspace/pdf-pane";
 import { NotesPane } from "@/components/workspace/notes-pane";
 import { WorkspaceSkeleton } from "@/components/common/skeletons";
@@ -110,6 +111,8 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
             {doubtCount > 0 && <StatusBadge status="doubt" size="xs" />}
             {revisionCount > 0 && <StatusBadge status="revision" size="xs" />}
           </span>
+
+          <ExamTimer />
 
           <span className="text-border hidden xs:inline">|</span>
 

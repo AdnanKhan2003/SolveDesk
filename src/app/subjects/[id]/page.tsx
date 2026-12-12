@@ -10,15 +10,18 @@ import {
   GraduationCap,
   Save,
   Plus,
+  Pencil,
   Trash2,
   ArrowRight,
   Loader2,
 } from "lucide-react";
+import { SubjectNoteRecord } from "@/lib/store";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyState } from "@/components/common/empty-state";
 import { ProgressBar } from "@/components/common/progress-bar";
 import { MarkdownMathEditor } from "@/components/workspace/markdown-math-editor";
 import { MathPreview } from "@/components/workspace/math-preview";
+import { SubjectRevisionModal } from "@/components/workspace/subject-revision-modal";
 import { AddPaperModal } from "@/components/papers/add-paper-modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -75,8 +78,9 @@ export default function SubjectWorkspacePage() {
   const [topicSaved, setTopicSaved] = useState(true);
   const [prevTopicSyncKey, setPrevTopicSyncKey] = useState("");
 
-  // New topic modal state
+  // New / rename topic modal state
   const [topicModalOpen, setTopicModalOpen] = useState(false);
+  const [editingTopic, setEditingTopic] = useState<SubjectNoteRecord | null>(null);
   const [newTopicTitle, setNewTopicTitle] = useState("");
 
   const [notesMarkdown, setNotesMarkdown] = useState("");
@@ -128,17 +132,37 @@ export default function SubjectWorkspacePage() {
     setIsSaved(true);
   };
 
-  const handleCreateTopic = async (e: React.FormEvent) => {
+  const openNewTopicModal = () => {
+    setEditingTopic(null);
+    setNewTopicTitle("");
+    setTopicModalOpen(true);
+  };
+
+  const openRenameTopicModal = (topic: SubjectNoteRecord) => {
+    setEditingTopic(topic);
+    setNewTopicTitle(topic.title);
+    setTopicModalOpen(true);
+  };
+
+  const handleSaveTopicModal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTopicTitle.trim()) return;
-    const created = await createTopicNote.mutateAsync({
-      title: newTopicTitle.trim(),
-      contentMarkdown: "",
-    });
-    if (created) {
-      setSelectedTopicId(created.id);
+    if (editingTopic) {
+      await updateTopicNote.mutateAsync({
+        noteId: editingTopic.id,
+        data: { title: newTopicTitle.trim() },
+      });
+    } else {
+      const created = await createTopicNote.mutateAsync({
+        title: newTopicTitle.trim(),
+        contentMarkdown: "",
+      });
+      if (created) {
+        setSelectedTopicId(created.id);
+      }
     }
     setNewTopicTitle("");
+    setEditingTopic(null);
     setTopicModalOpen(false);
   };
 
@@ -194,15 +218,25 @@ export default function SubjectWorkspacePage() {
         ]}
         badge={subject.code || undefined}
       >
-        {(activeTab === "notes" || activeTab === "lmr") && (
-          <div className="flex items-center gap-1.5">
-            {activeTab === "notes" && (
-              <Button
-                size="xs"
-                variant="outline"
-                onClick={() => setTopicModalOpen(true)}
-                className="gap-1 text-xs h-7 px-2 cursor-pointer"
-              >
+        <div className="flex items-center gap-1.5">
+          <SubjectRevisionModal
+            subjectName={subject.name}
+            subjectCode={subject.code}
+            courseTitle={course?.title}
+            generalNotesMarkdown={notesMarkdown}
+            lmrMarkdown={lmrMarkdown}
+            topicNotes={topicNotes}
+            formulas={formulas}
+          />
+          {(activeTab === "notes" || activeTab === "lmr") && (
+            <>
+              {activeTab === "notes" && (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  onClick={openNewTopicModal}
+                  className="gap-1 text-xs h-7 px-2 cursor-pointer"
+                >
                 <Plus className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">New Topic</span>
               </Button>
@@ -235,7 +269,7 @@ export default function SubjectWorkspacePage() {
                   : "Save"}
               </span>
             </Button>
-          </div>
+          </>
         )}
         {activeTab === "formulas" && (
           <Button
@@ -253,6 +287,7 @@ export default function SubjectWorkspacePage() {
             defaultSubjectName={subject.name}
           />
         )}
+        </div>
       </PageHeader>
 
       {/* 4-Tab Bar */}
@@ -363,25 +398,43 @@ export default function SubjectWorkspacePage() {
                       <span className="truncate max-w-[130px] md:max-w-none">
                         {topic.title}
                       </span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          deleteTopicNote.mutate(topic.id);
-                          if (selectedTopicId === topic.id) {
-                            setSelectedTopicId(null);
-                          }
-                        }}
-                        className={cn(
-                          "p-0.5 rounded opacity-70 hover:opacity-100 cursor-pointer",
-                          isSelected
-                            ? "hover:bg-primary-foreground/20"
-                            : "hover:text-destructive"
-                        )}
-                        title="Delete topic"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openRenameTopicModal(topic);
+                          }}
+                          className={cn(
+                            "p-0.5 rounded opacity-70 hover:opacity-100 cursor-pointer",
+                            isSelected
+                              ? "hover:bg-primary-foreground/20"
+                              : "hover:text-foreground"
+                          )}
+                          title="Rename topic"
+                        >
+                          <Pencil className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            deleteTopicNote.mutate(topic.id);
+                            if (selectedTopicId === topic.id) {
+                              setSelectedTopicId(null);
+                            }
+                          }}
+                          className={cn(
+                            "p-0.5 rounded opacity-70 hover:opacity-100 cursor-pointer",
+                            isSelected
+                              ? "hover:bg-primary-foreground/20"
+                              : "hover:text-destructive"
+                          )}
+                          title="Delete topic"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
                     </div>
                   );
                 })
@@ -627,16 +680,18 @@ export default function SubjectWorkspacePage() {
         </DialogContent>
       </Dialog>
 
-      {/* New Topic Modal */}
+      {/* New / Rename Topic Modal */}
       <Dialog open={topicModalOpen} onOpenChange={setTopicModalOpen}>
         <DialogContent className="sm:max-w-md bg-card max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-base font-bold">
-              New Topic Note in {subject.name}
+              {editingTopic
+                ? "Rename Topic"
+                : `New Topic Note in ${subject.name}`}
             </DialogTitle>
           </DialogHeader>
 
-          <form onSubmit={handleCreateTopic} className="space-y-4 pt-2">
+          <form onSubmit={handleSaveTopicModal} className="space-y-4 pt-2">
             <div>
               <label className="text-xs font-medium block mb-1">
                 Topic / Chapter Title
@@ -663,10 +718,14 @@ export default function SubjectWorkspacePage() {
               <Button
                 type="submit"
                 size="sm"
-                disabled={createTopicNote.isPending}
+                disabled={createTopicNote.isPending || updateTopicNote.isPending}
                 className="text-xs font-semibold"
               >
-                {createTopicNote.isPending ? "Creating..." : "Create Topic"}
+                {createTopicNote.isPending || updateTopicNote.isPending
+                  ? "Saving..."
+                  : editingTopic
+                  ? "Save Name"
+                  : "Create Topic"}
               </Button>
             </div>
           </form>

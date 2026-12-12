@@ -61,6 +61,30 @@ export function useUpdateSubjectMutation(id: string) {
   });
 }
 
+export function useUpdateSubjectByIdMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      id,
+      data,
+    }: {
+      id: string;
+      data: UpdateSubjectInput;
+    }) => {
+      const res = await apiClient.patch<unknown, ApiResponseEnvelope<SubjectRecord>>(
+        `/subjects/${id}`,
+        data
+      );
+      return res.data;
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["subject", variables.id] });
+      queryClient.invalidateQueries({ queryKey: ["subjects"] });
+    },
+  });
+}
+
 export function useDeleteSubjectMutation() {
   const queryClient = useQueryClient();
 

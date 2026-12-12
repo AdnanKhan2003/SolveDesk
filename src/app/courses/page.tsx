@@ -6,11 +6,13 @@ import {
   GraduationCap,
   BookOpen,
   Plus,
+  Pencil,
   Trash2,
   ArrowRight,
   Loader2,
   Award,
 } from "lucide-react";
+import { CourseRecord } from "@/lib/store";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyState } from "@/components/common/empty-state";
 import { Button } from "@/components/ui/button";
@@ -25,6 +27,7 @@ import {
 import {
   useCoursesQuery,
   useCreateCourseMutation,
+  useUpdateCourseByIdMutation,
   useDeleteCourseMutation,
 } from "@/hooks/use-courses-query";
 import { cn } from "@/lib/utils";
@@ -32,30 +35,62 @@ import { cn } from "@/lib/utils";
 export default function CoursesPage() {
   const { data: courses = [], isLoading } = useCoursesQuery();
   const createCourse = useCreateCourseMutation();
+  const updateCourse = useUpdateCourseByIdMutation();
   const deleteCourse = useDeleteCourseMutation();
 
   const [open, setOpen] = useState(false);
+  const [editingCourse, setEditingCourse] = useState<CourseRecord | null>(null);
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<"course" | "exam">("exam");
   const [description, setDescription] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const openCreateModal = () => {
+    setEditingCourse(null);
+    setTitle("");
+    setCategory("exam");
+    setDescription("");
+    setFormError(null);
+    setOpen(true);
+  };
+
+  const openEditModal = (course: CourseRecord) => {
+    setEditingCourse(course);
+    setTitle(course.title);
+    setCategory(course.category);
+    setDescription(course.description || "");
+    setFormError(null);
+    setOpen(true);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
     setFormError(null);
     try {
-      await createCourse.mutateAsync({
-        title: title.trim(),
-        category,
-        description: description.trim(),
-      });
+      if (editingCourse) {
+        await updateCourse.mutateAsync({
+          id: editingCourse.id,
+          data: {
+            title: title.trim(),
+            category,
+            description: description.trim(),
+          },
+        });
+      } else {
+        await createCourse.mutateAsync({
+          title: title.trim(),
+          category,
+          description: description.trim(),
+        });
+      }
       setTitle("");
       setDescription("");
+      setEditingCourse(null);
       setOpen(false);
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : "Failed to create course"
+        err instanceof Error ? err.message : "Failed to save course"
       );
     }
   };
@@ -71,7 +106,7 @@ export default function CoursesPage() {
       >
         <Button
           size="xs"
-          onClick={() => setOpen(true)}
+          onClick={openCreateModal}
           className="gap-1.5 text-xs font-semibold h-7 px-2.5 cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
@@ -134,15 +169,26 @@ export default function CoursesPage() {
                       </div>
                     </div>
 
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      onClick={() => deleteCourse.mutate(course.id)}
-                      className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10 shrink-0 cursor-pointer"
-                      title="Delete course"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        onClick={() => openEditModal(course)}
+                        className="h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
+                        title="Edit course"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        onClick={() => deleteCourse.mutate(course.id)}
+                        className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer"
+                        title="Delete course"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
                   </div>
 
                   {course.description && (
@@ -178,16 +224,16 @@ export default function CoursesPage() {
         )}
       </div>
 
-      {/* Add Course Modal */}
+      {/* Add / Edit Course Modal */}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-md bg-card max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-base font-bold">
-              Add Course or Exam
+              {editingCourse ? "Edit Course or Exam" : "Add Course or Exam"}
             </DialogTitle>
           </DialogHeader>
 
-          <form onSubmit={handleCreate} className="space-y-4 pt-2">
+          <form onSubmit={handleSubmit} className="space-y-4 pt-2">
             {formError && (
               <div className="p-2.5 rounded-md bg-destructive/10 border border-destructive/20 text-destructive text-xs">
                 {formError}
@@ -250,10 +296,14 @@ export default function CoursesPage() {
               <Button
                 type="submit"
                 size="sm"
-                disabled={createCourse.isPending}
+                disabled={createCourse.isPending || updateCourse.isPending}
                 className="text-xs font-semibold"
               >
-                {createCourse.isPending ? "Creating..." : "Create"}
+                {createCourse.isPending || updateCourse.isPending
+                  ? "Saving..."
+                  : editingCourse
+                  ? "Save Changes"
+                  : "Create"}
               </Button>
             </div>
           </form>

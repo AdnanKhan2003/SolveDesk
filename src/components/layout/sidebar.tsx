@@ -6,7 +6,6 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   GraduationCap,
-  FileText,
   User,
   Settings,
   LogOut,
@@ -74,7 +73,12 @@ export function Sidebar() {
     }
   };
 
-  if (pathname === "/login" || pathname === "/signup") {
+  if (
+    pathname === "/login" ||
+    pathname === "/signup" ||
+    pathname === "/forgot-password" ||
+    pathname === "/reset-password"
+  ) {
     return null;
   }
 
@@ -96,11 +100,6 @@ export function Sidebar() {
       label: "Courses & Exams",
       href: "/courses",
       icon: GraduationCap,
-    },
-    {
-      label: "Question Papers",
-      href: "/papers",
-      icon: FileText,
     },
     {
       label: "Profile",
@@ -227,8 +226,9 @@ export function Sidebar() {
               const isActive =
                 pathname === item.href ||
                 (item.href === "/courses" &&
-                  (pathname.startsWith("/courses") || pathname.startsWith("/subjects"))) ||
-                (item.href === "/papers" && pathname.startsWith("/papers"));
+                  (pathname.startsWith("/courses") ||
+                    pathname.startsWith("/subjects") ||
+                    pathname.startsWith("/papers")));
 
               if (!open) {
                 return (
@@ -330,10 +330,15 @@ export function Sidebar() {
                 </Link>
               )}
               <Link
-                href="/profile"
+                href="/settings"
                 onClick={handleNavClick}
-                className="text-muted-foreground hover:text-foreground p-1.5 rounded-md hover:bg-muted transition-colors cursor-pointer"
-                title="Settings & Profile"
+                className={cn(
+                  "p-1.5 rounded-md transition-colors cursor-pointer",
+                  pathname === "/settings"
+                    ? "bg-primary/10 text-primary"
+                    : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                )}
+                title="Settings"
               >
                 <Settings className="w-3.5 h-3.5" />
               </Link>

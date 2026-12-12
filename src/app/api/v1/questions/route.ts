@@ -77,8 +77,11 @@ export const PATCH = withErrorHandling(async (request: NextRequest) => {
     return bodyResult.errorResponse;
   }
 
-  const { questionId, status } = bodyResult.data;
-  const updated = await updateQuestionStatusService(questionId, status);
+  const { questionId, status, questionNumber } = bodyResult.data;
+  const updated = await updateQuestionStatusService(questionId, {
+    status,
+    questionNumber,
+  });
   if (!updated) {
     return apiError(`Question with ID "${questionId}" does not exist`, {
       status: NOT_FOUND,

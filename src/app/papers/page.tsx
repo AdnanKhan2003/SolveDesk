@@ -132,12 +132,21 @@ function PapersContent() {
           { label: "Question Papers" },
         ]}
         badge={isAdmin && watcherMode ? "Watcher Active" : "Library"}
-      >
-        <AddPaperModal />
-      </PageHeader>
+      />
 
       {/* Main Content Area */}
       <div className="flex-1 overflow-auto p-3.5 sm:p-6 max-w-7xl w-full mx-auto space-y-4 sm:space-y-6">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h1 className="text-base sm:text-lg font-bold text-foreground tracking-tight">
+              Question Papers
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              Practice previous year papers, snip questions, and track revision progress.
+            </p>
+          </div>
+          <AddPaperModal />
+        </div>
         {/* Admin Watcher Control Toolbar */}
         {isAdmin && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200 shadow-xs">

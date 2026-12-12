@@ -7,14 +7,25 @@ export const questionStatusEnum = z.enum([
   "revision",
 ]);
 
-export const updateQuestionStatusSchema = z.strictObject({
-  questionId: z
-    .string()
-    .trim()
-    .min(1, "Question ID cannot be empty")
-    .max(100, "Question ID is too long"),
-  status: questionStatusEnum,
-});
+export const updateQuestionStatusSchema = z
+  .strictObject({
+    questionId: z
+      .string()
+      .trim()
+      .min(1, "Question ID cannot be empty")
+      .max(100, "Question ID is too long"),
+    status: questionStatusEnum.optional(),
+    questionNumber: z
+      .string()
+      .trim()
+      .min(1, "Label cannot be empty")
+      .max(30, "Label must be 30 characters or less")
+      .optional(),
+  })
+  .refine(
+    (data) => data.status !== undefined || data.questionNumber !== undefined,
+    { message: "Provide status or questionNumber to update" }
+  );
 
 export const questionsQuerySchema = z.strictObject({
   paperId: z

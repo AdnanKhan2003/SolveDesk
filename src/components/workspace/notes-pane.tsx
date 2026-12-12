@@ -10,6 +10,7 @@ import {
   Save,
   Sparkles,
   Loader2,
+  Pencil,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,6 +39,7 @@ interface NotesPaneProps {
   paperId: string;
   activeQuestion: QuestionRecord | null;
   onUpdateStatus: (status: QuestionStatus) => void;
+  onRenameQuestion?: (questionNumber: string) => Promise<unknown> | void;
   pendingSnip?: { id: number; markdown: string } | null;
 }
 
@@ -45,6 +47,7 @@ export function NotesPane({
   paperId,
   activeQuestion,
   onUpdateStatus,
+  onRenameQuestion,
   pendingSnip,
 }: NotesPaneProps) {
   const [activeTab, setActiveTab] = useState<"notes" | "lmr" | "formula">(
@@ -53,6 +56,8 @@ export function NotesPane({
   const [solutionMarkdown, setSolutionMarkdown] = useState("");
   const [lmrMarkdown, setLmrMarkdown] = useState("");
   const [isSaved, setIsSaved] = useState(true);
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState("");
 
   // New formula form
   const [newFormulaOpen, setNewFormulaOpen] = useState(false);
@@ -177,15 +182,71 @@ export function NotesPane({
     <div className="flex flex-col h-full bg-background overflow-hidden">
       {/* Question Header & Status Switcher */}
       <div className="h-14 px-3 sm:px-4 border-b border-border bg-card flex items-center justify-between shrink-0 gap-1.5">
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <span className="font-extrabold text-sm sm:text-base text-primary">
-            {activeQuestion.questionNumber === "General"
-              ? "Paper Notes"
-              : activeQuestion.questionNumber}
-          </span>
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+          {isEditingTitle ? (
+            <Input
+              value={titleDraft}
+              onChange={(e) => setTitleDraft(e.target.value)}
+              onBlur={async () => {
+                const next = titleDraft.trim();
+                setIsEditingTitle(false);
+                if (
+                  next &&
+                  next !== activeQuestion.questionNumber &&
+                  onRenameQuestion
+                ) {
+                  await onRenameQuestion(next);
+                }
+              }}
+              onKeyDown={async (e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  const next = titleDraft.trim();
+                  setIsEditingTitle(false);
+                  if (
+                    next &&
+                    next !== activeQuestion.questionNumber &&
+                    onRenameQuestion
+                  ) {
+                    await onRenameQuestion(next);
+                  }
+                } else if (e.key === "Escape") {
+                  setIsEditingTitle(false);
+                }
+              }}
+              maxLength={30}
+              autoFocus
+              className="h-7 w-32 sm:w-44 text-xs font-bold px-2"
+              placeholder="e.g. Q14 or Topic"
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                if (!onRenameQuestion) return;
+                setTitleDraft(
+                  activeQuestion.questionNumber === "General"
+                    ? "Paper Notes"
+                    : activeQuestion.questionNumber
+                );
+                setIsEditingTitle(true);
+              }}
+              title="Click to rename label (e.g. Q14 or topic)"
+              className="inline-flex items-center gap-1.5 font-extrabold text-sm sm:text-base text-primary hover:underline cursor-pointer truncate group"
+            >
+              <span className="truncate">
+                {activeQuestion.questionNumber === "General"
+                  ? "Paper Notes"
+                  : activeQuestion.questionNumber}
+              </span>
+              {onRenameQuestion && (
+                <Pencil className="w-3 h-3 text-muted-foreground opacity-60 group-hover:opacity-100 shrink-0" />
+              )}
+            </button>
+          )}
           {activeQuestion.questionNumber !== "General" && (
-            <span className="text-[11px] sm:text-xs text-muted-foreground font-mono">
-              P.{activeQuestion.pageNumber}
+            <span className="text-[11px] sm:text-xs text-muted-foreground font-mono shrink-0">
+              Page {activeQuestion.pageNumber}
             </span>
           )}
         </div>

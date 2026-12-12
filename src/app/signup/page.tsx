@@ -6,21 +6,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import {
-  Eye,
-  EyeOff,
-  Loader2,
-  Lock,
-  Mail,
-  User,
-  Target,
-} from "lucide-react";
-import { SolveDeskLogo } from "@/components/brand/logo";
+import { Eye, EyeOff, Loader2, Lock, Mail, User, Target } from "lucide-react";
+import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
+import { AuthCardSkeleton } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { signUp } from "@/lib/auth-client";
-import { ThemeToggle } from "@/components/theme-toggle";
 
 const signupSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
@@ -34,7 +25,7 @@ type SignupInput = z.infer<typeof signupSchema>;
 function SignupForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") || "/papers";
+  const callbackUrl = searchParams.get("callbackUrl") || "/dashboard";
   const [authError, setAuthError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -48,7 +39,7 @@ function SignupForm() {
       name: "",
       email: "",
       password: "",
-      targetExam: "GATE CSE 2025",
+      targetExam: "GATE CSE 2026",
     },
   });
 
@@ -77,171 +68,146 @@ function SignupForm() {
   };
 
   return (
-    <Card className="border-border/80 shadow-md">
-      <form onSubmit={handleSubmit(onSubmit)}>
-        <CardContent className="pt-6 space-y-4">
-          <div className="space-y-1 text-center">
-            <h1 className="text-xl font-bold tracking-tight">
-              Create an Account
-            </h1>
-            <p className="text-xs text-muted-foreground">
-              Sign up to save notes, pin formulas, and track PYQ progress
-            </p>
-          </div>
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+      <div className="space-y-1">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          Create your account
+        </h1>
+        <p className="text-xs text-muted-foreground">
+          Save notes, formulas, and track PYQ progress
+        </p>
+      </div>
 
-          {authError && (
-            <div className="p-3 rounded-md bg-destructive/10 text-destructive text-xs border border-destructive/20 leading-relaxed">
-              {authError}
-            </div>
+      {authError && (
+        <div className="p-3 rounded-lg bg-destructive/10 text-destructive text-xs border border-destructive/20 leading-relaxed">
+          {authError}
+        </div>
+      )}
+
+      <div className="space-y-3.5">
+        <div className="space-y-1.5">
+          <label className="text-xs font-medium text-foreground block">
+            Full name
+          </label>
+          <div className="relative">
+            <User className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Adnan"
+              {...register("name")}
+              className="pl-9 h-10 text-xs rounded-lg bg-card/60"
+            />
+          </div>
+          {errors.name && (
+            <p className="text-[11px] text-destructive">{errors.name.message}</p>
           )}
+        </div>
 
-          <div className="space-y-1">
-            <label className="text-xs font-medium block">Full name</label>
-            <div className="relative">
-              <User className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="Adnan"
-                {...register("name")}
-                className="pl-9 text-xs"
-              />
-            </div>
-            {errors.name && (
-              <p className="text-[11px] text-destructive">
-                {errors.name.message}
-              </p>
-            )}
+        <div className="space-y-1.5">
+          <label className="text-xs font-medium text-foreground block">
+            Target Exam / Course
+          </label>
+          <div className="relative">
+            <Target className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="e.g. MCA, GATE CSE, B.Sc Microbiology"
+              {...register("targetExam")}
+              className="pl-9 h-10 text-xs rounded-lg bg-card/60"
+            />
           </div>
+          {errors.targetExam && (
+            <p className="text-[11px] text-destructive">
+              {errors.targetExam.message}
+            </p>
+          )}
+        </div>
 
-          <div className="space-y-1">
-            <label className="text-xs font-medium block">Target Exam</label>
-            <div className="relative">
-              <Target className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="e.g. GATE CSE, JEE Advanced"
-                {...register("targetExam")}
-                className="pl-9 text-xs"
-              />
-            </div>
-            {errors.targetExam && (
-              <p className="text-[11px] text-destructive">
-                {errors.targetExam.message}
-              </p>
-            )}
+        <div className="space-y-1.5">
+          <label className="text-xs font-medium text-foreground block">
+            Email address
+          </label>
+          <div className="relative">
+            <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="email"
+              placeholder="aspirant@solvedesk.app"
+              {...register("email")}
+              className="pl-9 h-10 text-xs rounded-lg bg-card/60"
+            />
           </div>
+          {errors.email && (
+            <p className="text-[11px] text-destructive">
+              {errors.email.message}
+            </p>
+          )}
+        </div>
 
-          <div className="space-y-1">
-            <label className="text-xs font-medium block">Email address</label>
-            <div className="relative">
-              <Mail className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                type="email"
-                placeholder="aspirant@solvedesk.dev"
-                {...register("email")}
-                className="pl-9 text-xs"
-              />
-            </div>
-            {errors.email && (
-              <p className="text-[11px] text-destructive">
-                {errors.email.message}
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-xs font-medium block">Password</label>
-            <div className="relative">
-              <Lock className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                type={showPassword ? "text" : "password"}
-                placeholder="••••••••"
-                {...register("password")}
-                className="pl-9 pr-9 text-xs"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors focus:outline-none cursor-pointer"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? (
-                  <EyeOff className="w-3.5 h-3.5" />
-                ) : (
-                  <Eye className="w-3.5 h-3.5" />
-                )}
-              </button>
-            </div>
-            {errors.password && (
-              <p className="text-[11px] text-destructive">
-                {errors.password.message}
-              </p>
-            )}
-          </div>
-
-          <Button
-            type="submit"
-            className="w-full text-xs font-semibold mt-2"
-            disabled={isSubmitting}
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />
-                Creating account...
-              </>
-            ) : (
-              "Create Account"
-            )}
-          </Button>
-        </CardContent>
-
-        <CardFooter className="pb-6 pt-0 flex flex-col gap-3 text-center border-t border-border/50 mt-4">
-          <p className="text-xs text-muted-foreground mt-3">
-            Already registered?{" "}
-            <Link
-              href="/login"
-              className="font-semibold text-primary hover:underline"
+        <div className="space-y-1.5">
+          <label className="text-xs font-medium text-foreground block">
+            Password
+          </label>
+          <div className="relative">
+            <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type={showPassword ? "text" : "password"}
+              placeholder="••••••••"
+              {...register("password")}
+              className="pl-9 pr-9 h-10 text-xs rounded-lg bg-card/60"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors focus:outline-none cursor-pointer"
+              aria-label={showPassword ? "Hide password" : "Show password"}
             >
-              Sign in
-            </Link>
-          </p>
-        </CardFooter>
-      </form>
-    </Card>
+              {showPassword ? (
+                <EyeOff className="w-4 h-4" />
+              ) : (
+                <Eye className="w-4 h-4" />
+              )}
+            </button>
+          </div>
+          {errors.password && (
+            <p className="text-[11px] text-destructive">
+              {errors.password.message}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <Button
+        type="submit"
+        className="w-full h-10 rounded-lg text-xs font-semibold cursor-pointer"
+        disabled={isSubmitting}
+      >
+        {isSubmitting ? (
+          <>
+            <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />
+            Creating account...
+          </>
+        ) : (
+          "Create account"
+        )}
+      </Button>
+
+      <p className="text-xs text-muted-foreground text-center pt-1">
+        Already registered?{" "}
+        <Link
+          href="/login"
+          className="font-semibold text-foreground hover:underline"
+        >
+          Sign in
+        </Link>
+      </p>
+    </form>
   );
 }
 
 export default function SignupPage() {
   return (
-    <div className="min-h-screen flex flex-col justify-center items-center p-4 bg-background relative select-none">
-      <div className="absolute top-4 right-4">
-        <ThemeToggle />
-      </div>
-
-      <div className="w-full max-w-sm space-y-6">
-        {/* Brand */}
-        <div className="flex flex-col items-center gap-2">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center shadow-sm">
-              <SolveDeskLogo size={22} />
-            </div>
-            <span className="font-extrabold text-lg tracking-tight">
-              SolveDesk
-            </span>
-          </div>
-          <span className="text-[11px] font-mono text-muted-foreground uppercase tracking-widest">
-            Distraction-Free PYQ Engine
-          </span>
-        </div>
-
-        <Suspense
-          fallback={
-            <div className="flex justify-center p-8">
-              <Loader2 className="w-6 h-6 animate-spin text-primary" />
-            </div>
-          }
-        >
-          <SignupForm />
-        </Suspense>
-      </div>
-    </div>
+    <AuthSplitLayout>
+      <Suspense fallback={<AuthCardSkeleton fields={4} showFooter />}>
+        <SignupForm />
+      </Suspense>
+    </AuthSplitLayout>
   );
 }

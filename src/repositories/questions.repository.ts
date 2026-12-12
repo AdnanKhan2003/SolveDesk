@@ -43,15 +43,21 @@ export const questionsRepository = {
   },
 
   /**
-   * Updates question status
+   * Updates question status and/or label
    */
-  async updateStatus(
+  async updateQuestion(
     questionId: string,
-    status: QuestionStatus
+    updates: { status?: QuestionStatus; questionNumber?: string }
   ): Promise<QuestionRow | null> {
     const result = await db
       .update(questionsTable)
-      .set({ status, updatedAt: new Date() })
+      .set({
+        ...(updates.status !== undefined ? { status: updates.status } : {}),
+        ...(updates.questionNumber !== undefined
+          ? { questionNumber: updates.questionNumber }
+          : {}),
+        updatedAt: new Date(),
+      })
       .where(eq(questionsTable.id, questionId))
       .returning();
 

@@ -70,6 +70,14 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
     });
   };
 
+  const handleRenameQuestion = async (questionNumber: string) => {
+    if (!activeQuestion || !questionNumber.trim()) return;
+    await updateStatusMutation.mutateAsync({
+      questionId: activeQuestion.id,
+      questionNumber: questionNumber.trim(),
+    });
+  };
+
   const handleSnipComplete = async (snipDataUrl: string, page: number) => {
     setPendingSnip({
       id: Date.now(),
@@ -95,9 +103,14 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
           ...(activeQuestion ? [{ label: activeQuestion.questionNumber }] : []),
         ]}
         badge={paper?.examYear}
-      >
-        <div className="flex items-center gap-1.5 sm:gap-2.5 text-xs">
-          <span className="text-muted-foreground font-medium hidden sm:inline">Progress:</span>
+      />
+
+      {/* Workspace Sub-Toolbar (Progress, Timer & Cheat Sheet) */}
+      <div className="h-10 px-3 sm:px-4 border-b border-border bg-muted/20 flex items-center justify-between gap-2 shrink-0 select-none">
+        <div className="flex items-center gap-2 text-xs min-w-0">
+          <span className="text-muted-foreground font-medium hidden sm:inline">
+            Progress:
+          </span>
           <span className="font-bold text-emerald-500 whitespace-nowrap">
             <span className="hidden sm:inline">
               {solvedCount} / {paper?.totalQuestions || questions.length} Solved
@@ -106,16 +119,14 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
               {solvedCount}/{paper?.totalQuestions || questions.length}
             </span>
           </span>
-
           <span className="hidden md:inline-flex items-center gap-1.5">
             {doubtCount > 0 && <StatusBadge status="doubt" size="xs" />}
             {revisionCount > 0 && <StatusBadge status="revision" size="xs" />}
           </span>
+        </div>
 
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <ExamTimer />
-
-          <span className="text-border hidden xs:inline">|</span>
-
           <RevisionCheatSheetModal
             paperId={paperId}
             paperTitle={paper?.title || "Question Paper"}
@@ -123,7 +134,7 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
             questions={questions}
           />
         </div>
-      </PageHeader>
+      </div>
 
       {/* Mobile / Tablet Segmented Tab Bar (< lg) */}
       <div className="lg:hidden px-3 py-1.5 border-b border-border bg-card/70 flex items-center shrink-0">
@@ -187,6 +198,7 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
             paperId={paperId}
             activeQuestion={activeQuestion}
             onUpdateStatus={handleUpdateStatus}
+            onRenameQuestion={handleRenameQuestion}
             pendingSnip={pendingSnip}
           />
         </div>

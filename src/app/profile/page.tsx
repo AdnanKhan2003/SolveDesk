@@ -157,31 +157,7 @@ export default function ProfilePage() {
           { label: "Profile & Settings" },
         ]}
         badge="Account"
-      >
-        {session?.user ? (
-          <Button
-            variant="outline"
-            size="xs"
-            onClick={handleSignOut}
-            disabled={isSigningOut}
-            className="gap-1 text-xs text-destructive hover:text-destructive cursor-pointer h-7 px-2 sm:px-2.5"
-          >
-            {isSigningOut ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <LogOut className="w-3.5 h-3.5" />
-            )}
-            <span className="hidden xs:inline">{isSigningOut ? "Signing out..." : "Sign Out"}</span>
-          </Button>
-        ) : (
-          <Link href="/login">
-            <Button size="xs" variant="outline" className="gap-1 text-xs cursor-pointer h-7 px-2 sm:px-2.5">
-              <LogIn className="w-3.5 h-3.5" />
-              <span>Sign In</span>
-            </Button>
-          </Link>
-        )}
-      </PageHeader>
+      />
 
       {/* Main Content Area */}
       <div className="flex-1 overflow-auto p-3.5 sm:p-6 max-w-4xl w-full mx-auto space-y-4 sm:space-y-6">
@@ -223,6 +199,37 @@ export default function ProfilePage() {
                       Edit profile
                     </Button>
                   </a>
+                  {session?.user ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={handleSignOut}
+                      disabled={isSigningOut}
+                      className="rounded-full px-3 h-8 text-xs font-semibold text-destructive hover:text-destructive border-border cursor-pointer gap-1"
+                    >
+                      {isSigningOut ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <LogOut className="w-3.5 h-3.5" />
+                      )}
+                      <span className="hidden xs:inline">
+                        {isSigningOut ? "Signing out..." : "Sign Out"}
+                      </span>
+                    </Button>
+                  ) : (
+                    <Link href="/login">
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="outline"
+                        className="rounded-full px-3 h-8 text-xs font-semibold cursor-pointer gap-1"
+                      >
+                        <LogIn className="w-3.5 h-3.5" />
+                        <span>Sign In</span>
+                      </Button>
+                    </Link>
+                  )}
                 </div>
               </div>
 

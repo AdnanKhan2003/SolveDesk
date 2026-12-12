@@ -31,7 +31,8 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith("/courses") ||
     pathname.startsWith("/subjects") ||
     pathname.startsWith("/papers") ||
-    pathname.startsWith("/profile");
+    pathname.startsWith("/profile") ||
+    pathname.startsWith("/settings");
 
   if (!sessionToken && isProtectedPage) {
     const loginUrl = new URL("/login", request.url);

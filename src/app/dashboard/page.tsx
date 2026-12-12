@@ -69,15 +69,7 @@ export default function DashboardPage() {
           { label: "Overview" },
         ]}
         badge="Active"
-      >
-        <Link href="/papers">
-          <Button size="xs" className="gap-1.5 text-xs font-semibold cursor-pointer h-7 px-2.5">
-            <BookOpen className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Go to Question Papers</span>
-            <span className="sm:hidden">Papers</span>
-          </Button>
-        </Link>
-      </PageHeader>
+      />
 
       {/* Main Content Area */}
       <div className="flex-1 overflow-auto p-3.5 sm:p-6 max-w-7xl w-full mx-auto space-y-4 sm:space-y-6">
@@ -114,6 +106,12 @@ export default function DashboardPage() {
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
+              <Link href="/papers">
+                <Button size="xs" className="gap-1.5 text-xs font-semibold cursor-pointer h-7 px-2.5">
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span>Question Papers</span>
+                </Button>
+              </Link>
               <Link href="/profile">
                 <Button variant="outline" size="xs" className="gap-1 text-xs cursor-pointer h-7">
                   <Target className="w-3 h-3" />

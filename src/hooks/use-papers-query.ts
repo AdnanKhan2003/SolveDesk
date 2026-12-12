@@ -117,13 +117,16 @@ export function useUpdateQuestionStatusMutation(paperId: string) {
     mutationFn: async ({
       questionId,
       status,
+      questionNumber,
     }: {
       questionId: string;
-      status: QuestionStatus;
+      status?: QuestionStatus;
+      questionNumber?: string;
     }) => {
       const res = await apiClient.patch<unknown, ApiResponseEnvelope<QuestionRecord>>("/questions", {
         questionId,
-        status,
+        ...(status !== undefined ? { status } : {}),
+        ...(questionNumber !== undefined ? { questionNumber } : {}),
       });
       return res.data;
     },

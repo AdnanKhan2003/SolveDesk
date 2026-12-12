@@ -73,11 +73,11 @@ export async function getQuestionsByPaperService(
 }
 
 /**
- * Service: Updates question status
+ * Service: Updates question status and/or label
  */
 export async function updateQuestionStatusService(
   questionId: string,
-  status: QuestionStatus
+  updates: { status?: QuestionStatus; questionNumber?: string }
 ): Promise<QuestionRecord | null> {
   let updatedRecord: QuestionRecord | null = null;
   const questionIndex = memoryQuestions.findIndex((q) => q.id === questionId);
@@ -85,14 +85,17 @@ export async function updateQuestionStatusService(
   if (questionIndex !== -1) {
     const updated: QuestionRecord = {
       ...memoryQuestions[questionIndex],
-      status,
+      ...(updates.status !== undefined ? { status: updates.status } : {}),
+      ...(updates.questionNumber !== undefined
+        ? { questionNumber: updates.questionNumber }
+        : {}),
     };
     memoryQuestions[questionIndex] = updated;
     updatedRecord = updated;
   }
 
   try {
-    const q = await questionsRepository.updateStatus(questionId, status);
+    const q = await questionsRepository.updateQuestion(questionId, updates);
 
     if (q) {
       return {

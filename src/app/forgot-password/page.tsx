@@ -5,17 +5,10 @@ import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import {
-  Mail,
-  ArrowLeft,
-  CheckCircle2,
-  Loader2,
-  KeyRound,
-} from "lucide-react";
-import { SolveDeskLogo } from "@/components/brand/logo";
+import { Mail, ArrowLeft, CheckCircle2, Loader2 } from "lucide-react";
+import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent } from "@/components/ui/card";
 import { requestPasswordReset } from "@/lib/auth-client";
 
 const forgotPasswordSchema = z.strictObject({
@@ -52,7 +45,9 @@ export default function ForgotPasswordPage() {
       });
 
       if (res.error) {
-        setAuthError(res.error.message || "Failed to send reset link. Please try again.");
+        setAuthError(
+          res.error.message || "Failed to send reset link. Please try again."
+        );
       } else {
         setSubmittedEmail(data.email);
       }
@@ -66,147 +61,117 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-4 bg-background select-none">
-      <div className="w-full max-w-sm space-y-6">
-        {/* Brand Header */}
-        <div className="flex flex-col items-center justify-center space-y-2 text-center">
-          <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shadow-sm">
-            <SolveDeskLogo size={26} />
+    <AuthSplitLayout>
+      {submittedEmail ? (
+        <div className="space-y-5">
+          <div className="w-11 h-11 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 flex items-center justify-center">
+            <CheckCircle2 className="w-5 h-5" />
           </div>
-          <div className="flex items-center gap-1.5 justify-center">
-            <span className="text-base font-bold tracking-tight text-foreground">
-              SolveDesk
-            </span>
-            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border">
-              v1.0
-            </span>
+          <div className="space-y-1">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
+              Check your email
+            </h1>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              We sent password reset instructions to{" "}
+              <span className="font-semibold text-foreground">
+                {submittedEmail}
+              </span>
+              .
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-lg bg-muted/40 border border-border text-[11px] text-muted-foreground space-y-1">
+            <p className="font-medium text-foreground">Next steps:</p>
+            <p>1. Open the email from SolveDesk.</p>
+            <p>2. Click the link to set a new password.</p>
+            <p className="text-[10px] text-muted-foreground/80 pt-1">
+              Did not receive the email? Check your spam folder or try again.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-2 pt-1">
+            <Button
+              variant="outline"
+              onClick={() => setSubmittedEmail(null)}
+              className="w-full h-10 rounded-lg text-xs cursor-pointer"
+            >
+              Resend or use another email
+            </Button>
+            <Link href="/login" className="w-full">
+              <Button
+                variant="ghost"
+                className="w-full h-9 text-xs text-muted-foreground hover:text-foreground cursor-pointer gap-1.5"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to Sign in</span>
+              </Button>
+            </Link>
           </div>
         </div>
+      ) : (
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+          <div className="space-y-1">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
+              Reset password
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              Enter your email to receive a password recovery link
+            </p>
+          </div>
 
-        {submittedEmail ? (
-          /* Success Card */
-          <Card className="border-border/80 shadow-md">
-            <CardContent className="pt-6 pb-6 text-center space-y-4">
-              <div className="w-12 h-12 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 flex items-center justify-center mx-auto">
-                <CheckCircle2 className="w-6 h-6" />
-              </div>
-              <div className="space-y-1">
-                <h1 className="text-lg font-bold tracking-tight text-foreground">
-                  Check your email
-                </h1>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  We have sent password reset instructions to{" "}
-                  <span className="font-semibold text-foreground">
-                    {submittedEmail}
-                  </span>
-                  .
-                </p>
-              </div>
+          {authError && (
+            <div className="p-3 rounded-lg bg-destructive/10 text-destructive text-xs border border-destructive/20 leading-relaxed">
+              {authError}
+            </div>
+          )}
 
-              <div className="p-3 rounded-lg bg-muted/40 border border-border text-[11px] text-muted-foreground text-left space-y-1">
-                <p className="font-medium text-foreground">Next steps:</p>
-                <p>1. Open the email from SolveDesk.</p>
-                <p>2. Click the link to set a new password.</p>
-                <p className="text-[10px] text-muted-foreground/80 pt-1">
-                  Did not receive the email? Check your spam folder or try again.
-                </p>
-              </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-foreground block">
+              Email address
+            </label>
+            <div className="relative">
+              <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                type="email"
+                placeholder="adnan@solvedesk.app"
+                {...register("email")}
+                className="pl-9 h-10 text-xs rounded-lg bg-card/60"
+                autoFocus
+              />
+            </div>
+            {errors.email && (
+              <p className="text-[11px] text-destructive">
+                {errors.email.message}
+              </p>
+            )}
+          </div>
 
-              <div className="pt-2 flex flex-col gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setSubmittedEmail(null)}
-                  className="w-full text-xs cursor-pointer"
-                >
-                  Resend or use another email
-                </Button>
-                <Link href="/login" className="w-full">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="w-full text-xs text-muted-foreground hover:text-foreground cursor-pointer gap-1.5"
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                    <span>Back to Sign In</span>
-                  </Button>
-                </Link>
-              </div>
-            </CardContent>
-          </Card>
-        ) : (
-          /* Request Form Card */
-          <Card className="border-border/80 shadow-md">
-            <form onSubmit={handleSubmit(onSubmit)}>
-              <CardContent className="pt-6 space-y-4">
-                <div className="space-y-1 text-center">
-                  <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center mx-auto mb-2">
-                    <KeyRound className="w-4 h-4" />
-                  </div>
-                  <h1 className="text-xl font-bold tracking-tight">
-                    Reset Password
-                  </h1>
-                  <p className="text-xs text-muted-foreground">
-                    Enter your email to receive a password recovery link
-                  </p>
-                </div>
+          <Button
+            type="submit"
+            className="w-full h-10 rounded-lg text-xs font-semibold cursor-pointer"
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />
+                Sending reset link...
+              </>
+            ) : (
+              "Send reset link"
+            )}
+          </Button>
 
-                {authError && (
-                  <div className="p-3 rounded-md bg-destructive/10 text-destructive text-xs border border-destructive/20 leading-relaxed">
-                    {authError}
-                  </div>
-                )}
-
-                <div className="space-y-1">
-                  <label className="text-xs font-medium block">
-                    Email address
-                  </label>
-                  <div className="relative">
-                    <Mail className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      type="email"
-                      placeholder="aspirant@solvedesk.dev"
-                      {...register("email")}
-                      className="pl-9 text-xs"
-                      autoFocus
-                    />
-                  </div>
-                  {errors.email && (
-                    <p className="text-[11px] text-destructive">
-                      {errors.email.message}
-                    </p>
-                  )}
-                </div>
-
-                <Button
-                  type="submit"
-                  className="w-full text-xs font-semibold cursor-pointer"
-                  disabled={isSubmitting}
-                >
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />
-                      Sending reset link...
-                    </>
-                  ) : (
-                    "Send Reset Link"
-                  )}
-                </Button>
-
-                <div className="text-center pt-2">
-                  <Link
-                    href="/login"
-                    className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground font-medium transition-colors cursor-pointer"
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                    <span>Back to Sign In</span>
-                  </Link>
-                </div>
-              </CardContent>
-            </form>
-          </Card>
-        )}
-      </div>
-    </div>
+          <div className="text-center pt-1">
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground font-medium transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to Sign in</span>
+            </Link>
+          </div>
+        </form>
+      )}
+    </AuthSplitLayout>
   );
 }

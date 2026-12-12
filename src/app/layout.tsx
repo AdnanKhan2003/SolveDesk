@@ -8,6 +8,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
 import { QueryProvider } from "@/providers/query-provider";
 import { ReduxProvider } from "@/providers/redux-provider";
+import { SmoothScrollProvider } from "@/providers/smooth-scroll-provider";
 
 export const metadata: Metadata = {
   title: "SolveDesk | Intelligent PYQ & Revision Workspace",
@@ -58,7 +59,9 @@ export default function RootLayout({
                     <Sidebar />
                   </Suspense>
                   <main className="flex-1 h-full overflow-auto bg-background min-w-0">
-                    {children}
+                    <Suspense fallback={null}>
+                      <SmoothScrollProvider>{children}</SmoothScrollProvider>
+                    </Suspense>
                   </main>
                 </SidebarProvider>
               </TooltipProvider>

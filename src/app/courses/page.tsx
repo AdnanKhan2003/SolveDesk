@@ -15,6 +15,7 @@ import {
 import { CourseRecord } from "@/lib/store";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyState } from "@/components/common/empty-state";
+import { CoursesGridSkeleton } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -103,23 +104,30 @@ export default function CoursesPage() {
           { label: "Courses & Exams" },
         ]}
         badge={`${courses.length}`}
-      >
-        <Button
-          size="xs"
-          onClick={openCreateModal}
-          className="gap-1.5 text-xs font-semibold h-7 px-2.5 cursor-pointer"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Add Course / Exam</span>
-          <span className="sm:hidden">Add</span>
-        </Button>
-      </PageHeader>
+      />
 
       <div className="flex-1 overflow-auto p-3.5 sm:p-6 max-w-7xl w-full mx-auto space-y-5">
-        {isLoading ? (
-          <div className="flex items-center justify-center py-20">
-            <Loader2 className="w-6 h-6 animate-spin text-primary" />
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h1 className="text-base sm:text-lg font-bold text-foreground tracking-tight">
+              Courses &amp; Exam Tracks
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              Organize subjects, notes, formulas, and exam papers under each course or exam.
+            </p>
           </div>
+          <Button
+            size="xs"
+            onClick={openCreateModal}
+            className="gap-1.5 text-xs font-semibold h-8 px-3 cursor-pointer shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Add Course / Exam</span>
+            <span className="sm:hidden">Add</span>
+          </Button>
+        </div>
+        {isLoading ? (
+          <CoursesGridSkeleton />
         ) : courses.length === 0 ? (
           <EmptyState
             icon={GraduationCap}

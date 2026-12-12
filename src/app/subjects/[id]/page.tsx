@@ -18,6 +18,7 @@ import {
 import { SubjectNoteRecord } from "@/lib/store";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyState } from "@/components/common/empty-state";
+import { SubjectWorkspaceSkeleton } from "@/components/common/skeletons";
 import { ProgressBar } from "@/components/common/progress-bar";
 import { MarkdownMathEditor } from "@/components/workspace/markdown-math-editor";
 import { MathPreview } from "@/components/workspace/math-preview";
@@ -182,11 +183,7 @@ export default function SubjectWorkspacePage() {
   };
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <Loader2 className="w-6 h-6 animate-spin text-primary" />
-      </div>
-    );
+    return <SubjectWorkspaceSkeleton />;
   }
 
   if (!subject) {
@@ -217,81 +214,11 @@ export default function SubjectWorkspacePage() {
           { label: subject.name },
         ]}
         badge={subject.code || undefined}
-      >
-        <div className="flex items-center gap-1.5">
-          <SubjectRevisionModal
-            subjectName={subject.name}
-            subjectCode={subject.code}
-            courseTitle={course?.title}
-            generalNotesMarkdown={notesMarkdown}
-            lmrMarkdown={lmrMarkdown}
-            topicNotes={topicNotes}
-            formulas={formulas}
-          />
-          {(activeTab === "notes" || activeTab === "lmr") && (
-            <>
-              {activeTab === "notes" && (
-                <Button
-                  size="xs"
-                  variant="outline"
-                  onClick={openNewTopicModal}
-                  className="gap-1 text-xs h-7 px-2 cursor-pointer"
-                >
-                <Plus className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">New Topic</span>
-              </Button>
-            )}
-            <Button
-              size="xs"
-              variant={
-                (activeTab === "notes" && activeTopic ? topicSaved : isSaved)
-                  ? "outline"
-                  : "default"
-              }
-              onClick={handleSaveContent}
-              disabled={
-                (activeTab === "notes" && activeTopic ? topicSaved : isSaved) ||
-                updateSubject.isPending ||
-                updateTopicNote.isPending
-              }
-              className="gap-1.5 text-xs h-7 px-2.5 cursor-pointer"
-            >
-              {updateSubject.isPending || updateTopicNote.isPending ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Save className="w-3.5 h-3.5" />
-              )}
-              <span className="hidden xs:inline">
-                {updateSubject.isPending || updateTopicNote.isPending
-                  ? "Saving..."
-                  : (activeTab === "notes" && activeTopic ? topicSaved : isSaved)
-                  ? "Saved"
-                  : "Save"}
-              </span>
-            </Button>
-          </>
-        )}
-        {activeTab === "formulas" && (
-          <Button
-            size="xs"
-            onClick={() => setFormulaOpen(true)}
-            className="gap-1.5 text-xs font-semibold h-7 px-2.5 cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span className="hidden xs:inline">Add Formula</span>
-          </Button>
-        )}
-        {activeTab === "exam-prep" && (
-          <AddPaperModal
-            defaultSubjectId={subject.id}
-            defaultSubjectName={subject.name}
-          />
-        )}
-        </div>
-      </PageHeader>
+      />
 
-      {/* 4-Tab Bar */}
-      <div className="h-11 px-3 sm:px-4 border-b border-border bg-muted/20 flex items-center gap-1.5 overflow-x-auto scrollbar-none shrink-0">
+      {/* 4-Tab Bar + Contextual Actions */}
+      <div className="min-h-11 px-3 sm:px-4 py-1.5 border-b border-border bg-muted/20 flex items-center justify-between gap-2 shrink-0 flex-wrap">
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
         <button
           type="button"
           onClick={() => setActiveTab("notes")}
@@ -351,6 +278,79 @@ export default function SubjectWorkspacePage() {
           </span>
           <span className="sm:hidden">Exams ({papers.length})</span>
         </button>
+        </div>
+
+        {/* Contextual Page Actions */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <SubjectRevisionModal
+            subjectName={subject.name}
+            subjectCode={subject.code}
+            courseTitle={course?.title}
+            generalNotesMarkdown={notesMarkdown}
+            lmrMarkdown={lmrMarkdown}
+            topicNotes={topicNotes}
+            formulas={formulas}
+          />
+          {(activeTab === "notes" || activeTab === "lmr") && (
+            <>
+              {activeTab === "notes" && (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  onClick={openNewTopicModal}
+                  className="gap-1 text-xs h-7 px-2 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">New Topic</span>
+                </Button>
+              )}
+              <Button
+                size="xs"
+                variant={
+                  (activeTab === "notes" && activeTopic ? topicSaved : isSaved)
+                    ? "outline"
+                    : "default"
+                }
+                onClick={handleSaveContent}
+                disabled={
+                  (activeTab === "notes" && activeTopic ? topicSaved : isSaved) ||
+                  updateSubject.isPending ||
+                  updateTopicNote.isPending
+                }
+                className="gap-1.5 text-xs h-7 px-2.5 cursor-pointer"
+              >
+                {updateSubject.isPending || updateTopicNote.isPending ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Save className="w-3.5 h-3.5" />
+                )}
+                <span className="hidden xs:inline">
+                  {updateSubject.isPending || updateTopicNote.isPending
+                    ? "Saving..."
+                    : (activeTab === "notes" && activeTopic ? topicSaved : isSaved)
+                    ? "Saved"
+                    : "Save"}
+                </span>
+              </Button>
+            </>
+          )}
+          {activeTab === "formulas" && (
+            <Button
+              size="xs"
+              onClick={() => setFormulaOpen(true)}
+              className="gap-1.5 text-xs font-semibold h-7 px-2.5 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span className="hidden xs:inline">Add Formula</span>
+            </Button>
+          )}
+          {activeTab === "exam-prep" && (
+            <AddPaperModal
+              defaultSubjectId={subject.id}
+              defaultSubjectName={subject.name}
+            />
+          )}
+        </div>
       </div>
 
       {/* Tab Content */}

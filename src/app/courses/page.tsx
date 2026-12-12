@@ -35,9 +35,11 @@ import {
   useUpdateCourseByIdMutation,
   useDeleteCourseMutation,
 } from "@/hooks/use-courses-query";
+import { usePageTitle } from "@/hooks/use-page-title";
 import { cn } from "@/lib/utils";
 
 export default function CoursesPage() {
+  usePageTitle("Courses & Exams");
   const { data: session } = useSession();
   const userAny = session?.user as Record<string, unknown> | undefined;
   const isAdmin = (userAny?.role as string) === "admin";

@@ -20,6 +20,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { EmptyState } from "@/components/common/empty-state";
 import { SubjectWorkspaceSkeleton } from "@/components/common/skeletons";
 import { useUnsavedChangesGuard } from "@/components/common/unsaved-changes-guard";
+import { usePageTitle } from "@/hooks/use-page-title";
 import { ProgressBar } from "@/components/common/progress-bar";
 import { MarkdownMathEditor } from "@/components/workspace/markdown-math-editor";
 import { MathPreview } from "@/components/workspace/math-preview";
@@ -58,6 +59,7 @@ export default function SubjectWorkspacePage() {
   const subjectId = params?.id || "";
 
   const { data: subject, isLoading } = useSubjectQuery(subjectId);
+  usePageTitle(subject?.name || "Subject Workspace");
   const { data: course } = useCourseQuery(subject?.courseId || "");
   const updateSubject = useUpdateSubjectMutation(subjectId);
 

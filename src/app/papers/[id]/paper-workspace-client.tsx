@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { FileText, Bookmark } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { setActiveQuestionId } from "@/store/slices/workspace-slice";
@@ -19,6 +19,7 @@ import { NotesPane } from "@/components/workspace/notes-pane";
 import { WorkspaceSkeleton } from "@/components/common/skeletons";
 import { QuestionRecord } from "@/lib/store";
 import { QuestionStatus } from "@/lib/validations/question";
+import { usePageTitle } from "@/hooks/use-page-title";
 import { cn } from "@/lib/utils";
 
 interface PaperWorkspaceClientProps {
@@ -32,6 +33,7 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
   );
 
   const { data: paper, isLoading: paperLoading } = usePaperQuery(paperId);
+  usePageTitle(paper?.title);
   const { data: questions = [], isLoading: questionsLoading } =
     useQuestionsQuery(paperId);
   const updateStatusMutation = useUpdateQuestionStatusMutation(paperId);
@@ -39,6 +41,17 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
 
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
   const [mobileTab, setMobileTab] = useState<"pdf" | "notes">("pdf");
+
+  useEffect(() => {
+    try {
+      const savedTab = localStorage.getItem("solvedesk:defaultMobileTab");
+      if (savedTab === "pdf" || savedTab === "notes") {
+        setMobileTab(savedTab);
+      }
+    } catch {
+      // Ignore storage access issues
+    }
+  }, []);
   const [pendingSnip, setPendingSnip] = useState<{
     id: number;
     markdown: string;

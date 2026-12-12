@@ -32,6 +32,7 @@ import { UserAvatar } from "@/components/common/user-avatar";
 import { ProfileSkeleton } from "@/components/common/skeletons";
 import { usePapersQuery } from "@/hooks/use-papers-query";
 import { useCoursesQuery } from "@/hooks/use-courses-query";
+import { usePageTitle } from "@/hooks/use-page-title";
 
 const POPULAR_EXAMS = [
   "GATE CSE 2025",
@@ -54,6 +55,7 @@ const POPULAR_SCORES = [
 ];
 
 export default function ProfilePage() {
+  usePageTitle("Profile");
   const router = useRouter();
   const { data: session, isPending } = useSession();
   const { data: papers = [] } = usePapersQuery();

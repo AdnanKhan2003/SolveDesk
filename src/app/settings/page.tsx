@@ -32,11 +32,13 @@ import {
 } from "@/components/ui/card";
 import { useSession } from "@/lib/auth-client";
 import { useSignOutConfirm } from "@/components/auth/sign-out-dialog";
+import { usePageTitle } from "@/hooks/use-page-title";
 import { cn } from "@/lib/utils";
 
 const TIMER_PRESETS = [15, 30, 45, 60, 90, 180] as const;
 
 export default function SettingsPage() {
+  usePageTitle("Settings");
   const { theme, setTheme } = useTheme();
   const queryClient = useQueryClient();
   const { data: session, isPending } = useSession();

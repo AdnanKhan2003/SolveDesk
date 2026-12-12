@@ -11,7 +11,10 @@ import { ReduxProvider } from "@/providers/redux-provider";
 import { SmoothScrollProvider } from "@/providers/smooth-scroll-provider";
 
 export const metadata: Metadata = {
-  title: "SolveDesk | Intelligent PYQ & Revision Workspace",
+  title: {
+    default: "SolveDesk | Intelligent PYQ & Revision Workspace",
+    template: "%s | SolveDesk",
+  },
   description:
     "A clean, minimal workspace for solving Previous Year Questions (PYQs), linking formulas, and crafting revision-ready notes.",
   icons: {

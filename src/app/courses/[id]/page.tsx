@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { useCourseQuery } from "@/hooks/use-courses-query";
 import { useSession } from "@/lib/auth-client";
+import { usePageTitle } from "@/hooks/use-page-title";
 import {
   useSubjectsQuery,
   useCreateSubjectMutation,
@@ -44,6 +45,7 @@ export default function CourseSubjectsPage() {
     ((session?.user as Record<string, unknown> | undefined)?.role as string) ===
     "admin";
   const { data: course } = useCourseQuery(courseId);
+  usePageTitle(course?.title || "Course Subjects");
   const { data: subjects = [], isLoading } = useSubjectsQuery(courseId);
   const createSubject = useCreateSubjectMutation();
   const updateSubject = useUpdateSubjectByIdMutation();

@@ -20,6 +20,7 @@ import { AuthCardSkeleton } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { resetPassword } from "@/lib/auth-client";
+import { usePageTitle } from "@/hooks/use-page-title";
 
 const resetPasswordSchema = z
   .strictObject({
@@ -37,6 +38,7 @@ const resetPasswordSchema = z
 type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 
 function ResetPasswordForm() {
+  usePageTitle("Reset Password");
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get("token");

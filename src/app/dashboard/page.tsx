@@ -28,8 +28,10 @@ import { DashboardSkeleton } from "@/components/common/skeletons";
 import { usePapersQuery } from "@/hooks/use-papers-query";
 import { useCoursesQuery } from "@/hooks/use-courses-query";
 import { useSession } from "@/lib/auth-client";
+import { usePageTitle } from "@/hooks/use-page-title";
 
 export default function DashboardPage() {
+  usePageTitle("Dashboard");
   const { data: session } = useSession();
   const { data: papers = [], isLoading } = usePapersQuery();
   const { data: courses = [] } = useCoursesQuery();

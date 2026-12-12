@@ -12,6 +12,7 @@ import { AuthCardSkeleton } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { signUp } from "@/lib/auth-client";
+import { usePageTitle } from "@/hooks/use-page-title";
 
 const signupSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
@@ -23,6 +24,7 @@ const signupSchema = z.object({
 type SignupInput = z.infer<typeof signupSchema>;
 
 function SignupForm() {
+  usePageTitle("Create Account");
   const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl") || "/dashboard";

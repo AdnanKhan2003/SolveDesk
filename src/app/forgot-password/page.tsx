@@ -10,6 +10,7 @@ import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { requestPasswordReset } from "@/lib/auth-client";
+import { usePageTitle } from "@/hooks/use-page-title";
 
 const forgotPasswordSchema = z.strictObject({
   email: z
@@ -22,6 +23,7 @@ const forgotPasswordSchema = z.strictObject({
 type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 
 export default function ForgotPasswordPage() {
+  usePageTitle("Forgot Password");
   const [authError, setAuthError] = useState<string | null>(null);
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
 

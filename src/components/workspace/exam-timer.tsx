@@ -28,6 +28,20 @@ export function ExamTimer() {
   const [menuOpen, setMenuOpen] = useState<boolean>(false);
 
   useEffect(() => {
+    try {
+      const saved = localStorage.getItem("solvedesk:defaultTimerMins");
+      if (saved) {
+        const parsed = Number(saved);
+        if (!Number.isNaN(parsed) && parsed > 0) {
+          setTargetMinutes(parsed);
+        }
+      }
+    } catch {
+      // Ignore storage access issues
+    }
+  }, []);
+
+  useEffect(() => {
     if (!running) return;
     const interval = setInterval(() => {
       setSeconds((prev) => {

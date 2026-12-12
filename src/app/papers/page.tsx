@@ -35,9 +35,11 @@ import { EmptyState } from "@/components/common/empty-state";
 import { PapersSkeleton } from "@/components/common/skeletons";
 import { PaperRecord } from "@/lib/store";
 import { useSession } from "@/lib/auth-client";
+import { usePageTitle } from "@/hooks/use-page-title";
 import { cn } from "@/lib/utils";
 
 function PapersContent() {
+  usePageTitle("Question Papers");
   const router = useRouter();
   const searchParams = useSearchParams();
   const { data: session } = useSession();

@@ -20,7 +20,7 @@ import {
   CalendarDays,
   GraduationCap,
   FileText,
-} from "lucide-react";
+} from "@/components/icons/animated-icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
@@ -33,18 +33,10 @@ import { ProfileSkeleton } from "@/components/common/skeletons";
 import { usePapersQuery } from "@/hooks/use-papers-query";
 import { useCoursesQuery } from "@/hooks/use-courses-query";
 import { usePageTitle } from "@/hooks/use-page-title";
-
-const POPULAR_EXAMS = [
-  "GATE CSE 2025",
-  "GATE Mechanical",
-  "GATE ECE",
-  "JEE Advanced",
-  "NEET UG",
-  "UPSC CSAT",
-  "CAT 2025",
-  "GRE / GMAT",
-  "SSC CGL",
-];
+import {
+  TargetExamsInput,
+  parseTargetExams,
+} from "@/components/common/target-exams-input";
 
 const POPULAR_SCORES = [
   "85+ Marks / Top 100 AIR",
@@ -133,10 +125,7 @@ export default function ProfilePage() {
     <div className="flex flex-col h-full bg-background overflow-hidden">
       {/* Reusable Page Header with Breadcrumbs */}
       <PageHeader
-        title={[
-          { label: "Dashboard", href: "/dashboard" },
-          { label: "Profile & Settings" },
-        ]}
+        title={[{ label: "Profile" }]}
         badge="Account"
       />
 
@@ -252,11 +241,16 @@ export default function ProfilePage() {
               </p>
 
               {/* Metadata Pills */}
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-3 text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1">
-                  <Target className="w-3.5 h-3.5 text-emerald-500" />
-                  {examTarget}
-                </span>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-3 text-xs text-muted-foreground">
+                {parseTargetExams(examTarget).map((exam) => (
+                  <span
+                    key={exam}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-foreground border border-emerald-500/20 text-[11px] font-medium"
+                  >
+                    <Target className="w-3 h-3 text-emerald-500 shrink-0" />
+                    {exam}
+                  </span>
+                ))}
                 <span className="inline-flex items-center gap-1">
                   <Trophy className="w-3.5 h-3.5 text-amber-500" />
                   {targetScore}
@@ -345,47 +339,22 @@ export default function ProfilePage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
-              {/* Primary Target Exam */}
+              {/* Primary Target Exams */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-medium text-foreground flex items-center gap-1.5">
                     <BookOpen className="w-3.5 h-3.5 text-primary" />
-                    Target Exam Name
+                    Target Exams &amp; Courses
                   </label>
                   <span className="text-[11px] text-muted-foreground">
-                    Free-text: Type any exam or pick below
+                    Add one or more exams / courses
                   </span>
                 </div>
-                <Input
+                <TargetExamsInput
                   value={examTarget}
-                  onChange={(e) => setExamTarget(e.target.value)}
-                  placeholder="e.g. GATE CSE 2025, UPSC CSAT, BITS HD..."
-                  className="text-xs h-9 font-medium"
+                  onChange={setExamTarget}
+                  placeholder="Add exam or course (e.g. GATE CSE 2026, MCA) & press Enter"
                 />
-
-                {/* Popular Exam Presets */}
-                <div className="pt-1">
-                  <div className="text-[10px] font-semibold text-muted-foreground mb-1.5 flex items-center gap-1">
-                    <Sparkles className="w-3 h-3 text-amber-500" />
-                    Popular suggestions (click to auto-fill):
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {POPULAR_EXAMS.map((exam) => (
-                      <button
-                        key={exam}
-                        type="button"
-                        onClick={() => setExamTarget(exam)}
-                        className={`text-[11px] px-2.5 py-1 rounded-md border transition-all cursor-pointer ${
-                          examTarget === exam
-                            ? "bg-primary text-primary-foreground border-primary font-medium shadow-xs"
-                            : "bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground border-border/70"
-                        }`}
-                      >
-                        {exam}
-                      </button>
-                    ))}
-                  </div>
-                </div>
               </div>
 
               {/* Target Score / Goal */}

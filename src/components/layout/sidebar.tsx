@@ -13,7 +13,7 @@ import {
   Loader2,
   Search,
   PanelLeft,
-} from "lucide-react";
+} from "@/components/icons/animated-icons";
 import { SolveDeskLogo } from "@/components/brand/logo";
 import { useSidebar, SidebarTrigger } from "@/components/ui/sidebar";
 import { useSession } from "@/lib/auth-client";

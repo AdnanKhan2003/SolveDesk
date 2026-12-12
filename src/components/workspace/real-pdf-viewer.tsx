@@ -9,7 +9,7 @@ import {
   Crop,
   Upload,
   Loader2,
-} from "lucide-react";
+} from "@/components/icons/animated-icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/common/empty-state";

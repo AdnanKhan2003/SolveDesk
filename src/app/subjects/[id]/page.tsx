@@ -14,7 +14,9 @@ import {
   Trash2,
   ArrowRight,
   Loader2,
-} from "lucide-react";
+  ChevronDown,
+  ChevronRight,
+} from "@/components/icons/animated-icons";
 import { SubjectNoteRecord } from "@/lib/store";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyState } from "@/components/common/empty-state";
@@ -82,10 +84,12 @@ export default function SubjectWorkspacePage() {
   const [topicSaved, setTopicSaved] = useState(true);
   const [prevTopicSyncKey, setPrevTopicSyncKey] = useState("");
 
-  // New / rename topic modal state
+  // New / rename unit & sub-topic modal state
   const [topicModalOpen, setTopicModalOpen] = useState(false);
   const [editingTopic, setEditingTopic] = useState<SubjectNoteRecord | null>(null);
+  const [newUnitName, setNewUnitName] = useState("Unit 1");
   const [newTopicTitle, setNewTopicTitle] = useState("");
+  const [collapsedUnits, setCollapsedUnits] = useState<Record<string, boolean>>({});
 
   const [notesMarkdown, setNotesMarkdown] = useState("");
   const [lmrMarkdown, setLmrMarkdown] = useState("");
@@ -151,14 +155,34 @@ export default function SubjectWorkspacePage() {
     }
   };
 
-  const openNewTopicModal = () => {
+  const unitGroups = React.useMemo(() => {
+    const map = new Map<string, SubjectNoteRecord[]>();
+    for (const note of topicNotes) {
+      const unit = note.unitName?.trim() || "General";
+      const list = map.get(unit) || [];
+      list.push(note);
+      map.set(unit, list);
+    }
+    return Array.from(map.entries()).map(([unitName, items]) => ({
+      unitName,
+      items,
+    }));
+  }, [topicNotes]);
+
+  const openNewTopicModal = (presetUnit?: string) => {
     setEditingTopic(null);
+    setNewUnitName(
+      presetUnit ||
+        unitGroups[unitGroups.length - 1]?.unitName ||
+        "Unit 1"
+    );
     setNewTopicTitle("");
     setTopicModalOpen(true);
   };
 
   const openRenameTopicModal = (topic: SubjectNoteRecord) => {
     setEditingTopic(topic);
+    setNewUnitName(topic.unitName || "General");
     setNewTopicTitle(topic.title);
     setTopicModalOpen(true);
   };
@@ -166,18 +190,21 @@ export default function SubjectWorkspacePage() {
   const handleSaveTopicModal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTopicTitle.trim()) return;
+    const unit = newUnitName.trim() || "General";
     if (editingTopic) {
       await updateTopicNote.mutateAsync({
         noteId: editingTopic.id,
-        data: { title: newTopicTitle.trim() },
+        data: { unitName: unit, title: newTopicTitle.trim() },
       });
     } else {
       const created = await createTopicNote.mutateAsync({
+        unitName: unit,
         title: newTopicTitle.trim(),
         contentMarkdown: "",
       });
       if (created) {
         setSelectedTopicId(created.id);
+        setCollapsedUnits((prev) => ({ ...prev, [unit]: false }));
       }
     }
     setNewTopicTitle("");
@@ -315,11 +342,11 @@ export default function SubjectWorkspacePage() {
                 <Button
                   size="xs"
                   variant="outline"
-                  onClick={openNewTopicModal}
+                  onClick={() => openNewTopicModal()}
                   className="gap-1 text-xs h-7 px-2 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">New Topic</span>
+                  <span className="hidden sm:inline">New Sub-topic</span>
                 </Button>
               )}
               {(activeTab === "notes" && activeTopic ? !topicSaved : !isSaved) && (
@@ -387,16 +414,16 @@ export default function SubjectWorkspacePage() {
       <div className="flex-1 overflow-hidden">
         {activeTab === "notes" && (
           <div className="h-full flex flex-col md:flex-row overflow-hidden">
-            {/* Topic Sidebar (Desktop) & Horizontal Strip (Mobile) */}
-            <aside className="md:w-56 border-b md:border-b-0 md:border-r border-border bg-card/40 shrink-0 flex flex-row md:flex-col items-center md:items-stretch gap-1.5 p-2 overflow-x-auto md:overflow-y-auto scrollbar-none">
+            {/* Unit -> Sub-topic Hierarchy Sidebar (Desktop) & Horizontal Strip (Mobile) */}
+            <aside className="md:w-64 border-b md:border-b-0 md:border-r border-border bg-card/40 shrink-0 flex flex-row md:flex-col items-center md:items-stretch gap-1.5 p-2 overflow-x-auto md:overflow-y-auto scrollbar-none">
               <div className="hidden md:flex items-center justify-between px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
-                <span>Topics ({topicNotes.length})</span>
+                <span>Units ({unitGroups.length})</span>
                 <button
                   type="button"
-                  onClick={() => setTopicModalOpen(true)}
+                  onClick={() => openNewTopicModal("Unit " + (unitGroups.length + 1))}
                   className="text-primary hover:underline font-semibold cursor-pointer"
                 >
-                  + Add
+                  + Add Unit
                 </button>
               </div>
 
@@ -405,73 +432,121 @@ export default function SubjectWorkspacePage() {
                   <span className="whitespace-nowrap">General Notes</span>
                   <button
                     type="button"
-                    onClick={() => setTopicModalOpen(true)}
+                    onClick={() => openNewTopicModal("Unit 1")}
                     className="text-[11px] text-primary hover:underline font-medium whitespace-nowrap cursor-pointer"
                   >
-                    + Create Topic Page
+                    + Create Unit &amp; Sub-topic
                   </button>
                 </div>
               ) : (
-                topicNotes.map((topic) => {
-                  const isSelected = activeTopic?.id === topic.id;
-                  return (
-                    <div
-                      key={topic.id}
-                      onClick={() => {
-                        if (topic.id !== activeTopic?.id) {
-                          confirmAction(() => setSelectedTopicId(topic.id));
-                        }
-                      }}
-                      className={cn(
-                        "flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors shrink-0 group",
-                        isSelected
-                          ? "bg-primary text-primary-foreground shadow-xs font-semibold"
-                          : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
-                      )}
-                    >
-                      <span className="truncate max-w-[130px] md:max-w-none">
-                        {topic.title}
-                      </span>
-                      <div className="flex items-center gap-0.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openRenameTopicModal(topic);
-                          }}
-                          className={cn(
-                            "p-0.5 rounded opacity-70 hover:opacity-100 cursor-pointer",
-                            isSelected
-                              ? "hover:bg-primary-foreground/20"
-                              : "hover:text-foreground"
-                          )}
-                          title="Rename topic"
-                        >
-                          <Pencil className="w-3 h-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            deleteTopicNote.mutate(topic.id);
-                            if (selectedTopicId === topic.id) {
-                              setSelectedTopicId(null);
+                <div className="flex flex-row md:flex-col gap-2 w-full">
+                  {unitGroups.map((group) => {
+                    const isCollapsed = !!collapsedUnits[group.unitName];
+                    return (
+                      <div key={group.unitName} className="space-y-1 shrink-0 md:shrink">
+                        {/* Unit Header Row */}
+                        <div className="hidden md:flex items-center justify-between gap-1 px-1.5 py-1 rounded-md hover:bg-muted/50 group/unit">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCollapsedUnits((prev) => ({
+                                ...prev,
+                                [group.unitName]: !prev[group.unitName],
+                              }))
                             }
-                          }}
-                          className={cn(
-                            "p-0.5 rounded opacity-70 hover:opacity-100 cursor-pointer",
-                            isSelected
-                              ? "hover:bg-primary-foreground/20"
-                              : "hover:text-destructive"
-                          )}
-                          title="Delete topic"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
+                            className="flex items-center gap-1.5 text-[11px] font-bold text-foreground/90 min-w-0 flex-1 text-left cursor-pointer"
+                          >
+                            {isCollapsed ? (
+                              <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                            ) : (
+                              <ChevronDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                            )}
+                            <span className="truncate">{group.unitName}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openNewTopicModal(group.unitName)}
+                            className="p-0.5 rounded text-muted-foreground hover:text-primary hover:bg-primary/10 cursor-pointer shrink-0"
+                            title={`Add sub-topic in ${group.unitName}`}
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
+                        {/* Child Sub-topics */}
+                        {!isCollapsed && (
+                          <div className="flex flex-row md:flex-col gap-1 md:pl-3 md:ml-2 md:border-l md:border-border/70">
+                            {group.items.map((topic) => {
+                              const isSelected = activeTopic?.id === topic.id;
+                              return (
+                                <div
+                                  key={topic.id}
+                                  onClick={() => {
+                                    if (topic.id !== activeTopic?.id) {
+                                      confirmAction(() =>
+                                        setSelectedTopicId(topic.id)
+                                      );
+                                    }
+                                  }}
+                                  className={cn(
+                                    "flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors shrink-0 group",
+                                    isSelected
+                                      ? "bg-primary text-primary-foreground shadow-xs font-semibold"
+                                      : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
+                                  )}
+                                >
+                                  <span className="truncate max-w-[140px] md:max-w-none">
+                                    <span className="md:hidden text-[10px] opacity-75 mr-1">
+                                      {group.unitName}:
+                                    </span>
+                                    {topic.title}
+                                  </span>
+                                  <div className="flex items-center gap-0.5 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        openRenameTopicModal(topic);
+                                      }}
+                                      className={cn(
+                                        "p-0.5 rounded opacity-70 hover:opacity-100 cursor-pointer",
+                                        isSelected
+                                          ? "hover:bg-primary-foreground/20"
+                                          : "hover:text-foreground"
+                                      )}
+                                      title="Edit unit or sub-topic"
+                                    >
+                                      <Pencil className="w-3 h-3" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        deleteTopicNote.mutate(topic.id);
+                                        if (selectedTopicId === topic.id) {
+                                          setSelectedTopicId(null);
+                                        }
+                                      }}
+                                      className={cn(
+                                        "p-0.5 rounded opacity-70 hover:opacity-100 cursor-pointer",
+                                        isSelected
+                                          ? "hover:bg-primary-foreground/20"
+                                          : "hover:text-destructive"
+                                      )}
+                                      title="Delete sub-topic"
+                                    >
+                                      <Trash2 className="w-3 h-3" />
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  );
-                })
+                    );
+                  })}
+                </div>
               )}
             </aside>
 
@@ -485,7 +560,7 @@ export default function SubjectWorkspacePage() {
                     setTopicSaved(false);
                   }}
                   placeholder={`Write notes for "${activeTopic.title}" using Markdown & LaTeX ($...$ or $$...$$)...`}
-                  helperText={`Topic: ${activeTopic.title} • Markdown & LaTeX`}
+                  helperText={`${activeTopic.unitName || "General"} › ${activeTopic.title} • Markdown & LaTeX`}
                 />
               ) : (
                 <MarkdownMathEditor
@@ -720,15 +795,47 @@ export default function SubjectWorkspacePage() {
           <DialogHeader>
             <DialogTitle className="text-base font-bold">
               {editingTopic
-                ? "Rename Topic"
-                : `New Topic Note in ${subject.name}`}
+                ? "Edit Unit & Sub-topic"
+                : `New Unit / Sub-topic in ${subject.name}`}
             </DialogTitle>
           </DialogHeader>
 
           <form onSubmit={handleSaveTopicModal} className="space-y-4 pt-2">
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium block">
+                Unit Name
+              </label>
+              <Input
+                value={newUnitName}
+                onChange={(e) => setNewUnitName(e.target.value)}
+                placeholder="e.g. Unit 1: Process Management"
+                required
+                className="text-xs"
+              />
+              {unitGroups.length > 0 && (
+                <div className="flex flex-wrap gap-1 pt-0.5">
+                  {unitGroups.map((g) => (
+                    <button
+                      key={g.unitName}
+                      type="button"
+                      onClick={() => setNewUnitName(g.unitName)}
+                      className={cn(
+                        "text-[10px] px-2 py-0.5 rounded border transition-colors cursor-pointer",
+                        newUnitName === g.unitName
+                          ? "bg-primary text-primary-foreground border-primary font-semibold"
+                          : "bg-muted/40 text-muted-foreground border-border hover:text-foreground"
+                      )}
+                    >
+                      {g.unitName}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <div>
               <label className="text-xs font-medium block mb-1">
-                Topic / Chapter Title
+                Sub-topic Title
               </label>
               <Input
                 value={newTopicTitle}
@@ -758,8 +865,8 @@ export default function SubjectWorkspacePage() {
                 {createTopicNote.isPending || updateTopicNote.isPending
                   ? "Saving..."
                   : editingTopic
-                  ? "Save Name"
-                  : "Create Topic"}
+                  ? "Save Changes"
+                  : "Create Sub-topic"}
               </Button>
             </div>
           </form>

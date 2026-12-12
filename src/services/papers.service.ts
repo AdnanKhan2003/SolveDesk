@@ -171,6 +171,7 @@ export async function getPaperByIdService(
       return {
         id: p.id,
         userId: p.userId || undefined,
+        subjectId: p.subjectId || undefined,
         userName: userName || undefined,
         userEmail: userEmail || undefined,
         title: p.title,

@@ -14,7 +14,7 @@ import {
   Eye,
   User as UserIcon,
   Search,
-} from "lucide-react";
+} from "@/components/icons/animated-icons";
 import { CourseRecord } from "@/lib/store";
 import { useSession } from "@/lib/auth-client";
 import { PageHeader } from "@/components/common/page-header";
@@ -150,10 +150,7 @@ export default function CoursesPage() {
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
       <PageHeader
-        title={[
-          { label: "Dashboard", href: "/dashboard" },
-          { label: "Courses & Exams" },
-        ]}
+        title={[{ label: "Courses & Exams" }]}
         badge={isAdmin && watcherMode ? "Watcher Active" : `${visibleCourses.length}`}
       />
 

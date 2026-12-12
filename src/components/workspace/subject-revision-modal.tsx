@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Sparkles, Printer, FileText, Bookmark, Sigma } from "lucide-react";
+import { Sparkles, Printer, FileText, Bookmark, Sigma } from "@/components/icons/animated-icons";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,

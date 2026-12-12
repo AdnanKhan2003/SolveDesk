@@ -51,10 +51,17 @@ export const subjectIdParamSchema = z.strictObject({
 });
 
 export const createSubjectNoteSchema = z.strictObject({
+  unitName: z
+    .string()
+    .trim()
+    .min(1, "Unit name is required")
+    .max(160, "Unit name is too long")
+    .optional()
+    .default("General"),
   title: z
     .string()
     .trim()
-    .min(1, "Topic title is required")
+    .min(1, "Sub-topic title is required")
     .max(160, "Title is too long (max 160 characters)"),
   contentMarkdown: z
     .string()
@@ -64,6 +71,7 @@ export const createSubjectNoteSchema = z.strictObject({
 });
 
 export const updateSubjectNoteSchema = z.strictObject({
+  unitName: z.string().trim().min(1).max(160).optional(),
   title: z.string().trim().min(1).max(160).optional(),
   contentMarkdown: z.string().max(100000).optional(),
 });

@@ -11,7 +11,7 @@ import {
   Sparkles,
   Loader2,
   Pencil,
-} from "lucide-react";
+} from "@/components/icons/animated-icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {

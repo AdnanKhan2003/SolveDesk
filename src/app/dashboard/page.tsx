@@ -17,7 +17,7 @@ import {
   Eye,
   GraduationCap,
   Award,
-} from "lucide-react";
+} from "@/components/icons/animated-icons";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/common/page-header";
@@ -29,6 +29,7 @@ import { usePapersQuery } from "@/hooks/use-papers-query";
 import { useCoursesQuery } from "@/hooks/use-courses-query";
 import { useSession } from "@/lib/auth-client";
 import { usePageTitle } from "@/hooks/use-page-title";
+import { parseTargetExams } from "@/components/common/target-exams-input";
 
 export default function DashboardPage() {
   usePageTitle("Dashboard");
@@ -95,9 +96,18 @@ export default function DashboardPage() {
                 )}
               </div>
               <div className="text-xs text-muted-foreground flex items-center gap-2 flex-wrap">
-                <span className="flex items-center gap-1 font-medium text-foreground">
+                <span className="flex items-center gap-1.5 font-medium text-foreground flex-wrap">
                   <Target className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                  Target: <span className="text-primary font-semibold">{targetExam}</span>
+                  <span>Target:</span>
+                  {parseTargetExams(targetExam).map((exam) => (
+                    <Badge
+                      key={exam}
+                      variant="secondary"
+                      className="text-[11px] font-semibold text-primary px-2 py-0 h-5"
+                    >
+                      {exam}
+                    </Badge>
+                  ))}
                 </span>
                 <span className="text-muted-foreground/40 hidden xs:inline">•</span>
                 <span className="flex items-center gap-1">

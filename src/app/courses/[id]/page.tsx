@@ -12,7 +12,7 @@ import {
   Trash2,
   ArrowRight,
   Loader2,
-} from "lucide-react";
+} from "@/components/icons/animated-icons";
 import { SubjectRecord } from "@/lib/store";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyState } from "@/components/common/empty-state";
@@ -105,7 +105,6 @@ export default function CourseSubjectsPage() {
     <div className="flex flex-col h-full bg-background overflow-hidden">
       <PageHeader
         title={[
-          { label: "Dashboard", href: "/dashboard" },
           { label: "Courses", href: "/courses" },
           { label: course?.title || "Subjects" },
         ]}

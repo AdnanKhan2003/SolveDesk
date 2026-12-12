@@ -3,7 +3,7 @@
 import React, { useState, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Upload, AlertCircle, FileCheck, X, Loader2 } from "lucide-react";
+import { Plus, Upload, AlertCircle, FileCheck, X, Loader2 } from "@/components/icons/animated-icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {

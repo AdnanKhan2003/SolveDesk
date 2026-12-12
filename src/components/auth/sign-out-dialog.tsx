@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { LogOut, Loader2 } from "lucide-react";
+import { LogOut, Loader2 } from "@/components/icons/animated-icons";
 import {
   Dialog,
   DialogContent,

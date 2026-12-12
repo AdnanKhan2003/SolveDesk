@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Timer, Play, Pause, RotateCcw, ChevronDown } from "lucide-react";
+import { Timer, Play, Pause, RotateCcw, ChevronDown } from "@/components/icons/animated-icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 

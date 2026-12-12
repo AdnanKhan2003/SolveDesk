@@ -134,6 +134,7 @@ export const subjectsRepository = {
     id: string;
     subjectId: string;
     userId?: string | null;
+    unitName?: string;
     title: string;
     contentMarkdown?: string;
   }): Promise<SubjectNoteRow> {
@@ -143,6 +144,7 @@ export const subjectsRepository = {
         id: data.id,
         subjectId: data.subjectId,
         userId: data.userId || null,
+        unitName: data.unitName || "General",
         title: data.title,
         contentMarkdown: data.contentMarkdown || "",
       })
@@ -153,7 +155,7 @@ export const subjectsRepository = {
 
   async updateNote(
     noteId: string,
-    data: Partial<{ title: string; contentMarkdown: string }>
+    data: Partial<{ unitName: string; title: string; contentMarkdown: string }>
   ): Promise<SubjectNoteRow | null> {
     const [row] = await db
       .update(subjectNotesTable)

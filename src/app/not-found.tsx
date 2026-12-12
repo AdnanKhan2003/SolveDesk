@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FileQuestion } from "lucide-react";
+import { FileQuestion } from "@/components/icons/animated-icons";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/common/empty-state";
 

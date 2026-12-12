@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { FileText, Bookmark } from "lucide-react";
+import { FileText, Bookmark } from "@/components/icons/animated-icons";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { setActiveQuestionId } from "@/store/slices/workspace-slice";
 import {
@@ -10,6 +10,8 @@ import {
   useUpdateQuestionStatusMutation,
   useCreateQuestionMutation,
 } from "@/hooks/use-papers-query";
+import { useSubjectQuery } from "@/hooks/use-subjects-query";
+import { useCourseQuery } from "@/hooks/use-courses-query";
 import { PageHeader } from "@/components/common/page-header";
 import { StatusBadge } from "@/components/common/status-badge";
 import { RevisionCheatSheetModal } from "@/components/workspace/revision-cheat-sheet-modal";
@@ -34,6 +36,8 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
 
   const { data: paper, isLoading: paperLoading } = usePaperQuery(paperId);
   usePageTitle(paper?.title);
+  const { data: linkedSubject } = useSubjectQuery(paper?.subjectId || "");
+  const { data: linkedCourse } = useCourseQuery(linkedSubject?.courseId || "");
   const { data: questions = [], isLoading: questionsLoading } =
     useQuestionsQuery(paperId);
   const updateStatusMutation = useUpdateQuestionStatusMutation(paperId);
@@ -110,10 +114,28 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
       {/* Reusable Page Header with Title as Navigational Breadcrumb */}
       <PageHeader
         title={[
-          { label: "Dashboard", href: "/dashboard" },
-          { label: "Question Papers", href: "/papers" },
+          ...(linkedSubject
+            ? [
+                { label: "Courses", href: "/courses" },
+                ...(linkedCourse
+                  ? [{ label: linkedCourse.title, href: `/courses/${linkedCourse.id}` }]
+                  : []),
+                { label: linkedSubject.name, href: `/subjects/${linkedSubject.id}` },
+              ]
+            : [
+                { label: "Question Papers", href: "/papers" },
+              ]),
           { label: paper?.title || "Question Paper" },
-          ...(activeQuestion ? [{ label: activeQuestion.questionNumber }] : []),
+          ...(activeQuestion
+            ? [
+                {
+                  label:
+                    activeQuestion.questionNumber === "General"
+                      ? "Paper Notes"
+                      : activeQuestion.questionNumber,
+                },
+              ]
+            : []),
         ]}
         badge={paper?.examYear}
       />

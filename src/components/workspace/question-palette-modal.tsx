@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { LayoutGrid } from "lucide-react";
+import { LayoutGrid } from "@/components/icons/animated-icons";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,

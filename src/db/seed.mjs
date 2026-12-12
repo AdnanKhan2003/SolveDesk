@@ -211,6 +211,7 @@ function buildSeedData(userId) {
     {
       id: `${prefix}-tn-os-sched`,
       subjectId: `${prefix}-subj-mca-os`,
+      unitName: "Unit 1: Process Management",
       title: "CPU Scheduling",
       contentMarkdown:
         "## CPU Scheduling Algorithms\n\n- **FCFS:** Non-preemptive, suffers from Convoy Effect.\n- **SRTF (Preemptive SJF):** Optimal average waiting time.\n- **Round Robin:** Time quantum $q$ balances response time vs context-switch overhead.\n\n$$TAT = CT - AT, \\quad WT = TAT - BT$$",
@@ -218,6 +219,7 @@ function buildSeedData(userId) {
     {
       id: `${prefix}-tn-os-deadlock`,
       subjectId: `${prefix}-subj-mca-os`,
+      unitName: "Unit 1: Process Management",
       title: "Deadlocks & Banker's Algorithm",
       contentMarkdown:
         "## Deadlock Conditions (Coffman)\n\n1. Mutual Exclusion\n2. Hold and Wait\n3. No Preemption\n4. Circular Wait\n\n**Banker's Algorithm** checks if allocating a request leaves the system in a **safe state** ($O(m \\cdot n^2)$).",
@@ -225,6 +227,7 @@ function buildSeedData(userId) {
     {
       id: `${prefix}-tn-os-paging`,
       subjectId: `${prefix}-subj-mca-os`,
+      unitName: "Unit 2: Memory Management",
       title: "Virtual Memory & Paging",
       contentMarkdown:
         "## Paging & TLB\n\nEffective Access Time with TLB hit ratio $h$, TLB lookup $c$, memory access $m$:\n\n$$EAT = h(c + m) + (1 - h)(c + 2m)$$",
@@ -232,6 +235,7 @@ function buildSeedData(userId) {
     {
       id: `${prefix}-tn-dbms-norm`,
       subjectId: `${prefix}-subj-mca-dbms`,
+      unitName: "Unit 1: Relational Design",
       title: "Normalization & BCNF",
       contentMarkdown:
         "## Normal Forms\n\n- **2NF:** No partial dependency on candidate key.\n- **3NF:** No transitive dependency; always lossless & dependency preserving.\n- **BCNF:** Every determinant is a superkey (lossless, not always dependency preserving).",
@@ -239,6 +243,7 @@ function buildSeedData(userId) {
     {
       id: `${prefix}-tn-micro-gram`,
       subjectId: `${prefix}-subj-micro-bact`,
+      unitName: "Unit 1: Staining & Morphology",
       title: "Gram Staining & Cell Wall",
       contentMarkdown:
         "## Gram Staining Steps\n\n1. **Crystal Violet** (Primary stain)\n2. **Gram's Iodine** (Mordant — forms CV-I complex)\n3. **Alcohol / Acetone** (Decolorizer)\n4. **Safranin** (Counterstain)\n\nGram-positive bacteria retain purple due to thick cross-linked peptidoglycan.",
@@ -246,6 +251,7 @@ function buildSeedData(userId) {
     {
       id: `${prefix}-tn-phcol-pk`,
       subjectId: `${prefix}-subj-bpharm-phcol`,
+      unitName: "Unit 1: General Pharmacology",
       title: "Pharmacokinetics (ADME)",
       contentMarkdown:
         "## Key PK Parameters\n\n- **Absorption:** Bioavailability $F$\n- **Distribution:** Apparent Volume of Distribution $V_d = \\frac{\\text{Dose}}{C_0}$\n- **Elimination:** Half-life $t_{1/2} = \\frac{0.693 \\cdot V_d}{CL}$",
@@ -253,6 +259,7 @@ function buildSeedData(userId) {
     {
       id: `${prefix}-tn-toc-rice`,
       subjectId: `${prefix}-subj-gate-toc`,
+      unitName: "Unit 3: Computability",
       title: "Decidability & Rice Theorem",
       contentMarkdown:
         "## Closure & Decidability\n\n- **Halting Problem ($H_{TM}$):** Recursively Enumerable (RE) but **not** Recursive.\n- **Complement $\\overline{H_{TM}}$:** Not even RE.",
@@ -574,11 +581,13 @@ async function ensureSchema() {
       id TEXT PRIMARY KEY,
       subject_id TEXT NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
       user_id TEXT REFERENCES "user"(id) ON DELETE CASCADE,
+      unit_name VARCHAR(160) NOT NULL DEFAULT 'General',
       title VARCHAR(160) NOT NULL,
       content_markdown TEXT NOT NULL DEFAULT '',
       created_at TIMESTAMP NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMP NOT NULL DEFAULT NOW()
     );
+    ALTER TABLE subject_notes ADD COLUMN IF NOT EXISTS unit_name VARCHAR(160) NOT NULL DEFAULT 'General';
     CREATE INDEX IF NOT EXISTS subject_notes_subject_id_idx ON subject_notes(subject_id);
     CREATE INDEX IF NOT EXISTS subject_notes_user_id_idx ON subject_notes(user_id);
 
@@ -716,9 +725,9 @@ async function main() {
 
     for (const tn of data.topicNotesData) {
       await sql`
-        INSERT INTO subject_notes (id, subject_id, user_id, title, content_markdown)
-        VALUES (${tn.id}, ${tn.subjectId}, ${u.id}, ${tn.title}, ${tn.contentMarkdown})
-        ON CONFLICT (id) DO NOTHING
+        INSERT INTO subject_notes (id, subject_id, user_id, unit_name, title, content_markdown)
+        VALUES (${tn.id}, ${tn.subjectId}, ${u.id}, ${tn.unitName}, ${tn.title}, ${tn.contentMarkdown})
+        ON CONFLICT (id) DO UPDATE SET unit_name = EXCLUDED.unit_name
       `;
     }
 

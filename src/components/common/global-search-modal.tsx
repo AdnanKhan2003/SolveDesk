@@ -11,7 +11,7 @@ import {
   StickyNote,
   Loader2,
   ArrowRight,
-} from "lucide-react";
+} from "@/components/icons/animated-icons";
 import {
   Dialog,
   DialogContent,

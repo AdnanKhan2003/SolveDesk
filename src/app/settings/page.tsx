@@ -19,7 +19,7 @@ import {
   Keyboard,
   ArrowRight,
   Loader2,
-} from "lucide-react";
+} from "@/components/icons/animated-icons";
 import { PageHeader } from "@/components/common/page-header";
 import { SettingsSkeleton } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
@@ -107,10 +107,7 @@ export default function SettingsPage() {
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
       <PageHeader
-        title={[
-          { label: "Dashboard", href: "/dashboard" },
-          { label: "Settings" },
-        ]}
+        title={[{ label: "Settings" }]}
         badge="Preferences"
       />
 

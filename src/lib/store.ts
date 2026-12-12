@@ -34,6 +34,7 @@ export interface SubjectNoteRecord {
   id: string;
   subjectId: string;
   userId?: string;
+  unitName: string;
   title: string;
   contentMarkdown: string;
   createdAt: string;

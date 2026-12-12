@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
+import { Eye, EyeOff, Loader2, Lock, Mail } from "@/components/icons/animated-icons";
 import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 import { AuthCardSkeleton } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";

@@ -14,7 +14,7 @@ import {
   AlertTriangle,
   Loader2,
   ArrowLeft,
-} from "lucide-react";
+} from "@/components/icons/animated-icons";
 import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 import { AuthCardSkeleton } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";

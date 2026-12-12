@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   UserCheck,
   User as UserIcon,
-} from "lucide-react";
+} from "@/components/icons/animated-icons";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -129,10 +129,7 @@ function PapersContent() {
     <div className="flex flex-col h-full bg-background overflow-hidden">
       {/* Reusable Page Header with Breadcrumbs */}
       <PageHeader
-        title={[
-          { label: "Dashboard", href: "/dashboard" },
-          { label: "Question Papers" },
-        ]}
+        title={[{ label: "Question Papers" }]}
         badge={isAdmin && watcherMode ? "Watcher Active" : "Library"}
       />
 

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle } from "@/components/icons/animated-icons";
 import {
   Dialog,
   DialogContent,

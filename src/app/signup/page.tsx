@@ -6,9 +6,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Eye, EyeOff, Loader2, Lock, Mail, User, Target } from "lucide-react";
+import { Eye, EyeOff, Loader2, Lock, Mail, User } from "@/components/icons/animated-icons";
 import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 import { AuthCardSkeleton } from "@/components/common/skeletons";
+import { TargetExamsInput } from "@/components/common/target-exams-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { signUp } from "@/lib/auth-client";
@@ -34,6 +35,8 @@ function SignupForm() {
   const {
     register,
     handleSubmit,
+    watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<SignupInput>({
     resolver: zodResolver(signupSchema),
@@ -44,6 +47,8 @@ function SignupForm() {
       targetExam: "GATE CSE 2026",
     },
   });
+
+  const targetExamValue = watch("targetExam");
 
   const onSubmit = async (data: SignupInput) => {
     setAuthError(null);
@@ -57,6 +62,16 @@ function SignupForm() {
       if (res.error) {
         setAuthError(res.error.message || "Failed to create account");
       } else {
+        // Persist selected target exams/courses on the new user profile
+        await fetch("/api/v1/user/profile", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: data.name,
+            targetExam: data.targetExam,
+          }),
+        }).catch(() => {});
+
         router.push(callbackUrl);
         router.refresh();
       }
@@ -106,16 +121,15 @@ function SignupForm() {
 
         <div className="space-y-1.5">
           <label className="text-xs font-medium text-foreground block">
-            Target Exam / Course
+            Target Exams / Courses
           </label>
-          <div className="relative">
-            <Target className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="e.g. MCA, GATE CSE, B.Sc Microbiology"
-              {...register("targetExam")}
-              className="pl-9 h-10 text-xs rounded-lg bg-card/60"
-            />
-          </div>
+          <TargetExamsInput
+            value={targetExamValue}
+            onChange={(val) =>
+              setValue("targetExam", val, { shouldValidate: true })
+            }
+            compact
+          />
           {errors.targetExam && (
             <p className="text-[11px] text-destructive">
               {errors.targetExam.message}

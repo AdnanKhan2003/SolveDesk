@@ -120,6 +120,7 @@ export const subjectNotes = pgTable(
       .notNull()
       .references(() => subjects.id, { onDelete: "cascade" }),
     userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
+    unitName: varchar("unit_name", { length: 160 }).notNull().default("General"),
     title: varchar("title", { length: 160 }).notNull(),
     contentMarkdown: text("content_markdown").notNull().default(""),
     createdAt: timestamp("created_at").notNull().defaultNow(),

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Search } from "lucide-react";
+import { Search } from "@/components/icons/animated-icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 

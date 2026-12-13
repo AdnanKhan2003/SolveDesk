@@ -1,8 +1,15 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
+import { Columns2, PanelLeft, PanelRight } from "lucide-react";
+import { useGroupRef, usePanelRef, type Layout } from "react-resizable-panels";
 import { FileText, Bookmark } from "@/components/icons/animated-icons";
+import {
+  ResizableHandle,
+  ResizablePanel,
+  ResizablePanelGroup,
+} from "@/components/ui/resizable";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { setActiveQuestionId } from "@/store/slices/workspace-slice";
 import {
@@ -29,6 +36,43 @@ interface PaperWorkspaceClientProps {
   paperId: string;
 }
 
+type DesktopLayoutMode = "pdf-full" | "split" | "notes-full";
+
+const DESKTOP_MEDIA_QUERY = "(min-width: 1024px)";
+
+function subscribeDesktopMedia(callback: () => void) {
+  if (typeof window === "undefined") return () => {};
+  const mq = window.matchMedia(DESKTOP_MEDIA_QUERY);
+  mq.addEventListener("change", callback);
+  return () => mq.removeEventListener("change", callback);
+}
+
+function getDesktopSnapshot() {
+  return window.matchMedia(DESKTOP_MEDIA_QUERY).matches;
+}
+
+function getDesktopServerSnapshot() {
+  return true;
+}
+
+function subscribeNoop() {
+  return () => {};
+}
+
+function getSavedMobileTabSnapshot(): "pdf" | "notes" {
+  try {
+    const savedTab = localStorage.getItem("solvedesk:defaultMobileTab");
+    if (savedTab === "pdf" || savedTab === "notes") return savedTab;
+  } catch {
+    // Ignore storage access issues
+  }
+  return "pdf";
+}
+
+function getSavedMobileTabServerSnapshot(): "pdf" | "notes" {
+  return "pdf";
+}
+
 export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
   const dispatch = useAppDispatch();
   const reduxActiveQuestionId = useAppSelector(
@@ -45,18 +89,22 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
   const createQuestionMutation = useCreateQuestionMutation(paperId);
 
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
-  const [mobileTab, setMobileTab] = useState<"pdf" | "notes">("pdf");
-
-  useEffect(() => {
-    try {
-      const savedTab = localStorage.getItem("solvedesk:defaultMobileTab");
-      if (savedTab === "pdf" || savedTab === "notes") {
-        setMobileTab(savedTab);
-      }
-    } catch {
-      // Ignore storage access issues
-    }
-  }, []);
+  const [mobileTabOverride, setMobileTab] = useState<"pdf" | "notes" | null>(null);
+  const defaultMobileTab = useSyncExternalStore(
+    subscribeNoop,
+    getSavedMobileTabSnapshot,
+    getSavedMobileTabServerSnapshot
+  );
+  const mobileTab = mobileTabOverride ?? defaultMobileTab;
+  const [layoutMode, setLayoutMode] = useState<DesktopLayoutMode>("split");
+  const isDesktop = useSyncExternalStore(
+    subscribeDesktopMedia,
+    getDesktopSnapshot,
+    getDesktopServerSnapshot
+  );
+  const groupRef = useGroupRef();
+  const pdfPanelRef = usePanelRef();
+  const notesPanelRef = usePanelRef();
   const [pendingSnip, setPendingSnip] = useState<{
     id: number;
     markdown: string;
@@ -108,6 +156,35 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
     }
   };
 
+  const applyDesktopLayout = useCallback(
+    (target: DesktopLayoutMode) => {
+      const nextMode: DesktopLayoutMode =
+        target !== "split" && layoutMode === target ? "split" : target;
+
+      if (nextMode === "pdf-full") {
+        groupRef.current?.setLayout({ pdf: 100, notes: 0 });
+      } else if (nextMode === "notes-full") {
+        groupRef.current?.setLayout({ pdf: 0, notes: 100 });
+      } else {
+        groupRef.current?.setLayout({ pdf: 50, notes: 50 });
+      }
+      setLayoutMode(nextMode);
+    },
+    [groupRef, layoutMode]
+  );
+
+  const handleLayoutChanged = useCallback((layout: Layout) => {
+    const pdfSize = layout.pdf ?? 50;
+    const notesSize = layout.notes ?? 50;
+    if (notesSize <= 1) {
+      setLayoutMode("pdf-full");
+    } else if (pdfSize <= 1) {
+      setLayoutMode("notes-full");
+    } else {
+      setLayoutMode("split");
+    }
+  }, []);
+
   const handleSnipComplete = async (snipDataUrl: string, page: number) => {
     setPendingSnip({
       id: Date.now(),
@@ -115,6 +192,9 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
     });
     if (typeof window !== "undefined" && window.innerWidth < 1024) {
       setMobileTab("notes");
+    } else if (notesPanelRef.current?.isCollapsed()) {
+      groupRef.current?.setLayout({ pdf: 50, notes: 50 });
+      setLayoutMode("split");
     }
   };
 
@@ -174,6 +254,67 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Desktop Split / Full-Screen Panel Controls */}
+          <div
+            className="hidden lg:inline-flex items-center bg-muted/60 p-0.5 rounded-md border border-border"
+            role="group"
+            aria-label="Workspace pane layout"
+          >
+            <button
+              type="button"
+              onClick={() => applyDesktopLayout("pdf-full")}
+              title={
+                layoutMode === "pdf-full"
+                  ? "Restore 50/50 split view"
+                  : "View Question Paper full screen (100%)"
+              }
+              aria-pressed={layoutMode === "pdf-full"}
+              className={cn(
+                "px-2 py-1 text-[11px] font-medium rounded-sm transition-colors flex items-center gap-1 cursor-pointer",
+                layoutMode === "pdf-full"
+                  ? "bg-card text-foreground shadow-xs font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <PanelLeft className="w-3.5 h-3.5 text-primary" />
+              <span>PDF Full</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => applyDesktopLayout("split")}
+              title="Half / Equal Split View (50% / 50%)"
+              aria-pressed={layoutMode === "split"}
+              className={cn(
+                "px-2 py-1 text-[11px] font-medium rounded-sm transition-colors flex items-center gap-1 cursor-pointer",
+                layoutMode === "split"
+                  ? "bg-card text-foreground shadow-xs font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Columns2 className="w-3.5 h-3.5" />
+              <span>Half (50/50)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => applyDesktopLayout("notes-full")}
+              title={
+                layoutMode === "notes-full"
+                  ? "Restore 50/50 split view"
+                  : "View Notes & Formulas full screen (100%)"
+              }
+              aria-pressed={layoutMode === "notes-full"}
+              className={cn(
+                "px-2 py-1 text-[11px] font-medium rounded-sm transition-colors flex items-center gap-1 cursor-pointer",
+                layoutMode === "notes-full"
+                  ? "bg-card text-foreground shadow-xs font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <PanelRight className="w-3.5 h-3.5 text-amber-500" />
+              <span>Notes Full</span>
+            </button>
+          </div>
+
           <ExamTimer />
           <RevisionCheatSheetModal
             paperId={paperId}
@@ -216,40 +357,98 @@ export function PaperWorkspaceClient({ paperId }: PaperWorkspaceClientProps) {
         </div>
       </div>
 
-      {/* Main 2-Panel Split: Desktop Side-by-Side (lg+) | Mobile/Tablet Tab Switch (< lg) */}
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden min-h-0">
-        {/* Left Panel: Question Paper (PDF) */}
-        <div
-          className={cn(
-            "h-full w-full lg:w-[55%] lg:min-w-[380px] lg:border-r border-border min-h-0",
-            mobileTab === "pdf" ? "flex flex-col" : "hidden lg:flex lg:flex-col"
-          )}
-        >
-          <PdfPane
-            paperId={paperId}
-            pdfUrl={paper?.pdfUrl}
-            questions={questions}
-            activeQuestion={activeQuestion}
-            onSelectQuestion={handleSelectQuestion}
-            onSnipComplete={handleSnipComplete}
-          />
-        </div>
+      {/* Main 2-Panel Split: Resizable on Desktop (lg+) | Tab Switch on Mobile/Tablet (< lg) */}
+      <div className="flex-1 flex flex-col overflow-hidden min-h-0">
+        {isDesktop ? (
+          <ResizablePanelGroup
+            id={`paper-workspace-${paperId}`}
+            groupRef={groupRef}
+            orientation="horizontal"
+            onLayoutChanged={handleLayoutChanged}
+            className="flex-1 min-h-0"
+          >
+            {/* Left Panel: Question Paper (PDF) */}
+            <ResizablePanel
+              id="pdf"
+              panelRef={pdfPanelRef}
+              defaultSize="55%"
+              minSize="22%"
+              collapsible
+              collapsedSize="0%"
+              className="flex flex-col min-h-0"
+            >
+              <PdfPane
+                paperId={paperId}
+                pdfUrl={paper?.pdfUrl}
+                questions={questions}
+                activeQuestion={activeQuestion}
+                onSelectQuestion={handleSelectQuestion}
+                onSnipComplete={handleSnipComplete}
+              />
+            </ResizablePanel>
 
-        {/* Right Panel: Notes + LMR + Formula Tabs */}
-        <div
-          className={cn(
-            "h-full w-full flex-1 lg:min-w-[360px] min-h-0",
-            mobileTab === "notes" ? "flex flex-col" : "hidden lg:flex lg:flex-col"
-          )}
-        >
-          <NotesPane
-            paperId={paperId}
-            activeQuestion={activeQuestion}
-            onUpdateStatus={handleUpdateStatus}
-            onRenameQuestion={handleRenameQuestion}
-            pendingSnip={pendingSnip}
-          />
-        </div>
+            <ResizableHandle
+              withHandle
+              disableDoubleClick
+              onDoubleClick={() => applyDesktopLayout("split")}
+              title="Drag to resize panels • Double-click for 50/50 split"
+            />
+
+            {/* Right Panel: Notes + LMR + Formula Tabs */}
+            <ResizablePanel
+              id="notes"
+              panelRef={notesPanelRef}
+              defaultSize="45%"
+              minSize="22%"
+              collapsible
+              collapsedSize="0%"
+              className="flex flex-col min-h-0"
+            >
+              <NotesPane
+                paperId={paperId}
+                activeQuestion={activeQuestion}
+                onUpdateStatus={handleUpdateStatus}
+                onRenameQuestion={handleRenameQuestion}
+                pendingSnip={pendingSnip}
+              />
+            </ResizablePanel>
+          </ResizablePanelGroup>
+        ) : (
+          <div className="flex-1 flex flex-col overflow-hidden min-h-0">
+            {/* Mobile Left Panel: Question Paper (PDF) */}
+            <div
+              className={cn(
+                "h-full w-full flex-1 min-h-0",
+                mobileTab === "pdf" ? "flex flex-col" : "hidden"
+              )}
+            >
+              <PdfPane
+                paperId={paperId}
+                pdfUrl={paper?.pdfUrl}
+                questions={questions}
+                activeQuestion={activeQuestion}
+                onSelectQuestion={handleSelectQuestion}
+                onSnipComplete={handleSnipComplete}
+              />
+            </div>
+
+            {/* Mobile Right Panel: Notes + LMR + Formula Tabs */}
+            <div
+              className={cn(
+                "h-full w-full flex-1 min-h-0",
+                mobileTab === "notes" ? "flex flex-col" : "hidden"
+              )}
+            >
+              <NotesPane
+                paperId={paperId}
+                activeQuestion={activeQuestion}
+                onUpdateStatus={handleUpdateStatus}
+                onRenameQuestion={handleRenameQuestion}
+                pendingSnip={pendingSnip}
+              />
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

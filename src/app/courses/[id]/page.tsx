@@ -4,13 +4,15 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { toast } from "sonner";
-import { Download, FileCode2, FileJson } from "lucide-react";
+import { Download, FileCode2, FileJson, FileType } from "lucide-react";
 import { apiClient, ApiResponseEnvelope } from "@/lib/axios";
 import {
   exportCourseBackup,
   ExportFormula,
   ExportTopicNote,
 } from "@/lib/export-backup";
+import { exportCourseToDocx } from "@/lib/export-word";
+import { exportCourseToPdf } from "@/lib/export-pdf";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -76,7 +78,7 @@ export default function CourseSubjectsPage() {
 
   const [isExporting, setIsExporting] = useState(false);
 
-  const handleExportCourse = async (format: "md" | "json") => {
+  const handleExportCourse = async (format: "md" | "json" | "pdf" | "docx") => {
     if (!course) return;
     setIsExporting(true);
     try {
@@ -102,15 +104,19 @@ export default function CourseSubjectsPage() {
         })
       );
 
-      const filename = exportCourseBackup(
-        {
-          courseTitle: course.title,
-          category: course.category,
-          description: course.description,
-          subjects: exportedSubjects,
-        },
-        format
-      );
+      const payload = {
+        courseTitle: course.title,
+        category: course.category,
+        description: course.description,
+        subjects: exportedSubjects,
+      };
+
+      const filename =
+        format === "pdf"
+          ? await exportCourseToPdf(payload)
+          : format === "docx"
+          ? await exportCourseToDocx(payload)
+          : exportCourseBackup(payload, format);
       toast.success(`Exported ${filename}`);
     } catch (err) {
       console.error("Course export failed:", err);
@@ -215,7 +221,21 @@ export default function CourseSubjectsPage() {
                     {isExporting ? "Exporting..." : "Export"}
                   </span>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-44">
+                <DropdownMenuContent align="end" className="w-48">
+                  <DropdownMenuItem
+                    className="cursor-pointer text-xs"
+                    onClick={() => handleExportCourse("pdf")}
+                  >
+                    <FileText className="w-3.5 h-3.5 text-rose-500" />
+                    <span>PDF Document (.pdf)</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="cursor-pointer text-xs"
+                    onClick={() => handleExportCourse("docx")}
+                  >
+                    <FileType className="w-3.5 h-3.5 text-blue-500" />
+                    <span>Word Document (.docx)</span>
+                  </DropdownMenuItem>
                   <DropdownMenuItem
                     className="cursor-pointer text-xs"
                     onClick={() => handleExportCourse("md")}

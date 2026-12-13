@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { toast } from "sonner";
 import {
   FileText,
@@ -21,10 +21,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { QuestionRecord, FormulaRecord } from "@/lib/store";
+import { QuestionRecord } from "@/lib/store";
 import { QuestionStatus } from "@/lib/validations/question";
 import { MathPreview } from "./math-preview";
-import { StatusBadge } from "@/components/common/status-badge";
+import { FormulaEditorFields } from "./formula-editor-fields";
 import { EmptyState } from "@/components/common/empty-state";
 import { useUnsavedChangesGuard } from "@/components/common/unsaved-changes-guard";
 import { MarkdownMathEditor } from "./markdown-math-editor";
@@ -74,7 +74,7 @@ export function NotesPane({
     questionId,
     paperId
   );
-  const { data: formulas = [], isLoading: formulasLoading } =
+  const { data: formulas = [] } =
     useFormulasQuery(paperId);
 
   const saveNoteMutation = useSaveNoteMutation();
@@ -408,6 +408,12 @@ export function NotesPane({
             <MarkdownMathEditor
               value={solutionMarkdown}
               onChange={handleSolutionChange}
+              exportTitle={`${
+                activeQuestion.questionNumber === "General"
+                  ? "Paper Notes"
+                  : activeQuestion.questionNumber
+              } - Solution`}
+              exportSubtitle={`Page ${activeQuestion.pageNumber} · Solution Notes`}
               placeholder="Write the full solution, derivation, approach, and code here... Supports LaTeX math ($...$ or $$...$$) and Markdown."
             />
           </div>
@@ -428,6 +434,12 @@ export function NotesPane({
               <MarkdownMathEditor
                 value={lmrMarkdown}
                 onChange={handleLmrChange}
+                exportTitle={`${
+                  activeQuestion.questionNumber === "General"
+                    ? "Paper"
+                    : activeQuestion.questionNumber
+                } - LMR`}
+                exportSubtitle={`Page ${activeQuestion.pageNumber} · Last Minute Revision`}
                 placeholder="Core takeaway / tricky step / trap to avoid on exam day..."
               />
             </div>
@@ -437,54 +449,40 @@ export function NotesPane({
         {/* Tab 3: Formula Sheet */}
         {activeTab === "formula" && (
           <div className="h-full flex flex-col p-4 overflow-y-auto space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <p className="text-xs text-muted-foreground">
                 Pinned formulas and identities for quick review:
               </p>
 
+              <Button
+                type="button"
+                size="xs"
+                onClick={() => setNewFormulaOpen(true)}
+                className="gap-1 text-xs h-7 px-2.5 shrink-0 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Formula</span>
+              </Button>
+
               <Dialog open={newFormulaOpen} onOpenChange={setNewFormulaOpen}>
-                <DialogContent className="sm:max-w-md bg-card">
+                <DialogContent className="sm:max-w-md bg-card max-h-[90vh] overflow-y-auto">
                   <DialogHeader>
                     <DialogTitle className="text-sm font-bold">
                       Add Formula to Paper
                     </DialogTitle>
                   </DialogHeader>
                   <form onSubmit={handleAddFormula} className="space-y-3 pt-2">
-                    <div>
-                      <label className="text-xs font-medium block mb-1">
-                        Title
-                      </label>
-                      <Input
-                        placeholder="e.g. Master Theorem Case 2"
-                        value={formulaTitle}
-                        onChange={(e) => setFormulaTitle(e.target.value)}
-                        className="text-xs"
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label className="text-xs font-medium block mb-1">
-                        LaTeX Equation
-                      </label>
-                      <Input
-                        placeholder="e.g. T(n) = \Theta(n \log^2 n)"
-                        value={latexFormula}
-                        onChange={(e) => setLatexFormula(e.target.value)}
-                        className="text-xs font-mono"
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label className="text-xs font-medium block mb-1">
-                        Short Description / Condition
-                      </label>
-                      <Input
-                        placeholder="e.g. When driving function has polylog factor"
-                        value={formulaDesc}
-                        onChange={(e) => setFormulaDesc(e.target.value)}
-                        className="text-xs"
-                      />
-                    </div>
+                    <FormulaEditorFields
+                      title={formulaTitle}
+                      onTitleChange={setFormulaTitle}
+                      latexFormula={latexFormula}
+                      onLatexFormulaChange={setLatexFormula}
+                      description={formulaDesc}
+                      onDescriptionChange={setFormulaDesc}
+                      titlePlaceholder="e.g. Master Theorem Case 2"
+                      latexPlaceholder="e.g. T(n) = \Theta(n \log^2 n)"
+                      descriptionPlaceholder="e.g. When driving function has polylog factor"
+                    />
                     <div className="flex justify-end gap-2 pt-2">
                       <Button
                         type="button"

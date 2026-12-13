@@ -4,8 +4,10 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { toast } from "sonner";
-import { Download, FileCode2, FileJson } from "lucide-react";
+import { Download, FileCode2, FileJson, FileType } from "lucide-react";
 import { exportSubjectBackup } from "@/lib/export-backup";
+import { exportSubjectToDocx } from "@/lib/export-word";
+import { exportSubjectToPdf } from "@/lib/export-pdf";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -35,6 +37,7 @@ import { usePageTitle } from "@/hooks/use-page-title";
 import { ProgressBar } from "@/components/common/progress-bar";
 import { MarkdownMathEditor } from "@/components/workspace/markdown-math-editor";
 import { MathPreview } from "@/components/workspace/math-preview";
+import { FormulaEditorFields } from "@/components/workspace/formula-editor-fields";
 import { SubjectRevisionModal } from "@/components/workspace/subject-revision-modal";
 import { AddPaperModal } from "@/components/papers/add-paper-modal";
 import { Button } from "@/components/ui/button";
@@ -373,7 +376,55 @@ export default function SubjectWorkspacePage() {
               <Download className="w-3.5 h-3.5" />
               <span className="hidden md:inline">Export</span>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44">
+            <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuItem
+                className="cursor-pointer text-xs"
+                onClick={async () => {
+                  try {
+                    const filename = await exportSubjectToPdf({
+                      subjectName: subject.name,
+                      subjectCode: subject.code,
+                      courseTitle: course?.title,
+                      notesMarkdown,
+                      lmrMarkdown,
+                      topicNotes,
+                      formulas,
+                      papers,
+                    });
+                    toast.success(`Exported ${filename}`);
+                  } catch (err) {
+                    console.error("Subject PDF export failed:", err);
+                    toast.error("Failed to export PDF");
+                  }
+                }}
+              >
+                <FileText className="w-3.5 h-3.5 text-rose-500" />
+                <span>PDF Document (.pdf)</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="cursor-pointer text-xs"
+                onClick={async () => {
+                  try {
+                    const filename = await exportSubjectToDocx({
+                      subjectName: subject.name,
+                      subjectCode: subject.code,
+                      courseTitle: course?.title,
+                      notesMarkdown,
+                      lmrMarkdown,
+                      topicNotes,
+                      formulas,
+                      papers,
+                    });
+                    toast.success(`Exported ${filename}`);
+                  } catch (err) {
+                    console.error("Subject Word export failed:", err);
+                    toast.error("Failed to export Word document");
+                  }
+                }}
+              >
+                <FileType className="w-3.5 h-3.5 text-blue-500" />
+                <span>Word Document (.docx)</span>
+              </DropdownMenuItem>
               <DropdownMenuItem
                 className="cursor-pointer text-xs"
                 onClick={() => {
@@ -661,8 +712,10 @@ export default function SubjectWorkspacePage() {
                     setTopicContent(val);
                     setTopicSaved(false);
                   }}
+                  exportTitle={`${subject.name} - ${activeTopic.title}`}
+                  exportSubtitle={activeTopic.unitName || "General"}
                   placeholder={`Write notes for "${activeTopic.title}" using Markdown & LaTeX ($...$ or $$...$$)...`}
-                  helperText={`${activeTopic.unitName || "General"} › ${activeTopic.title} • Markdown & LaTeX`}
+                  helperText={`${activeTopic.unitName || "General"} › ${activeTopic.title} • Rich & Markdown`}
                 />
               ) : (
                 <MarkdownMathEditor
@@ -671,8 +724,10 @@ export default function SubjectWorkspacePage() {
                     setNotesMarkdown(val);
                     setIsSaved(false);
                   }}
+                  exportTitle={`${subject.name} - Notes`}
+                  exportSubtitle={course?.title}
                   placeholder={`Write structured study notes for ${subject.name} using Markdown & LaTeX ($...$ or $$...$$)...`}
-                  helperText="Subject Notes • Markdown & LaTeX"
+                  helperText="Subject Notes • Rich & Markdown"
                 />
               )}
             </div>
@@ -686,6 +741,8 @@ export default function SubjectWorkspacePage() {
               setLmrMarkdown(val);
               setIsSaved(false);
             }}
+            exportTitle={`${subject.name} - Last Minute Notes`}
+            exportSubtitle={course?.title}
             placeholder={`Write last-minute revision (LMR) key takeaways, traps, and shortcuts for ${subject.name}...`}
             helperText="Last Minute Revision (LMR) • High-yield summary"
           />
@@ -809,9 +866,11 @@ export default function SubjectWorkspacePage() {
                           >
                             {paper.examYear}
                           </Badge>
-                          <span className="text-[11px] text-muted-foreground">
-                            {paper.totalQuestions} Questions
-                          </span>
+                          {paper.totalQuestions > 0 && (
+                            <span className="text-[11px] text-muted-foreground">
+                              {paper.totalQuestions} Questions
+                            </span>
+                          )}
                         </div>
                       </div>
                       <ArrowRight className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-transform group-hover:translate-x-0.5 shrink-0" />
@@ -841,43 +900,14 @@ export default function SubjectWorkspacePage() {
           </DialogHeader>
 
           <form onSubmit={handleAddFormula} className="space-y-4 pt-2">
-            <div>
-              <label className="text-xs font-medium block mb-1">
-                Formula Title
-              </label>
-              <Input
-                value={formulaTitle}
-                onChange={(e) => setFormulaTitle(e.target.value)}
-                placeholder="e.g. Little's Law, Bayes' Theorem"
-                required
-                className="text-xs"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-medium block mb-1">
-                LaTeX Expression
-              </label>
-              <Input
-                value={latexFormula}
-                onChange={(e) => setLatexFormula(e.target.value)}
-                placeholder="e.g. L = \lambda \cdot W"
-                required
-                className="text-xs font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-medium block mb-1">
-                Notes / Usage Hint (Optional)
-              </label>
-              <Input
-                value={formulaDesc}
-                onChange={(e) => setFormulaDesc(e.target.value)}
-                placeholder="e.g. Valid for any stable queueing system"
-                className="text-xs"
-              />
-            </div>
+            <FormulaEditorFields
+              title={formulaTitle}
+              onTitleChange={setFormulaTitle}
+              latexFormula={latexFormula}
+              onLatexFormulaChange={setLatexFormula}
+              description={formulaDesc}
+              onDescriptionChange={setFormulaDesc}
+            />
 
             <div className="flex justify-end gap-2 pt-2">
               <Button

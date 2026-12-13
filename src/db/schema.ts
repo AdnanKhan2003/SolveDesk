@@ -145,7 +145,7 @@ export const papers = pgTable(
     title: varchar("title", { length: 255 }).notNull(),
     examYear: varchar("exam_year", { length: 80 }).notNull(), // e.g. "GATE 2024", "JEE Advanced 2023"
     subject: varchar("subject", { length: 120 }).notNull(), // e.g. "Computer Science & IT"
-    totalQuestions: integer("total_questions").notNull().default(65),
+    totalQuestions: integer("total_questions").notNull().default(0),
     pdfUrl: text("pdf_url").default(""),
     pdfAnnotations: jsonb("pdf_annotations").$type<PdfAnnotationDocument>(),
     createdAt: timestamp("created_at").notNull().defaultNow(),

@@ -170,7 +170,7 @@ export async function createPaperService(
     title: input.title,
     examYear: input.examYear,
     subject: input.subject,
-    totalQuestions: input.totalQuestions,
+    totalQuestions: input.totalQuestions ?? 0,
     pdfUrl: input.pdfUrl,
     solvedCount: 0,
     doubtCount: 0,

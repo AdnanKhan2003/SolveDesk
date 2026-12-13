@@ -55,7 +55,7 @@ export function AddPaperModal({
       examYear: "",
       subject: defaultSubjectName || "",
       subjectId: defaultSubjectId || undefined,
-      totalQuestions: 65,
+      totalQuestions: undefined,
       pdfUrl: "",
     },
   });
@@ -74,7 +74,10 @@ export function AddPaperModal({
       const created = await createPaperMutation.mutateAsync({
         ...data,
         subjectId: defaultSubjectId || data.subjectId,
-        totalQuestions: Number(data.totalQuestions),
+        totalQuestions:
+          typeof data.totalQuestions === "number" && !Number.isNaN(data.totalQuestions)
+            ? data.totalQuestions
+            : undefined,
       });
 
       if (created) {
@@ -136,7 +139,7 @@ export function AddPaperModal({
             <div className="p-3 bg-destructive/10 border border-destructive/20 text-destructive text-xs rounded-md flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>
-                {(createPaperMutation.error as any)?.message ||
+                {createPaperMutation.error?.message ||
                   "Failed to add question paper"}
               </span>
             </div>
@@ -273,13 +276,22 @@ export function AddPaperModal({
 
             <div>
               <label className="text-xs font-medium text-foreground mb-1 block">
-                Total Questions
+                Total Questions (Optional)
               </label>
               <Input
                 type="number"
                 min={1}
                 max={500}
-                {...register("totalQuestions", { valueAsNumber: true })}
+                placeholder="Optional (e.g. 65)"
+                {...register("totalQuestions", {
+                  setValueAs: (value) => {
+                    if (value === "" || value === null || value === undefined) {
+                      return undefined;
+                    }
+                    const parsed = Number(value);
+                    return Number.isNaN(parsed) ? undefined : parsed;
+                  },
+                })}
                 className="text-xs"
               />
               {errors.totalQuestions && (

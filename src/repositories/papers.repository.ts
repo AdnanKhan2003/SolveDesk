@@ -16,7 +16,7 @@ export interface InsertPaperData {
   title: string;
   examYear: string;
   subject: string;
-  totalQuestions: number;
+  totalQuestions?: number;
   pdfUrl?: string | null;
 }
 
@@ -46,16 +46,6 @@ export const papersRepository = {
    * Queries papers joined with user info
    */
   async findPapers(criteria?: PaperQueryCriteria): Promise<PaperWithUserRow[]> {
-    let query = db
-      .select({
-        paper: papersTable,
-        userName: userTable.name,
-        userEmail: userTable.email,
-      })
-      .from(papersTable)
-      .leftJoin(userTable, eq(papersTable.userId, userTable.id))
-      .orderBy(desc(papersTable.createdAt));
-
     const conditions = [];
     if (criteria?.studentId) {
       conditions.push(eq(papersTable.userId, criteria.studentId));
@@ -66,11 +56,16 @@ export const papersRepository = {
       conditions.push(eq(papersTable.subjectId, criteria.subjectId));
     }
 
-    if (conditions.length > 0) {
-      query = query.where(and(...conditions)) as any;
-    }
-
-    return query;
+    return db
+      .select({
+        paper: papersTable,
+        userName: userTable.name,
+        userEmail: userTable.email,
+      })
+      .from(papersTable)
+      .leftJoin(userTable, eq(papersTable.userId, userTable.id))
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(papersTable.createdAt));
   },
 
   /**
@@ -102,7 +97,7 @@ export const papersRepository = {
       title: data.title,
       examYear: data.examYear,
       subject: data.subject,
-      totalQuestions: data.totalQuestions,
+      totalQuestions: data.totalQuestions ?? 0,
       pdfUrl: data.pdfUrl || null,
     });
   },
@@ -119,7 +114,7 @@ export const papersRepository = {
         title: data.title,
         examYear: data.examYear,
         subject: data.subject,
-        totalQuestions: data.totalQuestions,
+        totalQuestions: data.totalQuestions ?? 0,
         pdfUrl: data.pdfUrl || null,
       })
       .onConflictDoNothing();

@@ -138,9 +138,11 @@ function buildSubjectMarkdownSection(
     lines.push(`${h2} Linked Question Papers (${subject.papers.length})`);
     lines.push("");
     for (const p of subject.papers) {
-      lines.push(
-        `- **${p.title}** (${p.examYear}) — ${p.solvedCount ?? 0}/${p.totalQuestions} solved`
-      );
+      const solvedLabel =
+        p.totalQuestions > 0
+          ? `${p.solvedCount ?? 0}/${p.totalQuestions} solved`
+          : `${p.solvedCount ?? 0} solved`;
+      lines.push(`- **${p.title}** (${p.examYear}) — ${solvedLabel}`);
     }
     lines.push("");
   }

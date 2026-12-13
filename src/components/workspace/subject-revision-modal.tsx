@@ -1,7 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
+import { toast } from "sonner";
+import { FileType, Loader2 } from "lucide-react";
 import { Sparkles, Printer, FileText, Bookmark, Sigma } from "@/components/icons/animated-icons";
+import { exportSubjectToDocx } from "@/lib/export-word";
+import { exportSubjectToPdf } from "@/lib/export-pdf";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -33,6 +37,32 @@ export function SubjectRevisionModal({
   formulas,
 }: SubjectRevisionModalProps) {
   const [open, setOpen] = useState(false);
+  const [exporting, setExporting] = useState<"pdf" | "docx" | null>(null);
+
+  const handleExport = async (fmt: "pdf" | "docx") => {
+    setExporting(fmt);
+    try {
+      const payload = {
+        subjectName,
+        subjectCode,
+        courseTitle,
+        notesMarkdown: generalNotesMarkdown,
+        lmrMarkdown,
+        topicNotes,
+        formulas,
+      };
+      const file =
+        fmt === "pdf"
+          ? await exportSubjectToPdf(payload)
+          : await exportSubjectToDocx(payload);
+      toast.success(`Exported ${file}`);
+    } catch (err) {
+      console.error("Revision pack export failed:", err);
+      toast.error(`Failed to export ${fmt.toUpperCase()}`);
+    } finally {
+      setExporting(null);
+    }
+  };
 
   const nonEmptyTopics = topicNotes.filter(
     (t) => t.contentMarkdown && t.contentMarkdown.trim() !== ""
@@ -76,15 +106,45 @@ export function SubjectRevisionModal({
               </p>
             </div>
 
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={() => window.print()}
-              className="gap-1.5 text-xs mr-6 print:hidden self-start xs:self-auto cursor-pointer"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>Print Pack</span>
-            </Button>
+            <div className="flex items-center gap-1.5 mr-6 print:hidden self-start xs:self-auto flex-wrap">
+              <Button
+                variant="outline"
+                size="xs"
+                disabled={!hasContent || exporting !== null}
+                onClick={() => handleExport("pdf")}
+                className="gap-1 text-xs cursor-pointer"
+              >
+                {exporting === "pdf" ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <FileText className="w-3.5 h-3.5 text-rose-500" />
+                )}
+                <span>PDF</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="xs"
+                disabled={!hasContent || exporting !== null}
+                onClick={() => handleExport("docx")}
+                className="gap-1 text-xs cursor-pointer"
+              >
+                {exporting === "docx" ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <FileType className="w-3.5 h-3.5 text-blue-500" />
+                )}
+                <span>Word</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="xs"
+                onClick={() => window.print()}
+                className="gap-1.5 text-xs cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Print</span>
+              </Button>
+            </div>
           </DialogHeader>
 
           <div className="flex-1 overflow-auto py-4 space-y-6">

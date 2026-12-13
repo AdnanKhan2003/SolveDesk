@@ -28,10 +28,12 @@ export function ProgressBar({
     <div className={cn("w-full space-y-1 select-none", className)}>
       {showLabel && (
         <div className="flex items-center justify-between text-[11px] font-mono text-muted-foreground">
-          <span>{percentage}% complete</span>
-          <span>
-            {value} / {total}
-          </span>
+          <span>{total > 0 ? `${percentage}% complete` : `${value} solved`}</span>
+          {total > 0 && (
+            <span>
+              {value} / {total}
+            </span>
+          )}
         </div>
       )}
       <div

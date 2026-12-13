@@ -1,7 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
+import { toast } from "sonner";
+import { FileType } from "lucide-react";
 import { Sparkles, Printer, FileText, Sigma, Loader2 } from "@/components/icons/animated-icons";
+import { exportPaperRevisionToDocx } from "@/lib/export-word";
+import { exportPaperRevisionToPdf } from "@/lib/export-pdf";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -31,6 +35,7 @@ export function RevisionCheatSheetModal({
   questions = [],
 }: RevisionCheatSheetModalProps) {
   const [open, setOpen] = useState(false);
+  const [exporting, setExporting] = useState<"pdf" | "docx" | null>(null);
 
   // React Query hooks via Axios
   const { data: allNotes = [], isLoading: notesLoading } = useNotesByPaperQuery(
@@ -53,6 +58,31 @@ export function RevisionCheatSheetModal({
   };
 
   const hasContent = notes.length > 0 || formulas.length > 0;
+
+  const handleExport = async (fmt: "pdf" | "docx") => {
+    setExporting(fmt);
+    try {
+      const payload = {
+        paperTitle,
+        examYear,
+        notes: notes.map((n) => ({
+          label: getQuestionLabel(n.questionId),
+          lmrMarkdown: n.lmrMarkdown,
+        })),
+        formulas,
+      };
+      const file =
+        fmt === "pdf"
+          ? await exportPaperRevisionToPdf(payload)
+          : await exportPaperRevisionToDocx(payload);
+      toast.success(`Exported ${file}`);
+    } catch (err) {
+      console.error("Revision sheet export failed:", err);
+      toast.error(`Failed to export ${fmt.toUpperCase()}`);
+    } finally {
+      setExporting(null);
+    }
+  };
 
   return (
     <>
@@ -88,15 +118,45 @@ export function RevisionCheatSheetModal({
               </p>
             </div>
 
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={() => window.print()}
-              className="gap-1.5 text-xs mr-6 print:hidden self-start xs:self-auto"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>Print Sheet</span>
-            </Button>
+            <div className="flex items-center gap-1.5 mr-6 print:hidden self-start xs:self-auto flex-wrap">
+              <Button
+                variant="outline"
+                size="xs"
+                disabled={!hasContent || exporting !== null}
+                onClick={() => handleExport("pdf")}
+                className="gap-1 text-xs cursor-pointer"
+              >
+                {exporting === "pdf" ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <FileText className="w-3.5 h-3.5 text-rose-500" />
+                )}
+                <span>PDF</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="xs"
+                disabled={!hasContent || exporting !== null}
+                onClick={() => handleExport("docx")}
+                className="gap-1 text-xs cursor-pointer"
+              >
+                {exporting === "docx" ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <FileType className="w-3.5 h-3.5 text-blue-500" />
+                )}
+                <span>Word</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="xs"
+                onClick={() => window.print()}
+                className="gap-1.5 text-xs cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Print</span>
+              </Button>
+            </div>
           </DialogHeader>
 
           {/* Content Body */}

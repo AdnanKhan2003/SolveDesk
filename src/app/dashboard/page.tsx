@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient, ApiResponseEnvelope } from "@/lib/axios";
 import type { RevisionQueueItem } from "@/app/api/v1/revision-queue/route";
+import type { DashboardStats } from "@/app/api/v1/dashboard/stats/route";
+import { Sigma } from "@/components/icons/animated-icons";
 import { cn } from "@/lib/utils";
 import {
   CheckCircle2,
@@ -47,6 +49,15 @@ export default function DashboardPage() {
         "/revision-queue"
       );
       return res.data || [];
+    },
+  });
+  const { data: stats } = useQuery<DashboardStats>({
+    queryKey: ["dashboard-stats"],
+    queryFn: async () => {
+      const res = await apiClient.get<unknown, ApiResponseEnvelope<DashboardStats>>(
+        "/dashboard/stats"
+      );
+      return res.data;
     },
   });
 
@@ -96,6 +107,23 @@ export default function DashboardPage() {
   const papersNeedingAttention = papers.filter(
     (p) => (p.doubtCount || 0) > 0 || (p.revisionCount || 0) > 0
   );
+
+  const coursesCount = stats?.coursesCount ?? courses.filter((c) => c.category === "course").length;
+  const examsCount = stats?.examsCount ?? courses.filter((c) => c.category !== "course").length;
+  const subjectsCount = stats?.subjectsCount ?? 0;
+  const unitsCount = stats?.unitsCount ?? 0;
+  const topicsCount = stats?.topicsCount ?? 0;
+  const subjectNotesCount = stats?.subjectNotesCount ?? 0;
+  const subjectLmrCount = stats?.subjectLmrCount ?? 0;
+  const subjectFormulasCount = stats?.subjectFormulasCount ?? 0;
+  const papersCount = stats?.papersCount ?? papers.length;
+  const questionsCount = stats?.questionsCount ?? totalQuestions;
+  const questionsSolvedCount = stats?.questionsSolvedCount ?? totalSolved;
+  const questionsDoubtCount = stats?.questionsDoubtCount ?? totalDoubts;
+  const questionsRevisionCount = stats?.questionsRevisionCount ?? totalRevision;
+  const paperNotesCount = stats?.paperNotesCount ?? 0;
+  const paperLmrCount = stats?.paperLmrCount ?? 0;
+  const paperFormulasCount = stats?.paperFormulasCount ?? 0;
 
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
@@ -179,36 +207,115 @@ export default function DashboardPage() {
         {/* Top Stat Cards (Reusable StatCard) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard
-            title="Questions Solved"
-            value={totalSolved}
-            subtitle={`${overallPercent}% of ${totalQuestions} questions`}
-            icon={CheckCircle2}
+            title="Courses & Exams"
+            value={coursesCount + examsCount}
+            subtitle={`${coursesCount} Courses • ${examsCount} Exams • ${subjectsCount} Subjects`}
+            icon={GraduationCap}
+            variant="primary"
+          />
+
+          <StatCard
+            title="Syllabus & Notes"
+            value={topicsCount}
+            subtitle={`${unitsCount} Units • ${subjectNotesCount} Notes • ${subjectLmrCount} LMR`}
+            icon={BookOpen}
             variant="success"
           />
 
           <StatCard
-            title="Pending Doubts"
-            value={totalDoubts}
-            subtitle="Concept review queue"
-            icon={HelpCircle}
-            variant="danger"
-          />
-
-          <StatCard
-            title="Marked for Revision"
-            value={totalRevision}
-            subtitle="High-yield formula triggers"
-            icon={Clock}
+            title="Formulas"
+            value={subjectFormulasCount + paperFormulasCount}
+            subtitle={`${subjectFormulasCount} Subject • ${paperFormulasCount} Question Paper`}
+            icon={Sigma}
             variant="warning"
           />
 
           <StatCard
-            title="Total Exam Papers"
-            value={papers.length}
-            subtitle="Available PYQs"
+            title="Exam Papers"
+            value={papersCount}
+            subtitle={`${questionsSolvedCount}/${questionsCount} Solved • ${questionsDoubtCount} Doubt • ${questionsRevisionCount} Revise`}
             icon={FileText}
-            variant="primary"
+            variant="default"
           />
+        </div>
+
+        {/* Grouped Breakdown: Subject Study vs Question Papers */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="p-4 rounded-xl border border-border bg-card shadow-xs space-y-3">
+            <div className="flex items-center justify-between border-b border-border/60 pb-2">
+              <div className="flex items-center gap-1.5">
+                <BookOpen className="w-3.5 h-3.5 text-primary" />
+                <h4 className="text-xs font-bold text-foreground uppercase tracking-wider font-mono">
+                  Subject Workspace
+                </h4>
+              </div>
+              <span className="text-[10px] font-mono text-muted-foreground">
+                {subjectsCount} Subjects
+              </span>
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              {[
+                { label: "Courses", value: coursesCount },
+                { label: "Exams", value: examsCount },
+                { label: "Subjects", value: subjectsCount },
+                { label: "Units", value: unitsCount },
+                { label: "Topics", value: topicsCount },
+                { label: "Notes", value: subjectNotesCount },
+                { label: "LMR", value: subjectLmrCount },
+                { label: "Formulas", value: subjectFormulasCount },
+              ].map((stat) => (
+                <div
+                  key={stat.label}
+                  className="rounded-lg border border-border/70 bg-muted/20 px-2.5 py-2"
+                >
+                  <div className="text-sm font-bold text-foreground tabular-nums">
+                    {stat.value}
+                  </div>
+                  <div className="text-[10px] text-muted-foreground truncate">
+                    {stat.label}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="p-4 rounded-xl border border-border bg-card shadow-xs space-y-3">
+            <div className="flex items-center justify-between border-b border-border/60 pb-2">
+              <div className="flex items-center gap-1.5">
+                <FileText className="w-3.5 h-3.5 text-amber-500" />
+                <h4 className="text-xs font-bold text-foreground uppercase tracking-wider font-mono">
+                  Question Papers
+                </h4>
+              </div>
+              <span className="text-[10px] font-mono text-muted-foreground">
+                {papersCount} Papers
+              </span>
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              {[
+                { label: "Papers", value: papersCount },
+                { label: "Questions", value: questionsCount },
+                { label: "Solved", value: questionsSolvedCount },
+                { label: "Doubt", value: questionsDoubtCount },
+                { label: "Revise", value: questionsRevisionCount },
+                { label: "Notes", value: paperNotesCount },
+                { label: "LMR", value: paperLmrCount },
+                { label: "Formulas", value: paperFormulasCount },
+              ].map((stat) => (
+                <div
+                  key={stat.label}
+                  className="rounded-lg border border-border/70 bg-muted/20 px-2.5 py-2"
+                >
+                  <div className="text-sm font-bold text-foreground tabular-nums">
+                    {stat.value}
+                  </div>
+                  <div className="text-[10px] text-muted-foreground truncate">
+                    {stat.label}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
 
         {/* 2-Column Section: Active Paper & Revision Queue */}

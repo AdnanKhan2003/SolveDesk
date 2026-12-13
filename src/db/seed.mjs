@@ -604,6 +604,7 @@ async function ensureSchema() {
       updated_at TIMESTAMP NOT NULL DEFAULT NOW()
     );
     ALTER TABLE papers ADD COLUMN IF NOT EXISTS subject_id TEXT REFERENCES subjects(id) ON DELETE CASCADE;
+    ALTER TABLE papers ADD COLUMN IF NOT EXISTS pdf_annotations JSONB;
     ALTER TABLE papers DROP CONSTRAINT IF EXISTS papers_subject_id_fkey;
     ALTER TABLE papers ADD CONSTRAINT papers_subject_id_fkey FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE;
     CREATE INDEX IF NOT EXISTS papers_exam_year_idx ON papers(exam_year);

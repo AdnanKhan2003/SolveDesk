@@ -11,6 +11,8 @@ import {
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 
+import type { PdfAnnotationDocument } from "@/components/workspace/pdf-editor-types";
+
 // ==========================================
 // 1. Better Auth Core Tables
 // ==========================================
@@ -145,6 +147,7 @@ export const papers = pgTable(
     subject: varchar("subject", { length: 120 }).notNull(), // e.g. "Computer Science & IT"
     totalQuestions: integer("total_questions").notNull().default(65),
     pdfUrl: text("pdf_url").default(""),
+    pdfAnnotations: jsonb("pdf_annotations").$type<PdfAnnotationDocument>(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },

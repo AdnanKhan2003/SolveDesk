@@ -1,5 +1,6 @@
 import { db } from "@/db";
 import { papers as papersTable, user as userTable } from "@/db/schema";
+import type { PdfAnnotationDocument } from "@/components/workspace/pdf-editor-types";
 import { and, desc, eq, sql } from "drizzle-orm";
 
 export interface PaperWithUserRow {
@@ -131,6 +132,22 @@ export const papersRepository = {
     const result = await db
       .update(papersTable)
       .set({ pdfUrl, updatedAt: new Date() })
+      .where(eq(papersTable.id, paperId))
+      .returning({ id: papersTable.id });
+
+    return result.length > 0;
+  },
+
+  /**
+   * Updates a paper's persisted PDF annotations
+   */
+  async updateAnnotations(
+    paperId: string,
+    pdfAnnotations: PdfAnnotationDocument
+  ): Promise<boolean> {
+    const result = await db
+      .update(papersTable)
+      .set({ pdfAnnotations, updatedAt: new Date() })
       .where(eq(papersTable.id, paperId))
       .returning({ id: papersTable.id });
 

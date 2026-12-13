@@ -1,6 +1,10 @@
 import { CreatePaperInput } from "@/lib/validations/paper";
 import { defaultPapers, defaultQuestions, defaultNotes, PaperRecord } from "@/lib/store";
 import { AuthContext } from "@/lib/auth-session";
+import {
+  EMPTY_PDF_ANNOTATIONS,
+  type PdfAnnotationDocument,
+} from "@/components/workspace/pdf-editor-types";
 import { papersRepository, PaperQueryCriteria } from "@/repositories/papers.repository";
 import { questionsRepository } from "@/repositories/questions.repository";
 import { notesRepository } from "@/repositories/notes.repository";
@@ -268,4 +272,54 @@ export async function deletePaperService(
   const exists = memoryPapers.some((p) => p.id === paperId);
   memoryPapers = memoryPapers.filter((p) => p.id !== paperId);
   return exists;
+}
+
+const memoryAnnotations = new Map<string, PdfAnnotationDocument>();
+
+/**
+ * Service: Retrieves persisted PDF annotations for a paper (with tenant check)
+ */
+export async function getPaperAnnotationsService(
+  paperId: string,
+  authContext?: AuthContext | null
+): Promise<PdfAnnotationDocument | null> {
+  const isAdmin = authContext?.role === "admin";
+  const userId = authContext?.userId;
+
+  const existing = await papersRepository.findById(paperId);
+  if (existing) {
+    const p = existing.paper;
+    if (!isAdmin && userId && p.userId && p.userId !== userId) {
+      return null;
+    }
+    return p.pdfAnnotations ?? EMPTY_PDF_ANNOTATIONS;
+  }
+
+  return memoryAnnotations.get(paperId) ?? EMPTY_PDF_ANNOTATIONS;
+}
+
+/**
+ * Service: Persists PDF annotations for a paper (with tenant check)
+ */
+export async function updatePaperAnnotationsService(
+  paperId: string,
+  annotations: PdfAnnotationDocument,
+  authContext?: AuthContext | null
+): Promise<boolean> {
+  const isAdmin = authContext?.role === "admin";
+  const userId = authContext?.userId;
+
+  const existing = await papersRepository.findById(paperId);
+  if (!existing) {
+    memoryAnnotations.set(paperId, annotations);
+    return memoryPapers.some((p) => p.id === paperId);
+  }
+
+  const p = existing.paper;
+  if (!isAdmin && userId && p.userId && p.userId !== userId) {
+    return false;
+  }
+
+  memoryAnnotations.set(paperId, annotations);
+  return papersRepository.updateAnnotations(paperId, annotations);
 }

@@ -121,6 +121,29 @@ export const papersRepository = {
   },
 
   /**
+   * Updates a paper's metadata
+   */
+  async update(
+    paperId: string,
+    data: Partial<{
+      title: string;
+      examYear: string;
+      subject: string;
+      totalQuestions: number;
+      subjectId: string | null;
+      pdfUrl: string | null;
+    }>
+  ): Promise<typeof papersTable.$inferSelect | null> {
+    const [row] = await db
+      .update(papersTable)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(papersTable.id, paperId))
+      .returning();
+
+    return row ?? null;
+  },
+
+  /**
    * Updates a paper's pdfUrl
    */
   async updatePdfUrl(paperId: string, pdfUrl: string): Promise<boolean> {

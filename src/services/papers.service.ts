@@ -1,4 +1,4 @@
-import { CreatePaperInput } from "@/lib/validations/paper";
+import { CreatePaperInput, UpdatePaperInput } from "@/lib/validations/paper";
 import { defaultPapers, defaultQuestions, defaultNotes, PaperRecord } from "@/lib/store";
 import { AuthContext } from "@/lib/auth-session";
 import {
@@ -196,6 +196,103 @@ export async function createPaperService(
   }
 
   return newPaper;
+}
+
+/**
+ * Service: Updates a paper's metadata only if owned by the user, or if caller is an Admin
+ */
+export async function updatePaperService(
+  paperId: string,
+  input: UpdatePaperInput,
+  authContext?: AuthContext | null
+): Promise<PaperRecord | null> {
+  const isAdmin = authContext?.role === "admin";
+  const userId = authContext?.userId;
+
+  const updatePayload: Partial<{
+    title: string;
+    examYear: string;
+    subject: string;
+    totalQuestions: number;
+    subjectId: string | null;
+    pdfUrl: string | null;
+  }> = {};
+
+  if (input.title !== undefined) updatePayload.title = input.title;
+  if (input.examYear !== undefined) updatePayload.examYear = input.examYear;
+  if (input.subject !== undefined) updatePayload.subject = input.subject;
+  if (input.totalQuestions !== undefined) {
+    updatePayload.totalQuestions = input.totalQuestions ?? 0;
+  }
+  if (input.subjectId !== undefined) updatePayload.subjectId = input.subjectId;
+  if (input.pdfUrl !== undefined) updatePayload.pdfUrl = input.pdfUrl;
+
+  try {
+    const existing = await papersRepository.findById(paperId);
+    if (existing) {
+      const p = existing.paper;
+      if (!isAdmin && userId && p.userId && p.userId !== userId) {
+        console.warn(
+          `[PapersService] User ${userId} unauthorized to update paper ${paperId}`
+        );
+        return null;
+      }
+
+      const updated = await papersRepository.update(paperId, updatePayload);
+      if (!updated) return null;
+
+      const memIndex = memoryPapers.findIndex((m) => m.id === paperId);
+      if (memIndex !== -1) {
+        memoryPapers[memIndex] = {
+          ...memoryPapers[memIndex],
+          title: updated.title,
+          examYear: updated.examYear,
+          subject: updated.subject,
+          totalQuestions: updated.totalQuestions,
+          subjectId: updated.subjectId || undefined,
+          pdfUrl: updated.pdfUrl || "",
+        };
+      }
+
+      return {
+        id: updated.id,
+        userId: updated.userId || undefined,
+        subjectId: updated.subjectId || undefined,
+        userName: existing.userName || undefined,
+        userEmail: existing.userEmail || undefined,
+        title: updated.title,
+        examYear: updated.examYear,
+        subject: updated.subject,
+        totalQuestions: updated.totalQuestions,
+        pdfUrl: updated.pdfUrl || "",
+        solvedCount: 0,
+        doubtCount: 0,
+        revisionCount: 0,
+        createdAt: updated.createdAt.toISOString(),
+      };
+    }
+  } catch (err) {
+    console.error("[PapersService] Error updating paper via repository:", err);
+  }
+
+  const mem = memoryPapers.find((p) => p.id === paperId);
+  if (!mem) return null;
+
+  Object.assign(mem, {
+    ...(updatePayload.title !== undefined ? { title: updatePayload.title } : {}),
+    ...(updatePayload.examYear !== undefined ? { examYear: updatePayload.examYear } : {}),
+    ...(updatePayload.subject !== undefined ? { subject: updatePayload.subject } : {}),
+    ...(updatePayload.totalQuestions !== undefined
+      ? { totalQuestions: updatePayload.totalQuestions }
+      : {}),
+    ...(updatePayload.subjectId !== undefined
+      ? { subjectId: updatePayload.subjectId || undefined }
+      : {}),
+    ...(updatePayload.pdfUrl !== undefined
+      ? { pdfUrl: updatePayload.pdfUrl || "" }
+      : {}),
+  });
+  return mem;
 }
 
 /**

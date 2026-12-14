@@ -25,7 +25,24 @@ export const createPaperSchema = z.strictObject({
   pdfUrl: z.string().trim().optional(),
 });
 
-export const updatePaperSchema = createPaperSchema.partial();
+export const updatePaperSchema = z.strictObject({
+  title: createPaperSchema.shape.title.optional(),
+  examYear: createPaperSchema.shape.examYear.optional(),
+  subject: createPaperSchema.shape.subject.optional(),
+  totalQuestions: z
+    .union([
+      z
+        .number()
+        .int("Total questions must be an integer")
+        .min(1, "Total questions must be at least 1")
+        .max(500, "Maximum 500 questions allowed"),
+      z.literal(0),
+      z.null(),
+    ])
+    .optional(),
+  subjectId: z.string().trim().max(100).nullable().optional(),
+  pdfUrl: z.string().trim().nullable().optional(),
+});
 
 export const paperQuerySchema = z.strictObject({
   search: z.string().trim().max(100).optional(),

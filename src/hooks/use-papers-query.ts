@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient, ApiResponseEnvelope } from "@/lib/axios";
 import { PaperRecord, QuestionRecord } from "@/lib/store";
-import { CreatePaperInput } from "@/lib/validations/paper";
+import { CreatePaperInput, UpdatePaperInput } from "@/lib/validations/paper";
 import {
   QuestionStatus,
   CreateQuestionInput,
@@ -65,6 +65,33 @@ export function useCreatePaperMutation() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["papers"] });
       queryClient.invalidateQueries({ queryKey: ["subjects"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
+    },
+  });
+}
+
+export function useUpdatePaperByIdMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      id,
+      data,
+    }: {
+      id: string;
+      data: UpdatePaperInput;
+    }) => {
+      const res = await apiClient.patch<unknown, ApiResponseEnvelope<PaperRecord>>(
+        `/papers/${id}`,
+        data
+      );
+      return res.data;
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["papers"] });
+      queryClient.invalidateQueries({ queryKey: ["papers", variables.id] });
+      queryClient.invalidateQueries({ queryKey: ["subjects"] });
+      queryClient.invalidateQueries({ queryKey: ["revision-queue"] });
     },
   });
 }
@@ -80,6 +107,8 @@ export function useDeletePaperMutation() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["papers"] });
       queryClient.invalidateQueries({ queryKey: ["subjects"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["revision-queue"] });
     },
   });
 }

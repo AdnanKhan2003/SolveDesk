@@ -28,7 +28,7 @@ import {
   ChevronDown,
   ChevronRight,
 } from "@/components/icons/animated-icons";
-import { SubjectNoteRecord } from "@/lib/store";
+import { PaperRecord, SubjectNoteRecord } from "@/lib/store";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyState } from "@/components/common/empty-state";
 import { SubjectWorkspaceSkeleton } from "@/components/common/skeletons";
@@ -40,6 +40,10 @@ import { MathPreview } from "@/components/workspace/math-preview";
 import { FormulaEditorFields } from "@/components/workspace/formula-editor-fields";
 import { SubjectRevisionModal } from "@/components/workspace/subject-revision-modal";
 import { AddPaperModal } from "@/components/papers/add-paper-modal";
+import {
+  DeletePaperDialog,
+  EditPaperDialog,
+} from "@/components/papers/paper-actions-dialogs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -127,6 +131,8 @@ export default function SubjectWorkspacePage() {
   const [formulaTitle, setFormulaTitle] = useState("");
   const [latexFormula, setLatexFormula] = useState("");
   const [formulaDesc, setFormulaDesc] = useState("");
+  const [editingPaper, setEditingPaper] = useState<PaperRecord | null>(null);
+  const [paperToDelete, setPaperToDelete] = useState<PaperRecord | null>(null);
 
   const syncKey = `${subject?.id || ""}:${subject?.notesMarkdown || ""}:${
     subject?.lmrMarkdown || ""
@@ -849,40 +855,82 @@ export default function SubjectWorkspacePage() {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {papers.map((paper) => (
-                  <Link
+                  <div
                     key={paper.id}
-                    href={`/papers/${paper.id}`}
-                    className="p-4 sm:p-5 rounded-xl border border-border bg-card shadow-xs hover:border-primary/40 transition-all space-y-3 group block"
+                    className="p-4 sm:p-5 rounded-xl border border-border bg-card shadow-xs hover:border-primary/40 transition-all flex flex-col justify-between gap-3 group"
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <h4 className="text-sm font-bold text-foreground group-hover:text-primary transition-colors truncate">
-                          {paper.title}
-                        </h4>
-                        <div className="flex items-center gap-1.5 mt-1">
-                          <Badge
-                            variant="outline"
-                            className="text-[10px] font-mono h-4 px-1.5"
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <Link
+                            href={`/papers/${paper.id}`}
+                            className="text-sm font-bold text-foreground group-hover:text-primary transition-colors block truncate"
                           >
-                            {paper.examYear}
-                          </Badge>
-                          {paper.totalQuestions > 0 && (
-                            <span className="text-[11px] text-muted-foreground">
-                              {paper.totalQuestions} Questions
-                            </span>
-                          )}
+                            {paper.title}
+                          </Link>
+                          <div className="flex items-center gap-1.5 mt-1">
+                            <Badge
+                              variant="outline"
+                              className="text-[10px] font-mono h-4 px-1.5"
+                            >
+                              {paper.examYear}
+                            </Badge>
+                            {paper.totalQuestions > 0 && (
+                              <span className="text-[11px] text-muted-foreground">
+                                {paper.totalQuestions} Questions
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            onClick={() => setEditingPaper(paper)}
+                            className="h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
+                            title="Edit paper"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            onClick={() => setPaperToDelete(paper)}
+                            className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer"
+                            title="Delete paper"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
                         </div>
                       </div>
-                      <ArrowRight className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-transform group-hover:translate-x-0.5 shrink-0" />
+
+                      <ProgressBar
+                        value={paper.solvedCount}
+                        total={paper.totalQuestions}
+                        showLabel
+                        size="xs"
+                      />
                     </div>
 
-                    <ProgressBar
-                      value={paper.solvedCount}
-                      total={paper.totalQuestions}
-                      showLabel
-                      size="xs"
-                    />
-                  </Link>
+                    <div className="flex items-center justify-between pt-3 border-t border-border/60">
+                      <span className="text-[11px] text-muted-foreground truncate">
+                        {paper.pdfUrl ? "PDF Linked" : "Notes & Workspace"}
+                      </span>
+                      <Link href={`/papers/${paper.id}`}>
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          className="text-xs font-semibold gap-1 group-hover:text-primary cursor-pointer"
+                        >
+                          <span>Open Workspace</span>
+                          <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+                        </Button>
+                      </Link>
+                    </div>
+                  </div>
                 ))}
               </div>
             )}
@@ -1015,6 +1063,16 @@ export default function SubjectWorkspacePage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <EditPaperDialog
+        paper={editingPaper}
+        onOpenChange={(isOpen) => !isOpen && setEditingPaper(null)}
+        hideSubjectLink
+      />
+      <DeletePaperDialog
+        paper={paperToDelete}
+        onOpenChange={(isOpen) => !isOpen && setPaperToDelete(null)}
+      />
 
       {guardDialog}
     </div>

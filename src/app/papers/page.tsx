@@ -1,31 +1,26 @@
 "use client";
 
 import React, { useState, Suspense } from "react";
-import { toast } from "sonner";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   FileText,
   ArrowRight,
   RefreshCw,
   AlertCircle,
+  Pencil,
   Trash2,
   Eye,
   ShieldCheck,
-  UserCheck,
   User as UserIcon,
 } from "@/components/icons/animated-icons";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
 import { AddPaperModal } from "@/components/papers/add-paper-modal";
-import { usePapersQuery, useDeletePaperMutation } from "@/hooks/use-papers-query";
+import {
+  DeletePaperDialog,
+  EditPaperDialog,
+} from "@/components/papers/paper-actions-dialogs";
+import { usePapersQuery } from "@/hooks/use-papers-query";
 import { useCoursesQuery } from "@/hooks/use-courses-query";
 import { useSubjectsQuery } from "@/hooks/use-subjects-query";
 import { PageHeader } from "@/components/common/page-header";
@@ -59,6 +54,7 @@ function PapersContent() {
     "all" | "has-pdf" | "doubts" | "revision"
   >("all");
   const [selectedCourseId, setSelectedCourseId] = useState<string>("all");
+  const [editingPaper, setEditingPaper] = useState<PaperRecord | null>(null);
   const [paperToDelete, setPaperToDelete] = useState<PaperRecord | null>(null);
 
   const { data: courses = [] } = useCoursesQuery();
@@ -75,8 +71,6 @@ function PapersContent() {
     search: searchQuery,
     subject: selectedSubject,
   });
-
-  const deleteMutation = useDeletePaperMutation();
 
   const subjects = [
     "All",
@@ -111,19 +105,6 @@ function PapersContent() {
       (paper.subjectId ? courseSubjectIds.has(paper.subjectId) : false);
     return matchesSearch && matchesSubject && matchesStatus && matchesCourse;
   });
-
-  const handleConfirmDelete = async () => {
-    if (!paperToDelete) return;
-    const title = paperToDelete.title;
-    try {
-      await deleteMutation.mutateAsync(paperToDelete.id);
-      setPaperToDelete(null);
-      toast.success(`Paper "${title}" deleted`);
-    } catch (err) {
-      console.error("Failed to delete paper:", err);
-      toast.error("Failed to delete paper");
-    }
-  };
 
   if (isLoading) {
     return <PapersSkeleton />;
@@ -210,7 +191,7 @@ function PapersContent() {
             <div className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>
-                {(error as any)?.message ||
+                {(error instanceof Error ? error.message : null) ||
                   "Unable to connect to server. Showing cached papers if available."}
               </span>
             </div>
@@ -315,18 +296,32 @@ function PapersContent() {
                     </div>
                   </div>
 
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setPaperToDelete(paper);
-                    }}
-                    className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-md shrink-0 cursor-pointer"
-                    title="Delete paper"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </Button>
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEditingPaper(paper);
+                      }}
+                      className="h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md shrink-0 cursor-pointer"
+                      title="Edit paper"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPaperToDelete(paper);
+                      }}
+                      className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-md shrink-0 cursor-pointer"
+                      title="Delete paper"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
                 </div>
 
                 {/* Owner Info for Watcher Mode */}
@@ -522,6 +517,15 @@ function PapersContent() {
                           <Button
                             variant="ghost"
                             size="icon-xs"
+                            onClick={() => setEditingPaper(paper)}
+                            className="h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors cursor-pointer"
+                            title="Edit paper"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon-xs"
                             onClick={() => setPaperToDelete(paper)}
                             className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-md transition-colors cursor-pointer"
                             title="Delete paper"
@@ -569,48 +573,14 @@ function PapersContent() {
         </div>
       </div>
 
-      {/* Delete Confirmation Modal */}
-      <Dialog
-        open={!!paperToDelete}
+      <EditPaperDialog
+        paper={editingPaper}
+        onOpenChange={(isOpen) => !isOpen && setEditingPaper(null)}
+      />
+      <DeletePaperDialog
+        paper={paperToDelete}
         onOpenChange={(isOpen) => !isOpen && setPaperToDelete(null)}
-      >
-        <DialogContent className="sm:max-w-md bg-card">
-          <DialogHeader>
-            <DialogTitle className="text-base font-bold text-foreground">
-              Delete Question Paper?
-            </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground pt-1">
-              Are you sure you want to delete{" "}
-              <strong className="text-foreground">
-                {paperToDelete?.title}
-              </strong>
-              ? All questions, solution notes, and pinned formulas linked to this
-              paper will be permanently removed.
-            </DialogDescription>
-          </DialogHeader>
-
-          <DialogFooter className="flex justify-end gap-2 pt-3">
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={() => setPaperToDelete(null)}
-              disabled={deleteMutation.isPending}
-              className="cursor-pointer"
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              size="xs"
-              onClick={handleConfirmDelete}
-              disabled={deleteMutation.isPending}
-              className="cursor-pointer"
-            >
-              {deleteMutation.isPending ? "Deleting..." : "Delete Paper"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      />
     </div>
   );
 }

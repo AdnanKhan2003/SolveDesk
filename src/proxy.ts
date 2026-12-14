@@ -10,19 +10,19 @@ export async function proxy(request: NextRequest) {
   // 1. Root page "/" handling
   if (pathname === "/") {
     if (sessionToken) {
-      return NextResponse.redirect(new URL("/papers", request.url));
+      return NextResponse.redirect(new URL("/dashboard", request.url));
     }
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  // 2. Auth routes: redirect already-logged-in users to /papers
+  // 2. Auth routes: redirect already-logged-in users to /dashboard
   const isAuthPage =
     pathname.startsWith("/login") ||
     pathname.startsWith("/signup") ||
     pathname.startsWith("/forgot-password") ||
     pathname.startsWith("/reset-password");
   if (sessionToken && isAuthPage) {
-    return NextResponse.redirect(new URL("/papers", request.url));
+    return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
   // 3. Protected UI pages: redirect unauthenticated users to /login

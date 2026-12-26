@@ -56,6 +56,7 @@ When you are sure about the new app, drop `legacy` (and any `undone_…` schema)
 
 - Titles that are too long are shortened, duplicate names get " (2)". The report lists each one with the full old text.
 - Content that one user wrote in another user's subject goes to that user's own copy of the subject.
+- PDFs that Cloudinary blocks from public download (its default) are fetched with a signed link from the same account.
 - Images in notes keep their old public Cloudinary addresses. Do not delete `solvedesk/snips` in Cloudinary.
 - Not carried over, but still in `legacy`: question crop rectangles, page rotations, and annotations the new format rejects.
 - PDFs and drawings that the old app saved only in a browser are not in the database and are not moved.

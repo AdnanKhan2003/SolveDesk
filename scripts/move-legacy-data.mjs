@@ -525,9 +525,23 @@ const pdfsToCopy = (sql) => sql`
   where s.source_table = 'papers' and s.target_table = 'resources' and not r.has_file and trim(coalesce(p.pdf_url, '')) <> ''
   order by p.created_at, p.id`;
 
+// Cloudinary accounts block public PDF links by default; the owner's key can still download the file
+async function signedUrl(url) {
+  const { CLOUDINARY_CLOUD_NAME: cloud, CLOUDINARY_API_KEY: key, CLOUDINARY_API_SECRET: secret } = process.env;
+  const { hostname, pathname } = new URL(url);
+  const [, name, type, rest] = pathname.match(/^\/([^/]+)\/image\/(upload)\/(?:v\d+\/)?(.+)\.pdf$/i) ?? [];
+  if (hostname !== "res.cloudinary.com" || !cloud || name !== cloud) return null;
+  const { v2 } = await import("cloudinary");
+  return v2.utils.private_download_url(decodeURIComponent(rest), "pdf", {
+    resource_type: "image", type, cloud_name: cloud, api_key: key, api_secret: secret, expires_at: Math.floor(Date.now() / 1000) + 300,
+  });
+}
+
 async function download(url) {
   if (!/^https?:\/\//i.test(url)) throw new Error("not an http(s) address");
-  const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
+  let response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
+  const signed = response.status === 401 && (await signedUrl(url));
+  if (signed) response = await fetch(signed, { signal: AbortSignal.timeout(120_000) });
   if (!response.ok) throw new Error(`download answered ${response.status}`);
   const chunks = [];
   let size = 0;

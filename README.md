@@ -48,7 +48,7 @@ Then open http://localhost:3000 and sign up. New accounts get four starter paper
 
 ### Database notes
 
-- The live database has been managed with `db:push`, not migrations, so it has no migrations table. Don't run `db:migrate` against it; the first migration would fail on tables that already exist. The files in `drizzle/` still describe the full schema for a fresh database.
+- Schema changes go through migrations: `pnpm db:generate`, then `pnpm db:migrate`. A database that still has the old papers/questions tables must first follow `docs/move-legacy-data.md`; running `db:migrate` on it directly is unsafe.
 - `drizzle-kit` 0.31.11 crashed while introspecting the Supabase database during `db:push`. If that happens, apply the relevant statements from the newest file in `drizzle/` by hand.
 - The Postgres client sets `prepare: false` and `max_pipeline: 1`. Supabase's transaction pooler doesn't support prepared statements, and pipelined queries hang behind it.
 

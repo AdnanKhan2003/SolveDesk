@@ -31,6 +31,7 @@ export function useUpdateProfileMutation() {
       );
       return res.data;
     },
+    meta: { success: "Profile saved" },
     onSuccess: (profile) => {
       queryClient.setQueryData(["profile"], profile);
       refetchSession();

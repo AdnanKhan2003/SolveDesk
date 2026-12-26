@@ -2,6 +2,7 @@
 
 import React from "react";
 import ReactMarkdown, { defaultUrlTransform, type Components } from "react-markdown";
+import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import rehypeSanitize, { defaultSchema, type Options as SanitizeSchema } from "rehype-sanitize";
@@ -58,6 +59,29 @@ const components: Components = {
       {children}
     </a>
   ),
+  li: ({ children }) => <li className="leading-relaxed">{children}</li>,
+  blockquote: ({ children }) => (
+    <blockquote className="border-l-2 border-primary/50 pl-3 py-0.5 my-2.5 text-muted-foreground italic bg-muted/20 rounded-r">
+      {children}
+    </blockquote>
+  ),
+  hr: () => <hr className="my-3 border-border" />,
+  table: ({ children }) => (
+    <div className="my-3 overflow-x-auto rounded-lg border border-border">
+      <table className="w-full text-left border-collapse text-xs">{children}</table>
+    </div>
+  ),
+  thead: ({ children }) => <thead className="bg-muted/50 border-b border-border">{children}</thead>,
+  th: ({ children }) => (
+    <th className="py-1.5 px-2.5 font-semibold text-foreground border-r border-border/60 last:border-r-0">{children}</th>
+  ),
+  td: ({ children }) => (
+    <td className="py-1.5 px-2.5 border-t border-r border-border/60 last:border-r-0">{children}</td>
+  ),
+  input: ({ type, checked }) =>
+    type === "checkbox" ? (
+      <input type="checkbox" checked={Boolean(checked)} readOnly className="mr-1.5 align-middle accent-primary" />
+    ) : null,
   img: ({ src, alt }) =>
     src ? (
       <span className="my-3 p-1.5 border border-border rounded-lg bg-card inline-block max-w-full">
@@ -73,7 +97,7 @@ function MathPreviewComponent({ content, className = "" }: MathPreviewProps) {
   return (
     <div className={`max-w-none text-xs leading-relaxed [&_.katex-display]:my-3 [&_.katex-display]:py-2 [&_.katex-display]:px-3 [&_.katex-display]:bg-muted/40 [&_.katex-display]:rounded-md [&_.katex-display]:overflow-x-auto ${className}`}>
       <ReactMarkdown
-        remarkPlugins={[remarkMath]}
+        remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[[rehypeSanitize, sanitizeSchema], rehypeKatex]}
         urlTransform={urlTransform}
         components={components}

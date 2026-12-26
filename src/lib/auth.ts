@@ -9,7 +9,18 @@ import * as schema from "@/db/schema";
 import logger from "@/lib/logger";
 import { escapeHtml } from "@/lib/html";
 
+const vercelUrls = [process.env.VERCEL_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL]
+  .filter((host): host is string => Boolean(host))
+  .map((host) => `https://${host}`);
+
 export const auth = betterAuth({
+  baseURL: process.env.BETTER_AUTH_URL || process.env.NEXT_PUBLIC_APP_URL || vercelUrls[0] || "http://localhost:3000",
+  // no *.vercel.app wildcard: any Vercel-hosted site could then pass the origin check
+  trustedOrigins: [
+    "http://localhost:3000",
+    ...[process.env.NEXT_PUBLIC_APP_URL, process.env.BETTER_AUTH_URL].filter((url): url is string => Boolean(url)),
+    ...vercelUrls,
+  ],
   database: drizzleAdapter(db, {
     provider: "pg",
     schema: {
@@ -152,6 +163,8 @@ export const auth = betterAuth({
   session: {
     expiresIn: 60 * 60 * 24 * 7,
     updateAge: 60 * 60 * 24,
+    // signed cookie skips a DB lookup per request; a ban or sign-out elsewhere takes up to 5 minutes to apply
+    cookieCache: { enabled: true, maxAge: 5 * 60 },
   },
   plugins: [
     nextCookies(),

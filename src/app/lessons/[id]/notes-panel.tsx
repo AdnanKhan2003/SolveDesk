@@ -14,11 +14,12 @@ export interface NotesApi {
 
 interface NotesPanelProps {
   lessonId: string;
+  title?: string;
   canEdit: boolean;
   apiRef?: React.Ref<NotesApi>;
 }
 
-export function NotesPanel({ lessonId, canEdit, apiRef }: NotesPanelProps) {
+export function NotesPanel({ lessonId, title, canEdit, apiRef }: NotesPanelProps) {
   const { data: note, isLoading, error } = useNote("lesson", lessonId, "notes");
 
   if (isLoading) return <Skeleton className="h-full w-full rounded-none" />;
@@ -36,7 +37,7 @@ export function NotesPanel({ lessonId, canEdit, apiRef }: NotesPanelProps) {
     );
   }
 
-  return <NotesEditor key={lessonId} lessonId={lessonId} initial={note.bodyMarkdown} apiRef={apiRef} />;
+  return <NotesEditor key={lessonId} lessonId={lessonId} initial={note.bodyMarkdown} apiRef={apiRef} exportTitle={title} />;
 }
 
 const AUTOSAVE_MS = 1500;
@@ -55,7 +56,17 @@ async function imageFileToPng(file: File): Promise<Blob> {
   );
 }
 
-function NotesEditor({ lessonId, initial, apiRef }: { lessonId: string; initial: string; apiRef?: React.Ref<NotesApi> }) {
+function NotesEditor({
+  lessonId,
+  initial,
+  apiRef,
+  exportTitle,
+}: {
+  lessonId: string;
+  initial: string;
+  apiRef?: React.Ref<NotesApi>;
+  exportTitle?: string;
+}) {
   const [value, setValue] = useState(initial);
   const [saved, setSaved] = useState(initial);
   const [failedValue, setFailedValue] = useState<string | null>(null);
@@ -159,8 +170,8 @@ function NotesEditor({ lessonId, initial, apiRef }: { lessonId: string; initial:
         value={value}
         onChange={setValue}
         textareaRef={textareaRef}
-        defaultMode="split"
         helperText="Markdown & LaTeX"
+        exportTitle={exportTitle}
         placeholder={"Write notes with $inline$ and $$block$$ math.\nUse Snip on the PDF to add a diagram here."}
         onFocus={() => {
           hasCursor.current = true;

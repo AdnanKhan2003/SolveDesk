@@ -30,6 +30,7 @@ const keys = {
   children: (level: string, parentId: string) => [ROOT, level, "children", parentId],
   path: (level: NodeLevel, id: string) => [ROOT, "path", level, id],
   progress: [ROOT, "progress"],
+  revisionQueue: [ROOT, "revision-queue"],
   note: (scope: string, id: string, kind: string) => [ROOT, "note", scope, id, kind],
   formulas: (scope: string, id: string) => [ROOT, "formulas", scope, id],
 };
@@ -79,6 +80,22 @@ export const usePath = (level: NodeLevel, id: string) =>
 export const useProgress = () =>
   useQuery({ queryKey: keys.progress, queryFn: () => get<SubjectProgress[]>("/stats") });
 
+export interface RevisionQueueItem {
+  id: string;
+  title: string;
+  status: "revise" | "in_progress";
+  updatedAt: string;
+  subjectId: string;
+  subjectName: string;
+  courseId: string;
+  courseTitle: string;
+  exam: string;
+}
+
+// lessons marked revise or in progress, newest first; under ROOT so status changes refresh it
+export const useRevisionQueue = () =>
+  useQuery({ queryKey: keys.revisionQueue, queryFn: () => get<RevisionQueueItem[]>("/revision-queue") });
+
 export const useNote = (scope: NoteDoc["scope"], scopeId: string, kind: NoteDoc["kind"]) =>
   useQuery({
     queryKey: keys.note(scope, scopeId, kind),
@@ -109,6 +126,15 @@ const itemUrl = (level: CreatableLevel, id: string) =>
     resource: `/resources/${id}`,
   })[level];
 
+const LEVEL_LABELS: Record<CreatableLevel, string> = {
+  course: "Course",
+  year: "Year",
+  semester: "Semester",
+  subject: "Subject",
+  lesson: "Lesson",
+  resource: "Resource",
+};
+
 function useInvalidateHierarchy() {
   const queryClient = useQueryClient();
   return () => {
@@ -123,6 +149,7 @@ export function useCreateNode<T>(level: CreatableLevel, parentId = "") {
       const res = await apiClient.post<unknown, ApiResponseEnvelope<T>>(createUrl(level, parentId), input);
       return res.data;
     },
+    meta: { success: `${LEVEL_LABELS[level]} created` },
     onSuccess: invalidate,
   });
 }
@@ -134,6 +161,7 @@ export function useUpdateNode<T>(level: CreatableLevel) {
       const res = await apiClient.patch<unknown, ApiResponseEnvelope<T>>(itemUrl(level, id), input);
       return res.data;
     },
+    meta: { success: `${LEVEL_LABELS[level]} updated` },
     onSuccess: invalidate,
   });
 }
@@ -144,6 +172,7 @@ export function useDeleteNode(level: CreatableLevel) {
     mutationFn: async (id: string) => {
       await apiClient.delete(itemUrl(level, id));
     },
+    meta: { success: `${LEVEL_LABELS[level]} deleted` },
     onSuccess: invalidate,
   });
 }
@@ -181,6 +210,7 @@ export function useUploadResourcePdf() {
         throw new Error(typeof body?.message === "string" ? body.message : "Could not upload the PDF");
       }
     },
+    meta: { success: "PDF uploaded" },
     onSuccess: invalidate,
   });
 }
@@ -201,6 +231,7 @@ export function useCreateFormula(scope: FormulaScope, scopeId: string) {
       const res = await apiClient.post<unknown, ApiResponseEnvelope<Formula>>("/formulas", { scope, scopeId, ...input });
       return res.data;
     },
+    meta: { success: "Formula added" },
     onSuccess: invalidate,
   });
 }
@@ -212,6 +243,7 @@ export function useUpdateFormula() {
       const res = await apiClient.patch<unknown, ApiResponseEnvelope<Formula>>(`/formulas/${id}`, input);
       return res.data;
     },
+    meta: { success: "Formula updated" },
     onSuccess: invalidate,
   });
 }
@@ -222,6 +254,7 @@ export function useDeleteFormula() {
     mutationFn: async (id: string) => {
       await apiClient.delete(`/formulas/${id}`);
     },
+    meta: { success: "Formula deleted" },
     onSuccess: invalidate,
   });
 }

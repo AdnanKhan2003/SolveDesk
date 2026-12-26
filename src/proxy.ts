@@ -3,7 +3,7 @@ import { getSessionCookie } from "better-auth/cookies";
 import { apiError } from "@/lib/api-response";
 import { UNAUTHORIZED } from "@/constants/http";
 
-const PROTECTED_PREFIXES = ["/dashboard", "/courses", "/years", "/semesters", "/subjects", "/lessons", "/profile"];
+const PROTECTED_PREFIXES = ["/dashboard", "/courses", "/years", "/semesters", "/subjects", "/lessons", "/profile", "/settings"];
 
 // Only checks that a session cookie exists. API routes verify it in withAuth.
 export async function proxy(request: NextRequest) {
@@ -55,6 +55,7 @@ export const config = {
     "/subjects/:path*",
     "/lessons/:path*",
     "/profile/:path*",
+    "/settings/:path*",
     "/api/v1/:path*",
     "/login",
     "/signup",

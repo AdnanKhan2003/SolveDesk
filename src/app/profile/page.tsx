@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useProfileQuery, useUpdateProfileMutation } from "@/hooks/use-profile";
-import { useSignOut } from "@/hooks/use-sign-out";
+import { useSignOutConfirm } from "@/components/auth/sign-out-dialog";
 import type { UserProfileRecord } from "@/lib/api-types";
 import { PageHeader } from "@/components/common/page-header";
 import { UserAvatar } from "@/components/common/user-avatar";
@@ -68,7 +68,7 @@ function ProfileContent({ profile }: { profile: UserProfileRecord }) {
   const [saved, setSaved] = useState(false);
 
   const updateProfile = useUpdateProfileMutation();
-  const { signOut: handleSignOut, isSigningOut, error: signOutError } = useSignOut();
+  const { requestSignOut: handleSignOut, isSigningOut, signOutDialog } = useSignOutConfirm();
   const isSaving = updateProfile.isPending;
   const saveError = updateProfile.isError
     ? (updateProfile.error as { message?: string } | null)?.message || "Failed to save profile"
@@ -113,8 +113,8 @@ function ProfileContent({ profile }: { profile: UserProfileRecord }) {
           )}
           <span className="hidden xs:inline">{isSigningOut ? "Signing out..." : "Sign Out"}</span>
         </Button>
-        {signOutError && <span className="text-xs text-destructive">{signOutError}</span>}
       </PageHeader>
+      {signOutDialog}
 
       <div className="flex-1 overflow-auto p-3.5 sm:p-6 max-w-4xl w-full mx-auto space-y-4 sm:space-y-6">
         <form onSubmit={handleSave} className="space-y-4 sm:space-y-6">

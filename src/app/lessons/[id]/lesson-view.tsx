@@ -6,6 +6,7 @@ import { HierarchyHeader } from "@/components/hierarchy/hierarchy-header";
 import { LessonStatusSelect } from "@/components/hierarchy/lesson-status-select";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ExamTimer } from "@/components/workspace/exam-timer";
 import type { SnipResult } from "@/components/workspace/pdf-viewer";
 import { useCanEdit, useLesson, useUpdateNode, useUploadAsset } from "@/hooks/use-hierarchy";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -34,6 +35,15 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
   );
 }
 
+// set on the Settings page
+function readDefaultMobileTab(): MobileTab {
+  try {
+    return localStorage.getItem("solvedesk:defaultMobileTab") === "notes" ? "notes" : "pdf";
+  } catch {
+    return "pdf";
+  }
+}
+
 export function LessonView({ id }: { id: string }) {
   const { data: lesson, error } = useLesson(id);
   const canEdit = useCanEdit(lesson?.userId);
@@ -42,7 +52,7 @@ export function LessonView({ id }: { id: string }) {
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   const notesApi = useRef<NotesApi>(null);
   const [rightTab, setRightTab] = useState<RightTab>("notes");
-  const [mobileTab, setMobileTab] = useState<MobileTab>("pdf");
+  const [mobileTab, setMobileTab] = useState<MobileTab>(readDefaultMobileTab);
 
   const handleSnip = async ({ blob, page, rect, resourceId }: SnipResult & { resourceId: string }) => {
     if (!notesApi.current) throw new Error("Notes are still loading, try again in a moment");
@@ -57,6 +67,7 @@ export function LessonView({ id }: { id: string }) {
 
   const header = (
     <HierarchyHeader level="lesson" id={id}>
+      <ExamTimer />
       {lesson && (
         <LessonStatusSelect
           value={lesson.status}
@@ -95,7 +106,7 @@ export function LessonView({ id }: { id: string }) {
         </TabButton>
       </div>
       <div className={cn("flex-1 min-h-0", rightTab !== "notes" && "hidden")}>
-        <NotesPanel lessonId={id} canEdit={canEdit} apiRef={notesApi} />
+        <NotesPanel lessonId={id} title={lesson.title} canEdit={canEdit} apiRef={notesApi} />
       </div>
       {rightTab === "formulas" && (
         <div className="flex-1 min-h-0">

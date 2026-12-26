@@ -11,12 +11,14 @@ import {
   LogOut,
   LogIn,
   Loader2,
+  Search,
 } from "lucide-react";
 import { SolveDeskLogo } from "@/components/brand/logo";
 import { useSidebar, SidebarTrigger } from "@/components/ui/sidebar";
 import { useSession } from "@/lib/auth-client";
-import { useSignOut } from "@/hooks/use-sign-out";
+import { useSignOutConfirm } from "@/components/auth/sign-out-dialog";
 import { UserAvatar } from "@/components/common/user-avatar";
+import { GlobalSearchModal, openGlobalSearch } from "@/components/common/global-search-modal";
 import {
   Tooltip,
   TooltipContent,
@@ -29,7 +31,7 @@ export function Sidebar() {
   const pathname = usePathname();
   const { open, setOpen, toggleSidebar } = useSidebar();
   const { data: session } = useSession();
-  const { signOut: handleSignOut, isSigningOut, error: signOutError } = useSignOut();
+  const { requestSignOut: handleSignOut, isSigningOut, signOutDialog } = useSignOutConfirm();
 
   React.useEffect(() => {
     if (typeof window !== "undefined" && window.innerWidth < 768) {
@@ -70,6 +72,11 @@ export function Sidebar() {
       label: "Profile",
       href: "/profile",
       icon: User,
+    },
+    {
+      label: "Settings",
+      href: "/settings",
+      icon: Settings,
     },
   ];
 
@@ -132,6 +139,45 @@ export function Sidebar() {
                 </TooltipTrigger>
                 <TooltipContent side="right">
                   Expand Sidebar (Ctrl+B)
+                </TooltipContent>
+              </Tooltip>
+            )}
+          </div>
+
+          {/* Quick Search Trigger */}
+          <div className={cn("px-2 pt-2", !open && "px-2")}>
+            {open ? (
+              <button
+                type="button"
+                onClick={() => {
+                  handleNavClick();
+                  openGlobalSearch();
+                }}
+                className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg border border-border bg-muted/30 hover:bg-muted/60 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer whitespace-nowrap overflow-hidden"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <Search className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Quick Search...</span>
+                </span>
+                <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-background border border-border shrink-0">
+                  Ctrl+K
+                </kbd>
+              </button>
+            ) : (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <button
+                      type="button"
+                      onClick={openGlobalSearch}
+                      className="flex items-center justify-center p-2.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors w-full cursor-pointer"
+                    />
+                  }
+                >
+                  <Search className="w-4 h-4 shrink-0" />
+                </TooltipTrigger>
+                <TooltipContent side="right" className="font-medium text-xs">
+                  Quick Search (Ctrl+K)
                 </TooltipContent>
               </Tooltip>
             )}
@@ -225,7 +271,7 @@ export function Sidebar() {
                   onClick={handleSignOut}
                   disabled={isSigningOut}
                   className="text-muted-foreground hover:text-destructive h-7 w-7 rounded-md cursor-pointer"
-                  title={signOutError ?? (isSigningOut ? "Signing out..." : "Sign Out")}
+                  title={(isSigningOut ? "Signing out..." : "Sign Out")}
                 >
                   {isSigningOut ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -290,7 +336,7 @@ export function Sidebar() {
                   )}
                 </TooltipTrigger>
                 <TooltipContent side="right" className="text-xs">
-                  {signOutError ?? (isSigningOut ? "Signing out..." : "Sign Out")}
+                  {(isSigningOut ? "Signing out..." : "Sign Out")}
                 </TooltipContent>
               </Tooltip>
             )}
@@ -314,6 +360,8 @@ export function Sidebar() {
         )}
       </div>
     </aside>
+    {signOutDialog}
+    <GlobalSearchModal />
   </>
   );
 }

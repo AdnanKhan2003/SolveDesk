@@ -12,6 +12,7 @@ import {
   check,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import type { PdfAnnotationDocument } from "../lib/validations/annotations";
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -196,6 +197,7 @@ export const resources = pgTable(
     examYear: integer("exam_year"),
     hasFile: boolean("has_file").notNull().default(false),
     pageCount: integer("page_count"),
+    annotations: jsonb("annotations").$type<PdfAnnotationDocument>(),
     ...timestamps,
   },
   (t) => [

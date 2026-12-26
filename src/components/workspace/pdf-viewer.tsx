@@ -1,10 +1,23 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from "pdfjs-dist";
-import { Crop, Loader2, ZoomIn, ZoomOut } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
+import { ChevronDown, ChevronUp, Loader2, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { apiClient, type ApiResponseEnvelope } from "@/lib/axios";
+import {
+  DRAW_COLORS,
+  HIGHLIGHT_COLORS,
+  MAX_ANNOTATION_ITEMS,
+  TEXT_COLORS,
+  type NormalizedRect,
+  type PdfAnnotationDocument,
+  type PdfAnnotationItem,
+  type PdfTool,
+} from "./pdf-editor-types";
+import { PdfAnnotationToolbar } from "./pdf-annotation-toolbar";
+import { PdfPageCanvas, type ToolSettings } from "./pdf-page-canvas";
+import { PdfThumbnailsSidebar } from "./pdf-thumbnails-sidebar";
 
 export interface SnipRect {
   x: number;
@@ -21,13 +34,53 @@ export interface SnipResult {
 
 interface PdfViewerProps {
   resourceId: string;
+  // used for the downloaded file name
+  title?: string;
+  // shows saved annotations but hides every editing and saving control
+  readOnly?: boolean;
   onSnip?: (snip: SnipResult) => Promise<void>;
+}
+
+interface SearchMatch {
+  pageNumber: number;
+  rect: NormalizedRect;
+}
+
+interface History {
+  doc: PdfAnnotationDocument;
+  past: PdfAnnotationDocument[];
+  future: PdfAnnotationDocument[];
 }
 
 const PAGE_GAP = 16;
 const SIDE_PADDING = 32;
 const SNIP_TARGET_WIDTH = 2000;
 const MAX_SNIP_BYTES = 5 * 1024 * 1024;
+const UNDO_LIMIT = 50;
+const AUTOSAVE_MS = 2500;
+const MAX_SEARCH_MATCHES = 2000;
+const EMPTY_DOC: PdfAnnotationDocument = { version: 1, items: [] };
+const NO_ITEMS: PdfAnnotationItem[] = [];
+const NO_RECTS: NormalizedRect[] = [];
+
+const DEFAULT_SETTINGS: ToolSettings = {
+  highlightColor: HIGHLIGHT_COLORS[0].value,
+  highlightThickness: 18,
+  textOnlyHighlight: false,
+  penColor: DRAW_COLORS[0],
+  penThickness: 2.5,
+  textColor: TEXT_COLORS[0],
+  textSize: 14,
+};
+
+const TOOL_HINTS: Partial<Record<PdfTool, string>> = {
+  draw: "Draw: drag on a page to write or sketch.",
+  eraser: "Eraser: click or drag over a stroke, highlight or text box.",
+  text: "Text: click a page to place a text box. Drag to move, double-click to edit.",
+  snip: "Snip: drag a box around a question or diagram to add it to your notes.",
+};
+
+const annotationsUrl = (resourceId: string) => `/resources/${encodeURIComponent(resourceId)}/annotations`;
 
 async function loadPdfJs() {
   const pdfjs = await import("pdfjs-dist");
@@ -77,17 +130,65 @@ async function renderSnip(doc: PDFDocumentProxy, pageNumber: number, rect: SnipR
   throw new Error("The selected area is too large to save as an image");
 }
 
-export function PdfViewer({ resourceId, onSnip }: PdfViewerProps) {
+async function searchPdf(doc: PDFDocumentProxy, query: string, isCancelled: () => boolean): Promise<SearchMatch[]> {
+  const pdfjs = await import("pdfjs-dist");
+  const matches: SearchMatch[] = [];
+  for (let p = 1; p <= doc.numPages && matches.length < MAX_SEARCH_MATCHES; p++) {
+    if (isCancelled()) return matches;
+    const page = await doc.getPage(p);
+    const viewport = page.getViewport({ scale: 1 });
+    const content = await page.getTextContent();
+    for (const item of content.items) {
+      if (!("str" in item) || !item.str.toLowerCase().includes(query)) continue;
+      const tx = pdfjs.Util.transform(viewport.transform, item.transform);
+      const fontHeight = Math.max(8, Math.hypot(tx[2], tx[3]));
+      const x = Math.max(0, Math.min(1, tx[4] / viewport.width));
+      const y = Math.max(0, Math.min(1, (tx[5] - fontHeight * 0.85) / viewport.height));
+      const width = Math.min(1 - x, item.width / viewport.width);
+      const height = Math.min(1 - y, (fontHeight * 1.1) / viewport.height);
+      if (width > 0 && height > 0) matches.push({ pageNumber: p, rect: { x, y, width, height } });
+    }
+  }
+  return matches;
+}
+
+const errorText = (err: unknown, fallback: string) => (err as { message?: string } | null)?.message || fallback;
+
+export function PdfViewer({ resourceId, title, readOnly = false, onSnip }: PdfViewerProps) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [baseSize, setBaseSize] = useState<{ width: number; height: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [zoom, setZoom] = useState(100);
   const [containerWidth, setContainerWidth] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
-  const [snipMode, setSnipMode] = useState(false);
-  const [snipBusy, setSnipBusy] = useState(false);
-  const [snipError, setSnipError] = useState<string | null>(null);
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const [tool, setTool] = useState<PdfTool>("cursor");
+  const [settings, setSettings] = useState<ToolSettings>(DEFAULT_SETTINGS);
+  const [showThumbnails, setShowThumbnails] = useState(false);
+  const [snipBusy, setSnipBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  const [annotationsState, setAnnotationsState] = useState<"loading" | "ready" | "error">("loading");
+  const [history, setHistory] = useState<History>({ doc: EMPTY_DOC, past: [], future: [] });
+  // the document last confirmed by the server; anything else is unsaved
+  const [savedDoc, setSavedDoc] = useState<PdfAnnotationDocument>(EMPTY_DOC);
+  const [saving, setSaving] = useState(false);
+  const [failedDoc, setFailedDoc] = useState<PdfAnnotationDocument | null>(null);
+
+  const [showFindBar, setShowFindBar] = useState(false);
+  const [findQuery, setFindQuery] = useState("");
+  const [matches, setMatches] = useState<SearchMatch[]>([]);
+  const [activeMatch, setActiveMatch] = useState(0);
+  const [searching, setSearching] = useState(false);
+  const findInputRef = useRef<HTMLInputElement>(null);
+
+  const annotations = history.doc;
+  const dirty = annotationsState === "ready" && annotations !== savedDoc;
+  const canAnnotate = !readOnly && annotationsState === "ready";
+  const showSnip = Boolean(onSnip) && !readOnly;
+  const activeTool: PdfTool = tool === "snip" ? (showSnip ? "snip" : "cursor") : canAnnotate ? tool : "cursor";
 
   useEffect(() => {
     let cancelled = false;
@@ -114,6 +215,120 @@ export function PdfViewer({ resourceId, onSnip }: PdfViewerProps) {
       void task?.destroy();
     };
   }, [resourceId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiClient
+      .get<unknown, ApiResponseEnvelope<PdfAnnotationDocument>>(annotationsUrl(resourceId))
+      .then((res) => {
+        if (cancelled) return;
+        const loaded = res.data?.items ? res.data : EMPTY_DOC;
+        setHistory({ doc: loaded, past: [], future: [] });
+        setSavedDoc(loaded);
+        setAnnotationsState("ready");
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        // editing stays off so an empty document can never overwrite annotations we failed to read
+        setAnnotationsState("error");
+        setNotice(errorText(err, "Could not load your annotations"));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [resourceId]);
+
+  // latest values for the save call and the unmount flush, which run outside render
+  const latest = useRef({ doc: annotations, saved: savedDoc, canAnnotate });
+  useEffect(() => {
+    latest.current = { doc: annotations, saved: savedDoc, canAnnotate };
+  });
+
+  const save = useCallback(async () => {
+    const snapshot = latest.current.doc;
+    setSaving(true);
+    try {
+      await apiClient.put(annotationsUrl(resourceId), snapshot);
+      setSavedDoc(snapshot);
+      setFailedDoc(null);
+    } catch (err) {
+      setFailedDoc(snapshot);
+      setNotice(errorText(err, "Could not save your annotations"));
+    } finally {
+      setSaving(false);
+    }
+  }, [resourceId]);
+
+  // autosave after a pause; a failed save waits for the next change or a manual save
+  useEffect(() => {
+    if (!dirty || saving || !canAnnotate || failedDoc === annotations) return;
+    const timer = setTimeout(() => void save(), AUTOSAVE_MS);
+    return () => clearTimeout(timer);
+  }, [dirty, saving, canAnnotate, failedDoc, annotations, save]);
+
+  // switching PDFs unmounts the viewer; don't drop changes the autosave hadn't sent yet
+  useEffect(() => {
+    return () => {
+      const { doc: pending, saved, canAnnotate: editable } = latest.current;
+      if (editable && pending !== saved) void apiClient.put(annotationsUrl(resourceId), pending).catch(() => {});
+    };
+  }, [resourceId]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  const commit = useCallback((change: (doc: PdfAnnotationDocument) => PdfAnnotationDocument) => {
+    setHistory((h) => {
+      const next = change(h.doc);
+      if (next === h.doc) return h;
+      return { doc: next, past: [...h.past.slice(-(UNDO_LIMIT - 1)), h.doc], future: [] };
+    });
+  }, []);
+
+  const handleAdd = useCallback(
+    (item: PdfAnnotationItem) => {
+      if (annotations.items.length >= MAX_ANNOTATION_ITEMS) {
+        setNotice(`You can add up to ${MAX_ANNOTATION_ITEMS} annotations to one PDF`);
+        return;
+      }
+      commit((d) => ({ ...d, items: [...d.items, item] }));
+    },
+    [annotations.items.length, commit]
+  );
+
+  const handleUpdate = useCallback(
+    (item: PdfAnnotationItem, withHistory: boolean) => {
+      const change = (d: PdfAnnotationDocument) => ({ ...d, items: d.items.map((i) => (i.id === item.id ? item : i)) });
+      if (withHistory) commit(change);
+      else setHistory((h) => ({ ...h, doc: change(h.doc) }));
+    },
+    [commit]
+  );
+
+  const handleDelete = useCallback(
+    (id: string) =>
+      commit((d) => (d.items.some((i) => i.id === id) ? { ...d, items: d.items.filter((i) => i.id !== id) } : d)),
+    [commit]
+  );
+
+  const undo = useCallback(
+    () =>
+      setHistory((h) =>
+        h.past.length ? { doc: h.past[h.past.length - 1], past: h.past.slice(0, -1), future: [h.doc, ...h.future] } : h
+      ),
+    []
+  );
+
+  const redo = useCallback(
+    () => setHistory((h) => (h.future.length ? { doc: h.future[0], past: [...h.past, h.doc], future: h.future.slice(1) } : h)),
+    []
+  );
+
+  const clearPage = () => commit((d) => ({ ...d, items: d.items.filter((i) => i.pageNumber !== currentPage) }));
 
   useEffect(() => {
     const el = scrollEl;
@@ -152,240 +367,318 @@ export function PdfViewer({ resourceId, onSnip }: PdfViewerProps) {
     setCurrentPage(page);
   }, [scrollEl]);
 
-  const handleSnip = async (pageNumber: number, rect: SnipRect) => {
-    if (!doc || !onSnip) return;
-    setSnipBusy(true);
-    setSnipError(null);
-    try {
-      const blob = await renderSnip(doc, pageNumber, rect);
-      await onSnip({ blob, page: pageNumber, rect });
-      setSnipMode(false);
-    } catch (err) {
-      setSnipError((err as { message?: string } | null)?.message || "Could not save the snip");
-    } finally {
-      setSnipBusy(false);
-    }
-  };
-
-  return (
-    <div className="flex flex-col h-full min-h-0 bg-background">
-      <div className="h-10 px-2 sm:px-3 border-b border-border bg-card/60 flex items-center justify-between gap-2 shrink-0">
-        <span className="text-[11px] font-mono text-muted-foreground whitespace-nowrap">
-          {doc ? `Page ${currentPage} / ${doc.numPages}` : "PDF"}
-        </span>
-        <div className="flex items-center gap-1.5">
-          <div className="flex items-center border border-border rounded-md bg-background">
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              title="Zoom out"
-              disabled={!doc || zoom <= 50}
-              onClick={() => setZoom((z) => Math.max(50, z - 10))}
-            >
-              <ZoomOut className="w-3.5 h-3.5" />
-            </Button>
-            <span className="text-[10px] font-mono text-muted-foreground w-9 text-center">{zoom}%</span>
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              title="Zoom in"
-              disabled={!doc || zoom >= 250}
-              onClick={() => setZoom((z) => Math.min(250, z + 10))}
-            >
-              <ZoomIn className="w-3.5 h-3.5" />
-            </Button>
-          </div>
-          {onSnip && (
-            <Button
-              variant={snipMode ? "default" : "outline"}
-              size="xs"
-              className="gap-1.5 text-xs"
-              disabled={!doc || snipBusy}
-              onClick={() => {
-                setSnipMode((m) => !m);
-                setSnipError(null);
-              }}
-              title="Drag a box on the PDF to add it to your notes"
-            >
-              {snipBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Crop className="w-3.5 h-3.5" />}
-              {snipBusy ? "Saving..." : snipMode ? "Drag on a page" : "Snip"}
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {snipError && (
-        <div className="px-3 py-1.5 text-xs text-destructive bg-destructive/10 border-b border-border">{snipError}</div>
-      )}
-
-      <div
-        ref={setScrollEl}
-        onScroll={handleScroll}
-        className="flex-1 min-h-0 overflow-auto bg-muted/40 dark:bg-neutral-900/60"
-      >
-        {error ? (
-          <p className="p-6 text-xs text-destructive text-center">{error}</p>
-        ) : !doc || !baseSize || !scale ? (
-          <div className="flex flex-col items-center justify-center gap-2 p-16 text-muted-foreground">
-            <Loader2 className="w-6 h-6 animate-spin text-primary" />
-            <p className="text-xs">Loading PDF...</p>
-          </div>
-        ) : (
-          <div className="flex flex-col items-center py-4 px-4 w-max min-w-full" style={{ gap: PAGE_GAP }}>
-            {Array.from({ length: doc.numPages }, (_, i) => (
-              <PdfPage
-                key={i + 1}
-                doc={doc}
-                pageNumber={i + 1}
-                scale={scale}
-                estimate={{ width: baseSize.width * scale, height: baseSize.height * scale }}
-                root={scrollEl}
-                snipMode={snipMode && !snipBusy}
-                onSnip={handleSnip}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
+  // scrolls so that a spot on a page (y as a fraction of its height) sits a third of the way down the view
+  const scrollToSpot = useCallback(
+    (pageNumber: number, y = 0) => {
+      const page = scrollEl?.querySelector<HTMLElement>(`[data-page="${pageNumber}"]`);
+      if (!scrollEl || !page) return;
+      const top = y ? page.offsetTop + y * page.offsetHeight - scrollEl.clientHeight / 3 : page.offsetTop - PAGE_GAP;
+      scrollEl.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    },
+    [scrollEl]
   );
-}
-
-interface PdfPageProps {
-  doc: PDFDocumentProxy;
-  pageNumber: number;
-  scale: number;
-  estimate: { width: number; height: number };
-  root: HTMLElement | null;
-  snipMode: boolean;
-  onSnip: (pageNumber: number, rect: SnipRect) => void;
-}
-
-function PdfPage({ doc, pageNumber, scale, estimate, root, snipMode, onSnip }: PdfPageProps) {
-  const wrapperRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [visible, setVisible] = useState(false);
-  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
-  const [renderedScale, setRenderedScale] = useState<number | null>(null);
-  const rendered = visible && renderedScale === scale;
-  const [drag, setDrag] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
 
   useEffect(() => {
-    const el = wrapperRef.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), {
-      root,
-      rootMargin: "1200px 0px",
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [root]);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    if (!visible) {
-      canvas.width = 0;
-      canvas.height = 0;
-      return;
-    }
-
-    let task: RenderTask | null = null;
+    const q = findQuery.trim().toLowerCase();
+    if (!showFindBar || !doc || !q) return;
     let cancelled = false;
-    (async () => {
+    const timer = setTimeout(async () => {
+      setSearching(true);
       try {
-        const page = await doc.getPage(pageNumber);
+        const found = await searchPdf(doc, q, () => cancelled);
         if (cancelled) return;
-        const viewport = page.getViewport({ scale });
-        const ratio = window.devicePixelRatio || 1;
-        canvas.width = Math.floor(viewport.width * ratio);
-        canvas.height = Math.floor(viewport.height * ratio);
-        setSize({ width: viewport.width, height: viewport.height });
-        task = page.render({
-          canvas,
-          viewport,
-          transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : undefined,
-        });
-        await task.promise;
-        if (!cancelled) setRenderedScale(scale);
+        setMatches(found);
+        setActiveMatch(0);
+        if (found[0]) scrollToSpot(found[0].pageNumber, found[0].rect.y || 0.001);
       } catch (err) {
-        if (!(err instanceof Error && err.name === "RenderingCancelledException")) {
-          console.error(`Failed to render page ${pageNumber}`, err);
-        }
+        console.error("PDF search failed", err);
+      } finally {
+        if (!cancelled) setSearching(false);
       }
-    })();
-
+    }, 250);
     return () => {
       cancelled = true;
-      task?.cancel();
+      clearTimeout(timer);
     };
-  }, [doc, pageNumber, scale, visible]);
+  }, [findQuery, showFindBar, doc, scrollToSpot]);
 
-  const width = size?.width ?? estimate.width;
-  const height = size?.height ?? estimate.height;
-
-  const pointFrom = (e: React.PointerEvent<HTMLDivElement>) => {
-    const box = e.currentTarget.getBoundingClientRect();
-    return {
-      x: Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)),
-      y: Math.min(1, Math.max(0, (e.clientY - box.top) / box.height)),
-    };
+  const jumpToMatch = (index: number) => {
+    if (matches.length === 0) return;
+    const wrapped = (index + matches.length) % matches.length;
+    setActiveMatch(wrapped);
+    scrollToSpot(matches[wrapped].pageNumber, matches[wrapped].rect.y || 0.001);
   };
 
-  const finishDrag = () => {
-    if (!drag) return;
-    const rect = {
-      x: Math.min(drag.x0, drag.x1),
-      y: Math.min(drag.y0, drag.y1),
-      width: Math.abs(drag.x1 - drag.x0),
-      height: Math.abs(drag.y1 - drag.y0),
-    };
-    setDrag(null);
-    if (rect.width * width >= 12 && rect.height * height >= 12) onSnip(pageNumber, rect);
+  const openFindBar = () => {
+    setShowFindBar(true);
+    setTimeout(() => findInputRef.current?.focus(), 20);
   };
+
+  const closeFindBar = () => {
+    setShowFindBar(false);
+    setMatches([]);
+  };
+
+  // shortcuts only apply while focus is inside the viewer, so notes and the rest of the page keep theirs
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement;
+    const typing = target.tagName === "TEXTAREA" || target.tagName === "INPUT";
+    const mod = e.ctrlKey || e.metaKey;
+    const key = e.key.toLowerCase();
+    if (mod && key === "f" && doc) {
+      e.preventDefault();
+      openFindBar();
+    } else if (typing) {
+      return;
+    } else if (mod && canAnnotate && (key === "z" || key === "y")) {
+      e.preventDefault();
+      if (key === "y" || e.shiftKey) redo();
+      else undo();
+    } else if (e.key === "Escape") {
+      if (showFindBar) closeFindBar();
+      else setTool("cursor");
+    }
+  };
+
+  const handleSnip = useCallback(
+    async (pageNumber: number, rect: SnipRect) => {
+      if (!doc || !onSnip) return;
+      setSnipBusy(true);
+      setNotice(null);
+      try {
+        const blob = await renderSnip(doc, pageNumber, rect);
+        await onSnip({ blob, page: pageNumber, rect });
+        setTool("cursor");
+      } catch (err) {
+        setNotice(errorText(err, "Could not save the snip"));
+      } finally {
+        setSnipBusy(false);
+      }
+    },
+    [doc, onSnip]
+  );
+
+  const handleDownload = async () => {
+    setExporting(true);
+    setNotice(null);
+    try {
+      // pdf.js took ownership of the first copy, so fetch the original again
+      const [{ exportAnnotatedPdfBytes, downloadPdfBytes }, source] = await Promise.all([
+        import("./pdf-export"),
+        fetchPdf(resourceId),
+      ]);
+      const bytes = await exportAnnotatedPdfBytes(source, annotations);
+      const base = (title || "document").replace(/[^\w\- ]+/g, "").trim() || "document";
+      downloadPdfBytes(bytes, `${base} (annotated).pdf`);
+    } catch (err) {
+      setNotice(errorText(err, "Could not create the annotated PDF"));
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const itemsByPage = useMemo(() => {
+    const map = new Map<number, PdfAnnotationItem[]>();
+    for (const item of annotations.items) {
+      const list = map.get(item.pageNumber);
+      if (list) list.push(item);
+      else map.set(item.pageNumber, [item]);
+    }
+    return map;
+  }, [annotations]);
+
+  const matchesByPage = useMemo(() => {
+    const map = new Map<number, { rects: NormalizedRect[]; start: number }>();
+    matches.forEach((m, idx) => {
+      const entry = map.get(m.pageNumber);
+      if (entry) entry.rects.push(m.rect);
+      else map.set(m.pageNumber, { rects: [m.rect], start: idx });
+    });
+    return map;
+  }, [matches]);
+
+  const annotatedPages = useMemo(() => new Set(itemsByPage.keys()), [itemsByPage]);
+  const hint =
+    activeTool === "highlight"
+      ? settings.textOnlyHighlight
+        ? "Highlight (text only): drag across text to highlight whole lines."
+        : "Highlight: drag anywhere on a page."
+      : TOOL_HINTS[activeTool];
 
   return (
-    <div
-      ref={wrapperRef}
-      data-page={pageNumber}
-      className="relative bg-white shadow-md rounded-sm shrink-0"
-      style={{ width, height }}
-    >
-      <canvas ref={canvasRef} className="block rounded-sm" style={{ width, height }} />
-      {!rendered && (
-        <span className="absolute inset-0 flex items-center justify-center text-[11px] text-neutral-400">
-          Page {pageNumber}
-        </span>
-      )}
-      {snipMode && (
-        <div
-          className="absolute inset-0 cursor-crosshair touch-none"
-          onPointerDown={(e) => {
-            e.currentTarget.setPointerCapture(e.pointerId);
-            const p = pointFrom(e);
-            setDrag({ x0: p.x, y0: p.y, x1: p.x, y1: p.y });
-          }}
-          onPointerMove={(e) => {
-            if (!drag) return;
-            const p = pointFrom(e);
-            setDrag((d) => (d ? { ...d, x1: p.x, y1: p.y } : d));
-          }}
-          onPointerUp={finishDrag}
-          onPointerCancel={() => setDrag(null)}
-        >
-          {drag && (
-            <div
-              className={cn("absolute border-2 border-primary bg-primary/15 rounded-sm pointer-events-none")}
-              style={{
-                left: `${Math.min(drag.x0, drag.x1) * 100}%`,
-                top: `${Math.min(drag.y0, drag.y1) * 100}%`,
-                width: `${Math.abs(drag.x1 - drag.x0) * 100}%`,
-                height: `${Math.abs(drag.y1 - drag.y0) * 100}%`,
+    <div className="flex flex-col h-full min-h-0 bg-background outline-none" tabIndex={-1} onKeyDown={handleKeyDown}>
+      <PdfAnnotationToolbar
+        ready={Boolean(doc)}
+        pageLabel={doc ? `${currentPage} / ${doc.numPages}` : "PDF"}
+        canAnnotate={canAnnotate}
+        showThumbnails={showThumbnails}
+        onToggleThumbnails={() => setShowThumbnails((v) => !v)}
+        tool={activeTool}
+        onSelectTool={(next) => {
+          setTool(next);
+          setNotice(null);
+        }}
+        settings={settings}
+        onSettingsChange={(patch) => setSettings((s) => ({ ...s, ...patch }))}
+        canUndo={history.past.length > 0}
+        canRedo={history.future.length > 0}
+        onUndo={undo}
+        onRedo={redo}
+        currentPage={currentPage}
+        hasAnnotationsOnPage={itemsByPage.has(currentPage)}
+        onClearPage={clearPage}
+        showSnip={showSnip}
+        snipBusy={snipBusy}
+        zoom={zoom}
+        onZoomChange={setZoom}
+        showFindBar={showFindBar}
+        onToggleFindBar={() => (showFindBar ? closeFindBar() : openFindBar())}
+        dirty={dirty}
+        saving={saving}
+        onSave={() => void save()}
+        exporting={exporting}
+        onDownload={() => void handleDownload()}
+      />
+
+      {showFindBar && doc && (
+        <div className="px-3 py-1.5 border-b border-border bg-card flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 flex-1 min-w-0 max-w-sm">
+            <Search className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+            <input
+              ref={findInputRef}
+              type="text"
+              aria-label="Find in PDF"
+              value={findQuery}
+              onChange={(e) => {
+                setFindQuery(e.target.value);
+                if (!e.target.value.trim()) {
+                  setMatches([]);
+                  setActiveMatch(0);
+                }
               }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  jumpToMatch(e.shiftKey ? activeMatch - 1 : activeMatch + 1);
+                } else if (e.key === "Escape") {
+                  closeFindBar();
+                }
+              }}
+              placeholder="Find in PDF..."
+              className="flex-1 min-w-0 bg-transparent text-xs outline-none text-foreground placeholder:text-muted-foreground/60"
             />
-          )}
+            {searching ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-primary shrink-0" />
+            ) : (
+              findQuery.trim() && (
+                <span className="text-[11px] font-mono text-muted-foreground shrink-0">
+                  {matches.length > 0 ? `${activeMatch + 1}/${matches.length}` : "0/0"}
+                </span>
+              )
+            )}
+          </div>
+          <div className="flex items-center gap-0.5">
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              disabled={matches.length === 0}
+              onClick={() => jumpToMatch(activeMatch - 1)}
+              title="Previous match"
+              aria-label="Previous match"
+            >
+              <ChevronUp className="w-3.5 h-3.5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              disabled={matches.length === 0}
+              onClick={() => jumpToMatch(activeMatch + 1)}
+              title="Next match"
+              aria-label="Next match"
+            >
+              <ChevronDown className="w-3.5 h-3.5" />
+            </Button>
+            <Button variant="ghost" size="icon-xs" onClick={closeFindBar} title="Close find" aria-label="Close find">
+              <X className="w-3.5 h-3.5" />
+            </Button>
+          </div>
         </div>
       )}
+
+      {hint && doc && (
+        <div className="px-3 py-1 border-b border-border/70 bg-primary/5 text-[11px] text-muted-foreground flex items-center justify-between gap-2 shrink-0">
+          <span>{hint}</span>
+          <button
+            type="button"
+            onClick={() => setTool("cursor")}
+            className="text-[10px] font-medium text-primary hover:underline shrink-0 cursor-pointer"
+          >
+            Done (Esc)
+          </button>
+        </div>
+      )}
+
+      {notice && (
+        <div className="px-3 py-1.5 text-xs text-destructive bg-destructive/10 border-b border-border flex items-center justify-between gap-2">
+          <span>{notice}</span>
+          <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss" className="shrink-0 cursor-pointer">
+            <X className="w-3 h-3" />
+          </button>
+        </div>
+      )}
+
+      <div className="flex flex-1 min-h-0">
+        {showThumbnails && doc && (
+          <PdfThumbnailsSidebar
+            doc={doc}
+            currentPage={currentPage}
+            annotatedPages={annotatedPages}
+            onSelectPage={(page) => scrollToSpot(page)}
+          />
+        )}
+
+        <div
+          ref={setScrollEl}
+          onScroll={handleScroll}
+          className="relative flex-1 min-w-0 min-h-0 overflow-auto bg-muted/40 dark:bg-neutral-900/60"
+        >
+          {error ? (
+            <p className="p-6 text-xs text-destructive text-center">{error}</p>
+          ) : !doc || !baseSize || !scale ? (
+            <div className="flex flex-col items-center justify-center gap-2 p-16 text-muted-foreground">
+              <Loader2 className="w-6 h-6 animate-spin text-primary" />
+              <p className="text-xs">Loading PDF...</p>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center py-4 px-4 w-max min-w-full" style={{ gap: PAGE_GAP }}>
+              {Array.from({ length: doc.numPages }, (_, i) => {
+                const pageNumber = i + 1;
+                const pageMatches = matchesByPage.get(pageNumber);
+                const local = pageMatches ? activeMatch - pageMatches.start : -1;
+                return (
+                  <PdfPageCanvas
+                    key={pageNumber}
+                    doc={doc}
+                    pageNumber={pageNumber}
+                    scale={scale}
+                    estimate={{ width: baseSize.width * scale, height: baseSize.height * scale }}
+                    root={scrollEl}
+                    tool={snipBusy ? "cursor" : activeTool}
+                    settings={settings}
+                    annotations={itemsByPage.get(pageNumber) ?? NO_ITEMS}
+                    searchMatches={pageMatches?.rects ?? NO_RECTS}
+                    activeMatch={pageMatches && local >= 0 && local < pageMatches.rects.length ? local : null}
+                    onAdd={handleAdd}
+                    onUpdate={handleUpdate}
+                    onDelete={handleDelete}
+                    onSnip={handleSnip}
+                  />
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

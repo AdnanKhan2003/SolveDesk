@@ -1,6 +1,6 @@
 import React from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 
 export function PageHeaderSkeleton() {
   return (
@@ -303,6 +303,161 @@ export function ProfileSkeleton() {
             <Skeleton className="h-8 w-28 rounded-md" />
           </div>
         </Card>
+      </div>
+    </div>
+  );
+}
+
+export function AuthCardSkeleton({
+  fields = 2,
+  showFooter = false,
+}: {
+  fields?: number;
+  showFooter?: boolean;
+}) {
+  return (
+    <div className="space-y-5">
+      <div className="space-y-1.5">
+        <Skeleton className="h-7 w-48" />
+        <Skeleton className="h-3.5 w-60" />
+      </div>
+
+      <div className="space-y-4">
+        {Array.from({ length: fields }).map((_, idx) => (
+          <div key={idx} className="space-y-1.5">
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="h-10 w-full rounded-lg" />
+          </div>
+        ))}
+      </div>
+
+      <Skeleton className="h-10 w-full rounded-lg" />
+
+      {showFooter && (
+        <div className="flex justify-center pt-1">
+          <Skeleton className="h-3.5 w-44" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function AuthPageSkeleton({
+  fields = 2,
+  showFooter = false,
+}: {
+  fields?: number;
+  showFooter?: boolean;
+}) {
+  return (
+    <div className="min-h-screen w-full flex bg-background select-none">
+      {/* Left Brand Panel Skeleton */}
+      <aside className="hidden lg:flex lg:w-1/2 flex-col justify-between p-10 border-r border-border bg-muted/30 dark:bg-card/60">
+        <div className="flex items-center gap-2.5">
+          <Skeleton className="w-7 h-7 rounded-md" />
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-5 w-20 rounded-full" />
+        </div>
+        <div className="space-y-2.5 max-w-md">
+          <Skeleton className="h-8 w-44" />
+          <Skeleton className="h-4 w-80" />
+        </div>
+        <Skeleton className="h-3 w-28" />
+      </aside>
+
+      {/* Right Form Panel Skeleton */}
+      <main className="flex-1 flex flex-col justify-center items-center p-6 sm:p-10 relative">
+        <Skeleton className="w-8 h-8 rounded-md absolute top-4 right-4 sm:top-6 sm:right-6" />
+        <div className="w-full max-w-[360px] space-y-7">
+          <div className="flex lg:hidden items-center gap-2.5">
+            <Skeleton className="w-6 h-6 rounded-md" />
+            <Skeleton className="h-4 w-24" />
+          </div>
+          <AuthCardSkeleton fields={fields} showFooter={showFooter} />
+        </div>
+      </main>
+    </div>
+  );
+}
+
+export function SettingsSkeleton() {
+  return (
+    <div className="flex flex-col h-full bg-background overflow-hidden">
+      <PageHeaderSkeleton />
+
+      <div className="flex-1 overflow-auto px-3 sm:px-4 py-4 sm:py-6 max-w-4xl w-full space-y-4 sm:space-y-6">
+        <div className="space-y-1.5">
+          <Skeleton className="h-6 w-28" />
+          <Skeleton className="h-3.5 w-64" />
+        </div>
+
+        {/* Appearance Card */}
+        <Card className="border-border bg-card shadow-sm">
+          <CardHeader className="pb-3 space-y-1.5">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-3 w-56" />
+          </CardHeader>
+          <CardContent className="grid grid-cols-3 gap-3">
+            <Skeleton className="h-20 rounded-xl" />
+            <Skeleton className="h-20 rounded-xl" />
+            <Skeleton className="h-20 rounded-xl" />
+          </CardContent>
+        </Card>
+
+        {/* Study & Workspace Card */}
+        <Card className="border-border bg-card shadow-sm">
+          <CardHeader className="pb-3 space-y-1.5">
+            <Skeleton className="h-4 w-44" />
+            <Skeleton className="h-3 w-64" />
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="space-y-1">
+                <Skeleton className="h-3.5 w-36" />
+                <Skeleton className="h-3 w-52" />
+              </div>
+              <Skeleton className="h-8 w-28 rounded-md" />
+            </div>
+            <div className="flex items-center justify-between pt-3 border-t border-border/60">
+              <div className="space-y-1">
+                <Skeleton className="h-3.5 w-40" />
+                <Skeleton className="h-3 w-56" />
+              </div>
+              <Skeleton className="h-6 w-11 rounded-full" />
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Account & Security Card */}
+        <Card className="border-border bg-card shadow-sm">
+          <CardHeader className="pb-3 space-y-1.5">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-3 w-60" />
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Skeleton className="h-12 w-full rounded-lg" />
+            <Skeleton className="h-12 w-full rounded-lg" />
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+export function HierarchySkeleton() {
+  return (
+    <div className="flex flex-col h-full bg-background overflow-hidden">
+      <PageHeaderSkeleton />
+      <div className="flex-1 overflow-auto p-3.5 sm:p-6 w-full max-w-4xl mx-auto space-y-6">
+        <div className="space-y-1.5">
+          <Skeleton className="h-6 w-56" />
+          <Skeleton className="h-3.5 w-40" />
+        </div>
+        <div className="space-y-2">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-14 w-full rounded-xl" />
+          ))}
+        </div>
       </div>
     </div>
   );

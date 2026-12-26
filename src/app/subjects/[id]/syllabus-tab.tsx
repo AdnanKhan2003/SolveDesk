@@ -64,6 +64,7 @@ function SyllabusEditor({ subjectId, initial }: { subjectId: string; initial: st
           onChange={setValue}
           placeholder={"## Unit 1: Introduction\n- Topic A\n- Topic B"}
           defaultMode="split"
+          exportTitle="Syllabus"
         />
       </div>
     </div>

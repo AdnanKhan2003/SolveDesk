@@ -1,0 +1,247 @@
+// Seeds two local demo accounts with a sample course hierarchy.
+// Run `pnpm db:migrate` first: this script only inserts rows, it never creates tables.
+// It only touches the two demo accounts below; other users' data is never read or changed.
+import { randomBytes, randomUUID } from "node:crypto";
+import dotenv from "dotenv";
+import postgres from "postgres";
+import { hashPassword } from "better-auth/crypto";
+
+dotenv.config({ path: ".env.local" });
+dotenv.config({ path: ".env" });
+
+if (process.env.NODE_ENV === "production") {
+  console.error("Refusing to seed demo accounts with NODE_ENV=production.");
+  process.exit(1);
+}
+if (!process.env.DATABASE_URL) {
+  console.error("DATABASE_URL is missing in .env.local or .env");
+  process.exit(1);
+}
+
+const sql = postgres(process.env.DATABASE_URL, { max: 1, prepare: false, onnotice: () => {} });
+
+const DEMO_ACCOUNTS = [
+  { email: "demo@solvedesk.test", name: "Demo Student", role: "user", targetExam: "GATE CSE 2026" },
+  { email: "admin@solvedesk.test", name: "Demo Admin", role: "admin", targetExam: "SolveDesk admin" },
+];
+
+const COURSES = [
+  {
+    course: "MCA",
+    exam: "University semester exams",
+    years: [
+      {
+        number: 1,
+        semesters: [
+          {
+            number: 1,
+            subjects: [
+              {
+                name: "Operating Systems",
+                code: "MCA-201",
+                syllabus: "## Unit 1: Processes\n- Process states, PCB\n- CPU scheduling\n\n## Unit 2: Memory\n- Paging, segmentation\n- Virtual memory, page replacement",
+                lessons: [
+                  {
+                    title: "CPU Scheduling",
+                    status: "done",
+                    notes:
+                      "# CPU Scheduling\n\n- **FCFS** suffers from the convoy effect.\n- **SJF** is optimal for average waiting time but needs burst estimates.\n- **Round Robin**: time quantum $q$; as $q \\to \\infty$ it becomes FCFS.",
+                    formulas: [
+                      { title: "Turnaround time", latex: "TAT = CT - AT", description: "Completion time minus arrival time." },
+                      { title: "Waiting time", latex: "WT = TAT - BT", description: "Turnaround time minus burst time." },
+                    ],
+                  },
+                  {
+                    title: "Deadlocks",
+                    status: "revise",
+                    notes:
+                      "# Deadlocks\n\nCoffman conditions (all four needed):\n\n1. Mutual exclusion\n2. Hold and wait\n3. No preemption\n4. Circular wait\n\n- [ ] Practise Banker's algorithm safety check",
+                    formulas: [],
+                  },
+                  {
+                    title: "Virtual Memory",
+                    status: "in_progress",
+                    notes:
+                      "# Virtual Memory\n\n**Belady's anomaly** occurs with FIFO, never with LRU or Optimal.\n\n$$EAT = (1 - p) \\cdot t_{mem} + p \\cdot t_{fault}$$",
+                    formulas: [
+                      { title: "Effective access time", latex: "EAT = (1-p)\\,t_{mem} + p\\,t_{fault}", description: "p is the page-fault rate." },
+                    ],
+                  },
+                ],
+              },
+              {
+                name: "Database Management Systems",
+                code: "MCA-202",
+                syllabus: "## Unit 1: Relational model\n- ER modelling\n- Normalisation up to BCNF\n\n## Unit 2: Transactions\n- Serialisability, 2PL",
+                lessons: [
+                  {
+                    title: "Normalisation",
+                    status: "revise",
+                    notes:
+                      "# Normalisation\n\n- **BCNF**: every non-trivial FD $X \\to Y$ has $X$ as a superkey.\n- 3NF allows $Y$ to be prime when $X$ is not a superkey.\n\n| Form | Removes |\n| --- | --- |\n| 2NF | Partial dependencies |\n| 3NF | Transitive dependencies |",
+                    formulas: [],
+                  },
+                  {
+                    title: "Concurrency Control",
+                    status: "not_started",
+                    notes: "# Concurrency Control\n\n- Conflict serialisable iff the precedence graph is acyclic.\n- **Strict 2PL** gives cascadeless, recoverable schedules.",
+                    formulas: [],
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            number: 2,
+            subjects: [
+              {
+                name: "Design & Analysis of Algorithms",
+                code: "MCA-203",
+                syllabus: "## Unit 1: Paradigms\n- Divide and conquer, greedy, dynamic programming\n\n## Unit 2: Complexity\n- P, NP, NP-complete",
+                lessons: [
+                  {
+                    title: "Shortest Paths",
+                    status: "in_progress",
+                    notes:
+                      "# Shortest Paths\n\n- **Dijkstra**: $O((V+E)\\log V)$, fails on negative edges.\n- **Bellman-Ford**: $O(VE)$, detects negative cycles.",
+                    formulas: [{ title: "Master theorem (case 2)", latex: "T(n) = \\Theta(n^{\\log_b a} \\log n)", description: "When f(n) = Θ(n^{log_b a})." }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    course: "B.Tech Computer Science",
+    exam: "GATE CSE 2026",
+    years: [
+      {
+        number: 3,
+        semesters: [
+          {
+            number: 5,
+            subjects: [
+              {
+                name: "Computer Networks",
+                code: "CS-301",
+                syllabus: "## Unit 1: Data link\n- Framing, sliding window\n\n## Unit 2: Transport\n- TCP congestion control",
+                lessons: [
+                  {
+                    title: "Sliding Window Protocols",
+                    status: "not_started",
+                    notes: "# Sliding Window\n\nStop-and-wait efficiency:\n\n$$\\eta = \\frac{1}{1 + 2a}, \\quad a = \\frac{T_p}{T_t}$$",
+                    formulas: [{ title: "Stop-and-wait efficiency", latex: "\\eta = \\frac{1}{1+2a}", description: "a = propagation delay / transmission delay." }],
+                  },
+                  {
+                    title: "TCP Congestion Control",
+                    status: "revise",
+                    notes: "# TCP Congestion Control\n\n- Slow start grows `cwnd` exponentially up to `ssthresh`.\n- Then additive increase, multiplicative decrease (AIMD).",
+                    formulas: [],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+];
+
+async function ensureUser(tx, account, passwordHash) {
+  const [existing] = await tx`select id from "user" where email = ${account.email}`;
+  if (existing) return { id: existing.id, created: false };
+
+  const id = randomUUID();
+  await tx`
+    insert into "user" (id, name, email, email_verified, role, target_exam)
+    values (${id}, ${account.name}, ${account.email}, true, ${account.role}, ${account.targetExam})
+  `;
+  await tx`
+    insert into account (id, account_id, provider_id, user_id, password)
+    values (${randomUUID()}, ${id}, 'credential', ${id}, ${passwordHash})
+  `;
+  return { id, created: true };
+}
+
+async function seedHierarchy(tx, userId) {
+  // re-running replaces this demo user's courses; cascades remove everything under them
+  await tx`delete from programs where user_id = ${userId}`;
+
+  for (const c of COURSES) {
+    const programId = randomUUID();
+    await tx`insert into programs (id, user_id, course, exam) values (${programId}, ${userId}, ${c.course}, ${c.exam})`;
+
+    for (const y of c.years) {
+      const yearId = randomUUID();
+      await tx`insert into years (id, user_id, program_id, number, label) values (${yearId}, ${userId}, ${programId}, ${y.number}, ${`Year ${y.number}`})`;
+
+      for (const s of y.semesters) {
+        const semesterId = randomUUID();
+        await tx`insert into semesters (id, user_id, year_id, number, label) values (${semesterId}, ${userId}, ${yearId}, ${s.number}, ${`Semester ${s.number}`})`;
+
+        for (const [subjectPos, subj] of s.subjects.entries()) {
+          const subjectId = randomUUID();
+          await tx`
+            insert into subjects (id, user_id, semester_id, name, code, position)
+            values (${subjectId}, ${userId}, ${semesterId}, ${subj.name}, ${subj.code}, ${subjectPos})
+          `;
+          await tx`
+            insert into notes (id, user_id, kind, subject_id, body_markdown)
+            values (${randomUUID()}, ${userId}, 'syllabus', ${subjectId}, ${subj.syllabus})
+          `;
+
+          for (const [lessonPos, lesson] of subj.lessons.entries()) {
+            const lessonId = randomUUID();
+            await tx`
+              insert into lessons (id, user_id, subject_id, title, position, status)
+              values (${lessonId}, ${userId}, ${subjectId}, ${lesson.title}, ${lessonPos}, ${lesson.status})
+            `;
+            await tx`
+              insert into notes (id, user_id, kind, lesson_id, body_markdown)
+              values (${randomUUID()}, ${userId}, 'notes', ${lessonId}, ${lesson.notes})
+            `;
+            for (const [formulaPos, f] of lesson.formulas.entries()) {
+              await tx`
+                insert into formulas (id, user_id, lesson_id, title, latex, description, position)
+                values (${randomUUID()}, ${userId}, ${lessonId}, ${f.title}, ${f.latex}, ${f.description}, ${formulaPos})
+              `;
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+async function main() {
+  // no fixed default: a known password on a seeded admin is a backdoor if this ever runs against a shared DB
+  const password = process.env.SEED_PASSWORD || randomBytes(12).toString("base64url");
+  const passwordHash = await hashPassword(password);
+
+  const created = [];
+  await sql.begin(async (tx) => {
+    for (const account of DEMO_ACCOUNTS) {
+      const user = await ensureUser(tx, account, passwordHash);
+      if (user.created) created.push(account.email);
+      await seedHierarchy(tx, user.id);
+      console.log(`Seeded demo courses for ${account.email} (${account.role})`);
+    }
+  });
+
+  if (created.length > 0) {
+    console.log(`Created ${created.join(", ")} with password: ${password}`);
+  } else {
+    console.log("Demo accounts already existed; their passwords were not changed.");
+  }
+}
+
+main()
+  .catch((err) => {
+    console.error("Seed failed:", err instanceof Error ? err.message : err);
+    process.exitCode = 1;
+  })
+  .finally(() => sql.end());

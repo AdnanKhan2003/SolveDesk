@@ -1,5 +1,6 @@
 import type { AuthContext } from "@/lib/auth-session";
 import { NotFoundError } from "@/lib/errors";
+import type { PdfAnnotationDocument } from "@/lib/validations/annotations";
 import { uploadPrivateFile } from "@/lib/cloudinary";
 import { resourcesRepo, type ResourceRow } from "@/repositories/resources.repository";
 import { requireRow, requireSubject, type AccessMode } from "@/services/access.service";
@@ -67,4 +68,17 @@ export async function streamResourcePdf(id: string, auth: AuthContext): Promise<
     { "Content-Type": "application/pdf", "Cache-Control": "private, no-store" },
     "No PDF has been uploaded for this resource"
   );
+}
+
+const EMPTY_ANNOTATIONS: PdfAnnotationDocument = { version: 1, items: [] };
+
+export async function getResourceAnnotations(id: string, auth: AuthContext): Promise<PdfAnnotationDocument> {
+  await requireResource(id, auth, "read");
+  return (await resourcesRepo.findAnnotations(id)) ?? EMPTY_ANNOTATIONS;
+}
+
+export async function saveResourceAnnotations(id: string, doc: PdfAnnotationDocument, auth: AuthContext) {
+  await requireResource(id, auth, "write");
+  await resourcesRepo.saveAnnotations(id, doc);
+  return doc;
 }

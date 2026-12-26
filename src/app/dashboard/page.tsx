@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, BookOpen, CheckCircle2, GraduationCap, RotateCcw, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,8 +9,9 @@ import { StatCard } from "@/components/common/stat-card";
 import { ProgressBar } from "@/components/common/progress-bar";
 import { EmptyState } from "@/components/common/empty-state";
 import { DashboardSkeleton } from "@/components/common/skeletons";
-import { errorMessage, useCourses, useProgress } from "@/hooks/use-hierarchy";
-import type { SubjectProgress } from "@/lib/api-types";
+import { errorMessage, useCourses, useProgress, useRevisionQueue } from "@/hooks/use-hierarchy";
+import { cn } from "@/lib/utils";
+import type { Course, SubjectProgress } from "@/lib/api-types";
 import { useSession } from "@/lib/auth-client";
 
 export default function DashboardPage() {
@@ -25,7 +26,6 @@ export default function DashboardPage() {
     (acc, p) => ({ total: acc.total + p.total, done: acc.done + p.done, revise: acc.revise + p.revise }),
     { total: 0, done: 0, revise: 0 }
   );
-  const reviseNext = progress.filter((p) => p.revise > 0).sort((a, b) => b.revise - a.revise).slice(0, 5);
 
   const byCourse = new Map<string, SubjectProgress[]>();
   for (const p of progress) byCourse.set(p.courseId, [...(byCourse.get(p.courseId) ?? []), p]);
@@ -111,33 +111,109 @@ export default function DashboardPage() {
                 })}
               </div>
 
-              <div className="rounded-xl border border-border bg-card p-4 space-y-3 h-fit">
-                <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <Target className="w-4 h-4 text-amber-500" />
-                  Revise next
-                </h2>
-                {reviseNext.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">No lessons marked for revision.</p>
-                ) : (
-                  <ul className="space-y-2">
-                    {reviseNext.map((s) => (
-                      <li key={s.subjectId}>
-                        <Link
-                          href={`/subjects/${s.subjectId}`}
-                          className="flex items-center justify-between gap-2 text-xs rounded-md px-2 py-1.5 hover:bg-muted"
-                        >
-                          <span className="truncate text-foreground">{s.subjectName}</span>
-                          <span className="shrink-0 font-semibold text-amber-600 dark:text-amber-400">{s.revise}</span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+              <RevisionQueueCard courses={courses} />
             </div>
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+type QueueFilter = "all" | "revise" | "in_progress";
+
+const QUEUE_FILTERS: { id: QueueFilter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "revise", label: "Revise" },
+  { id: "in_progress", label: "In progress" },
+];
+
+function RevisionQueueCard({ courses }: { courses: Course[] }) {
+  const { data: queue = [], isLoading, error } = useRevisionQueue();
+  const [status, setStatus] = useState<QueueFilter>("all");
+  const [courseId, setCourseId] = useState("all");
+
+  const items = queue.filter(
+    (item) => (status === "all" || item.status === status) && (courseId === "all" || item.courseId === courseId)
+  );
+
+  return (
+    <div className="rounded-xl border border-border bg-card p-4 space-y-3 h-fit">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
+          <Target className="w-4 h-4 text-amber-500" />
+          Revision queue
+        </h2>
+        <span className="text-[11px] text-muted-foreground">
+          {items.length} / {queue.length}
+        </span>
+      </div>
+
+      {queue.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-0.5 bg-muted/40 p-0.5 rounded-md border border-border">
+            {QUEUE_FILTERS.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setStatus(f.id)}
+                className={cn(
+                  "px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer",
+                  status === f.id ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+          {courses.length > 1 && (
+            <select
+              aria-label="Filter by course"
+              value={courseId}
+              onChange={(e) => setCourseId(e.target.value)}
+              className="h-6 min-w-0 flex-1 rounded-md border border-input bg-background px-1.5 text-[11px] text-foreground"
+            >
+              <option value="all">All courses</option>
+              {courses.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.course} · {c.exam}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      )}
+
+      {error ? (
+        <p className="text-xs text-destructive">{errorMessage(error, "Could not load the revision queue")}</p>
+      ) : isLoading ? (
+        <p className="text-xs text-muted-foreground">Loading...</p>
+      ) : items.length === 0 ? (
+        <p className="text-xs text-muted-foreground">
+          {queue.length === 0 ? "No lessons marked to revise or in progress." : "Nothing matches these filters."}
+        </p>
+      ) : (
+        <ul className="space-y-1 max-h-96 overflow-auto">
+          {items.map((item) => (
+            <li key={item.id}>
+              <Link href={`/lessons/${item.id}`} className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 hover:bg-muted">
+                <span className="min-w-0">
+                  <span className="block text-xs text-foreground truncate">{item.title}</span>
+                  <span className="block text-[11px] text-muted-foreground truncate">{item.subjectName}</span>
+                </span>
+                <span
+                  className={cn(
+                    "shrink-0 text-[10px] font-semibold",
+                    item.status === "revise" ? "text-amber-600 dark:text-amber-400" : "text-sky-600 dark:text-sky-400"
+                  )}
+                >
+                  {item.status === "revise" ? "Revise" : "In progress"}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

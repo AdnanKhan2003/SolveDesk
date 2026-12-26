@@ -39,10 +39,12 @@ const COURSES = [
               {
                 name: "Operating Systems",
                 code: "MCA-201",
+                units: ["Unit 1: Processes", "Unit 2: Memory"],
                 syllabus: "## Unit 1: Processes\n- Process states, PCB\n- CPU scheduling\n\n## Unit 2: Memory\n- Paging, segmentation\n- Virtual memory, page replacement",
                 lessons: [
                   {
                     title: "CPU Scheduling",
+                    unit: "Unit 1: Processes",
                     status: "done",
                     notes:
                       "# CPU Scheduling\n\n- **FCFS** suffers from the convoy effect.\n- **SJF** is optimal for average waiting time but needs burst estimates.\n- **Round Robin**: time quantum $q$; as $q \\to \\infty$ it becomes FCFS.",
@@ -53,6 +55,7 @@ const COURSES = [
                   },
                   {
                     title: "Deadlocks",
+                    unit: "Unit 1: Processes",
                     status: "revise",
                     notes:
                       "# Deadlocks\n\nCoffman conditions (all four needed):\n\n1. Mutual exclusion\n2. Hold and wait\n3. No preemption\n4. Circular wait\n\n- [ ] Practise Banker's algorithm safety check",
@@ -60,6 +63,7 @@ const COURSES = [
                   },
                   {
                     title: "Virtual Memory",
+                    unit: "Unit 2: Memory",
                     status: "in_progress",
                     notes:
                       "# Virtual Memory\n\n**Belady's anomaly** occurs with FIFO, never with LRU or Optimal.\n\n$$EAT = (1 - p) \\cdot t_{mem} + p \\cdot t_{fault}$$",
@@ -72,10 +76,12 @@ const COURSES = [
               {
                 name: "Database Management Systems",
                 code: "MCA-202",
+                units: ["Unit 1: Relational model", "Unit 2: Transactions"],
                 syllabus: "## Unit 1: Relational model\n- ER modelling\n- Normalisation up to BCNF\n\n## Unit 2: Transactions\n- Serialisability, 2PL",
                 lessons: [
                   {
                     title: "Normalisation",
+                    unit: "Unit 1: Relational model",
                     status: "revise",
                     notes:
                       "# Normalisation\n\n- **BCNF**: every non-trivial FD $X \\to Y$ has $X$ as a superkey.\n- 3NF allows $Y$ to be prime when $X$ is not a superkey.\n\n| Form | Removes |\n| --- | --- |\n| 2NF | Partial dependencies |\n| 3NF | Transitive dependencies |",
@@ -83,6 +89,7 @@ const COURSES = [
                   },
                   {
                     title: "Concurrency Control",
+                    unit: "Unit 2: Transactions",
                     status: "not_started",
                     notes: "# Concurrency Control\n\n- Conflict serialisable iff the precedence graph is acyclic.\n- **Strict 2PL** gives cascadeless, recoverable schedules.",
                     formulas: [],
@@ -97,10 +104,12 @@ const COURSES = [
               {
                 name: "Design & Analysis of Algorithms",
                 code: "MCA-203",
+                units: ["Unit 1: Paradigms", "Unit 2: Complexity"],
                 syllabus: "## Unit 1: Paradigms\n- Divide and conquer, greedy, dynamic programming\n\n## Unit 2: Complexity\n- P, NP, NP-complete",
                 lessons: [
                   {
                     title: "Shortest Paths",
+                    unit: "Unit 1: Paradigms",
                     status: "in_progress",
                     notes:
                       "# Shortest Paths\n\n- **Dijkstra**: $O((V+E)\\log V)$, fails on negative edges.\n- **Bellman-Ford**: $O(VE)$, detects negative cycles.",
@@ -127,16 +136,19 @@ const COURSES = [
               {
                 name: "Computer Networks",
                 code: "CS-301",
+                units: ["Unit 1: Data link", "Unit 2: Transport"],
                 syllabus: "## Unit 1: Data link\n- Framing, sliding window\n\n## Unit 2: Transport\n- TCP congestion control",
                 lessons: [
                   {
                     title: "Sliding Window Protocols",
+                    unit: "Unit 1: Data link",
                     status: "not_started",
                     notes: "# Sliding Window\n\nStop-and-wait efficiency:\n\n$$\\eta = \\frac{1}{1 + 2a}, \\quad a = \\frac{T_p}{T_t}$$",
                     formulas: [{ title: "Stop-and-wait efficiency", latex: "\\eta = \\frac{1}{1+2a}", description: "a = propagation delay / transmission delay." }],
                   },
                   {
                     title: "TCP Congestion Control",
+                    unit: "Unit 2: Transport",
                     status: "revise",
                     notes: "# TCP Congestion Control\n\n- Slow start grows `cwnd` exponentially up to `ssthresh`.\n- Then additive increase, multiplicative decrease (AIMD).",
                     formulas: [],
@@ -194,11 +206,21 @@ async function seedHierarchy(tx, userId) {
             values (${randomUUID()}, ${userId}, 'syllabus', ${subjectId}, ${subj.syllabus})
           `;
 
+          const unitIds = new Map();
+          for (const [unitPos, title] of subj.units.entries()) {
+            const unitId = randomUUID();
+            await tx`
+              insert into units (id, user_id, subject_id, title, position)
+              values (${unitId}, ${userId}, ${subjectId}, ${title}, ${unitPos})
+            `;
+            unitIds.set(title, unitId);
+          }
+
           for (const [lessonPos, lesson] of subj.lessons.entries()) {
             const lessonId = randomUUID();
             await tx`
-              insert into lessons (id, user_id, subject_id, title, position, status)
-              values (${lessonId}, ${userId}, ${subjectId}, ${lesson.title}, ${lessonPos}, ${lesson.status})
+              insert into lessons (id, user_id, subject_id, unit_id, title, position, status)
+              values (${lessonId}, ${userId}, ${subjectId}, ${unitIds.get(lesson.unit)}, ${lesson.title}, ${lessonPos}, ${lesson.status})
             `;
             await tx`
               insert into notes (id, user_id, kind, lesson_id, body_markdown)

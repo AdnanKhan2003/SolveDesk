@@ -17,6 +17,7 @@ export interface NodeItem {
 interface NodeListProps {
   items: NodeItem[];
   onEdit?: (id: string) => void;
+  editTitle?: string;
   onDelete?: (id: string) => void;
   onMove?: (id: string, direction: -1 | 1) => void;
   moving?: boolean;
@@ -28,7 +29,7 @@ interface NodeListProps {
   };
 }
 
-export function NodeList({ items, onEdit, onDelete, onMove, moving, empty }: NodeListProps) {
+export function NodeList({ items, onEdit, editTitle = "Rename", onDelete, onMove, moving, empty }: NodeListProps) {
   if (items.length === 0) {
     return <EmptyState icon={empty.icon} title={empty.title} description={empty.description} action={empty.action} />;
   }
@@ -67,7 +68,7 @@ export function NodeList({ items, onEdit, onDelete, onMove, moving, empty }: Nod
               </>
             )}
             {onEdit && (
-              <Button variant="ghost" size="icon-xs" title="Rename" onClick={() => onEdit(item.id)}>
+              <Button variant="ghost" size="icon-xs" title={editTitle} onClick={() => onEdit(item.id)}>
                 <Pencil className="w-3.5 h-3.5" />
               </Button>
             )}

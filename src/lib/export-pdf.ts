@@ -182,6 +182,8 @@ async function renderHtmlToPdfDownload(options: {
       .sd-pdf-root h1 { font-size: 18px; font-weight: 700; color: #0f172a; margin: 18px 0 8px; }
       .sd-pdf-root h2 { font-size: 15px; font-weight: 700; color: #1e293b; margin: 16px 0 6px; border-bottom: 1px solid #f1f5f9; padding-bottom: 3px; }
       .sd-pdf-root h3 { font-size: 13.5px; font-weight: 700; color: #334155; margin: 12px 0 4px; }
+      .sd-pdf-root h4 { font-size: 12.5px; font-weight: 700; color: #334155; margin: 10px 0 4px; }
+      .sd-pdf-root h5, .sd-pdf-root h6 { font-size: 12px; font-weight: 600; color: #475569; margin: 10px 0 4px; }
       .sd-pdf-root p { margin: 0 0 9px; }
       .sd-pdf-root ul { margin: 0 0 10px; padding-left: 22px; list-style-type: disc; }
       .sd-pdf-root ol { margin: 0 0 10px; padding-left: 22px; list-style-type: decimal; }

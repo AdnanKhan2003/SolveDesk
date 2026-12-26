@@ -38,18 +38,51 @@ export const subjectCreateSchema = z.strictObject({
 });
 export const subjectUpdateSchema = subjectCreateSchema.partial();
 
+export const unitCreateSchema = z.strictObject({
+  title: z.string().trim().min(1, "Unit title is required").max(160),
+});
+export const unitUpdateSchema = unitCreateSchema.partial();
+
 export const lessonCreateSchema = z.strictObject({
   title: z.string().trim().min(1, "Lesson title is required").max(200),
+  unitId: id.optional(),
 });
 export const lessonUpdateSchema = z.strictObject({
   title: z.string().trim().min(1).max(200).optional(),
   status: lessonStatusSchema.optional(),
+  unitId: id.nullable().optional(),
 });
+
+export const linkScopeSchema = z.enum(["semester", "subject", "unit", "lesson"]);
+
+const linkPage = z.int().min(1).max(10_000);
+
+export const resourceLinkInputSchema = z
+  .strictObject({
+    scope: linkScopeSchema,
+    scopeId: id,
+    startPage: linkPage.optional(),
+    endPage: linkPage.optional(),
+  })
+  .refine((v) => v.endPage === undefined || (v.startPage !== undefined && v.endPage >= v.startPage), {
+    message: "End page needs a start page and cannot be before it",
+    path: ["endPage"],
+  });
+
+const resourceLinkList = z
+  .array(resourceLinkInputSchema)
+  .max(100)
+  .refine((links) => new Set(links.map((l) => `${l.scope}:${l.scopeId}`)).size === links.length, {
+    message: "The same place is linked more than once",
+  });
+
+export const resourceLinksSchema = z.strictObject({ links: resourceLinkList });
 
 export const resourceCreateSchema = z.strictObject({
   title: z.string().trim().min(1, "Title is required").max(200),
   kind: resourceKindSchema.default("other"),
   examYear: z.int().min(1950).max(2100).optional(),
+  links: resourceLinkList.optional(),
 });
 export const resourceUpdateSchema = z.strictObject({
   title: z.string().trim().min(1).max(200).optional(),
@@ -59,7 +92,7 @@ export const resourceUpdateSchema = z.strictObject({
 });
 
 export const reorderSchema = z.strictObject({
-  level: z.enum(["subject", "lesson", "formula"]),
+  level: z.enum(["subject", "unit", "lesson", "formula"]),
   ids: z.array(id).min(1).max(500),
 });
 
@@ -127,6 +160,8 @@ export const assetMetaSchema = z
   .refine(syllabusOnlyOnSubject, syllabusMessage);
 
 export type NodeLevel = z.infer<typeof nodeLevelSchema>;
+export type LinkScope = z.infer<typeof linkScopeSchema>;
+export type ResourceLinkInput = z.infer<typeof resourceLinkInputSchema>;
 export type NoteScope = z.infer<typeof noteScopeSchema>;
 export type NoteKind = z.infer<typeof noteKindSchema>;
 export type FormulaScope = z.infer<typeof formulaScopeSchema>;

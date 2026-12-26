@@ -85,14 +85,16 @@ export function PageHeader({
                           isHiddenOnMobile && "hidden sm:inline-flex"
                         )}
                       >
-                        {segment.href && !isLast ? (
-                          <BreadcrumbLink render={<Link href={segment.href} className="truncate" />}>
-                            {segment.label}
-                          </BreadcrumbLink>
-                        ) : (
+                        {isLast ? (
                           <BreadcrumbPage className="truncate font-semibold text-foreground">
                             {segment.label}
                           </BreadcrumbPage>
+                        ) : segment.href ? (
+                          <BreadcrumbLink render={<Link href={segment.href} className="block truncate" />}>
+                            {segment.label}
+                          </BreadcrumbLink>
+                        ) : (
+                          <span className="block truncate font-medium">{segment.label}</span>
                         )}
                       </BreadcrumbItem>
                       {!isLast && (

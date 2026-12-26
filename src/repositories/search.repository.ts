@@ -1,6 +1,6 @@
 import { and, desc, eq, ilike, inArray, or } from "drizzle-orm";
 import { db } from "@/db";
-import { formulas, lessons, notes, programs, resources, semesters, subjects, years } from "@/db/schema";
+import { formulas, lessons, notes, programs, resources, semesters, subjects, units, years } from "@/db/schema";
 
 const PER_TYPE = 8;
 
@@ -10,7 +10,7 @@ const containsPattern = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)
 export const searchRepository = {
   async search(userId: string, q: string) {
     const p = containsPattern(q);
-    const [courseRows, subjectRows, lessonRows, noteRows, formulaRows, resourceRows] = await Promise.all([
+    const [courseRows, subjectRows, unitRows, lessonRows, noteRows, formulaRows, resourceRows] = await Promise.all([
       db
         .select({ id: programs.id, course: programs.course, exam: programs.exam })
         .from(programs)
@@ -23,9 +23,16 @@ export const searchRepository = {
         .where(and(eq(subjects.userId, userId), or(ilike(subjects.name, p), ilike(subjects.code, p))))
         .limit(PER_TYPE),
       db
-        .select({ id: lessons.id, title: lessons.title, status: lessons.status, subject: subjects.name })
+        .select({ id: units.id, title: units.title, subjectId: units.subjectId, subject: subjects.name })
+        .from(units)
+        .innerJoin(subjects, eq(subjects.id, units.subjectId))
+        .where(and(eq(units.userId, userId), ilike(units.title, p)))
+        .limit(PER_TYPE),
+      db
+        .select({ id: lessons.id, title: lessons.title, status: lessons.status, subject: subjects.name, unit: units.title })
         .from(lessons)
         .innerJoin(subjects, eq(subjects.id, lessons.subjectId))
+        .leftJoin(units, eq(units.id, lessons.unitId))
         .where(and(eq(lessons.userId, userId), ilike(lessons.title, p)))
         .limit(PER_TYPE),
       db
@@ -56,12 +63,18 @@ export const searchRepository = {
         )
         .limit(PER_TYPE),
       db
-        .select({ id: resources.id, title: resources.title, kind: resources.kind, subjectId: resources.subjectId })
+        .select({
+          id: resources.id,
+          title: resources.title,
+          kind: resources.kind,
+          subjectId: resources.subjectId,
+          semesterId: resources.semesterId,
+        })
         .from(resources)
         .where(and(eq(resources.userId, userId), ilike(resources.title, p)))
         .limit(PER_TYPE),
     ]);
-    return { courseRows, subjectRows, lessonRows, noteRows, formulaRows, resourceRows };
+    return { courseRows, subjectRows, unitRows, lessonRows, noteRows, formulaRows, resourceRows };
   },
 
   // titles for the scopes notes and formulas hang off, so results can say where they are

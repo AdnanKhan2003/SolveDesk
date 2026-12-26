@@ -43,6 +43,20 @@
       "when": 1797230420834,
       "tag": "0005_old_magneto",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798282137304,
+      "tag": "0006_units_and_resource_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798282900843,
+      "tag": "0007_resource_file_version",
+      "breakpoints": true
     }
   ]
 }

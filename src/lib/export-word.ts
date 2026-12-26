@@ -523,6 +523,8 @@ async function tokensToDocxBlocks(
           2: HeadingLevel.HEADING_2,
           3: HeadingLevel.HEADING_3,
           4: HeadingLevel.HEADING_4,
+          5: HeadingLevel.HEADING_5,
+          6: HeadingLevel.HEADING_6,
         };
         const children = await inlineTokensToChildren(h.tokens);
         blocks.push(

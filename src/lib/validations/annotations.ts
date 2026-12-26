@@ -61,6 +61,12 @@ export const pdfAnnotationsSchema = z.strictObject({
   items: z.array(z.discriminatedUnion("type", [penSchema, highlightSchema, textSchema])).max(MAX_ANNOTATION_ITEMS),
 });
 
+// fileVersion is the file the annotations were drawn on, so they can't be saved onto its replacement
+export const annotationsSaveSchema = z.strictObject({
+  fileVersion: z.int().min(0),
+  document: pdfAnnotationsSchema,
+});
+
 export type PdfAnnotationDocument = z.infer<typeof pdfAnnotationsSchema>;
 export type PdfAnnotationItem = PdfAnnotationDocument["items"][number];
 export type PenAnnotation = Extract<PdfAnnotationItem, { type: "pen" }>;

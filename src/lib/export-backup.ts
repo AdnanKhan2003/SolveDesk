@@ -4,7 +4,7 @@ import type { Formula, LessonStatus, NodeLevel } from "@/lib/api-types";
 
 // mirrors CompiledNode in src/services/overview.service.ts (GET /api/v1/compiled)
 export interface CompiledNode {
-  level: NodeLevel;
+  level: NodeLevel | "unit";
   id: string;
   title: string;
   status?: LessonStatus;

@@ -10,9 +10,12 @@ import type {
   NoteDoc,
   PathSegment,
   Resource,
+  ResourceLinkInput,
   Semester,
   Subject,
   SubjectProgress,
+  TopicResource,
+  Unit,
   UploadedAsset,
   Year,
 } from "@/lib/api-types";
@@ -59,6 +62,11 @@ export const useSubjects = (semesterId: string) =>
     queryKey: keys.children("subject", semesterId),
     queryFn: () => get<Subject[]>(`/semesters/${semesterId}/subjects`),
   });
+export const useUnits = (subjectId: string) =>
+  useQuery({
+    queryKey: keys.children("unit", subjectId),
+    queryFn: () => get<Unit[]>(`/subjects/${subjectId}/units`),
+  });
 export const useLessons = (subjectId: string) =>
   useQuery({
     queryKey: keys.children("lesson", subjectId),
@@ -68,6 +76,20 @@ export const useResources = (subjectId: string) =>
   useQuery({
     queryKey: keys.children("resource", subjectId),
     queryFn: () => get<Resource[]>(`/subjects/${subjectId}/resources`),
+  });
+export const useSemesterResources = (semesterId: string) =>
+  useQuery({
+    queryKey: keys.children("semester-resource", semesterId),
+    queryFn: () => get<Resource[]>(`/semesters/${semesterId}/resources`),
+  });
+// PDFs are replaced and linked on other pages, often in another tab, so returning to a lesson always rechecks
+export const useLessonResources = (lessonId: string) =>
+  useQuery({
+    queryKey: keys.children("lesson-resource", lessonId),
+    queryFn: () => get<TopicResource[]>(`/lessons/${lessonId}/resources`),
+    enabled: !!lessonId,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
   });
 
 export const usePath = (level: NodeLevel, id: string) =>
@@ -104,7 +126,7 @@ export const useNote = (scope: NoteDoc["scope"], scopeId: string, kind: NoteDoc[
     enabled: !!scopeId,
   });
 
-export type CreatableLevel = NodeLevel | "resource";
+export type CreatableLevel = NodeLevel | "unit" | "resource" | "semester-resource";
 
 const createUrl = (level: CreatableLevel, parentId: string) =>
   ({
@@ -113,7 +135,9 @@ const createUrl = (level: CreatableLevel, parentId: string) =>
     semester: `/years/${parentId}/semesters`,
     subject: `/semesters/${parentId}/subjects`,
     lesson: `/subjects/${parentId}/lessons`,
+    unit: `/subjects/${parentId}/units`,
     resource: `/subjects/${parentId}/resources`,
+    "semester-resource": `/semesters/${parentId}/resources`,
   })[level];
 
 const itemUrl = (level: CreatableLevel, id: string) =>
@@ -123,7 +147,9 @@ const itemUrl = (level: CreatableLevel, id: string) =>
     semester: `/semesters/${id}`,
     subject: `/subjects/${id}`,
     lesson: `/lessons/${id}`,
+    unit: `/units/${id}`,
     resource: `/resources/${id}`,
+    "semester-resource": `/resources/${id}`,
   })[level];
 
 const LEVEL_LABELS: Record<CreatableLevel, string> = {
@@ -132,7 +158,9 @@ const LEVEL_LABELS: Record<CreatableLevel, string> = {
   semester: "Semester",
   subject: "Subject",
   lesson: "Lesson",
+  unit: "Unit",
   resource: "Resource",
+  "semester-resource": "Resource",
 };
 
 function useInvalidateHierarchy() {
@@ -177,7 +205,7 @@ export function useDeleteNode(level: CreatableLevel) {
   });
 }
 
-export function useReorder(level: "subject" | "lesson" | "formula") {
+export function useReorder(level: "subject" | "unit" | "lesson" | "formula") {
   const invalidate = useInvalidateHierarchy();
   return useMutation({
     mutationFn: async (ids: string[]) => {
@@ -194,7 +222,24 @@ export function useSaveNote() {
       const res = await apiClient.put<unknown, ApiResponseEnvelope<NoteDoc>>("/notes", input, { timeout: 60_000 });
       return res.data;
     },
-    onSuccess: (doc) => queryClient.setQueryData(keys.note(doc.scope, doc.scopeId, doc.kind), doc),
+    onSuccess: async (doc) => {
+      const queryKey = keys.note(doc.scope, doc.scopeId, doc.kind);
+      // a slow GET started before the save would otherwise put the old text back
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      queryClient.setQueryData(queryKey, doc);
+    },
+  });
+}
+
+export function useSetResourceLinks() {
+  const invalidate = useInvalidateHierarchy();
+  return useMutation({
+    mutationFn: async ({ id, links }: { id: string; links: ResourceLinkInput[] }) => {
+      const res = await apiClient.put<unknown, ApiResponseEnvelope<Resource>>(`/resources/${id}/links`, { links });
+      return res.data;
+    },
+    meta: { success: "Links updated" },
+    onSuccess: invalidate,
   });
 }
 

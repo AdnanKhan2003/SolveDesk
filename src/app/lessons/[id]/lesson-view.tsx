@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { useDefaultLayout } from "react-resizable-panels";
+import { FileText } from "lucide-react";
+import { useDefaultLayout, type LayoutStorage } from "react-resizable-panels";
 import { HierarchyHeader } from "@/components/hierarchy/hierarchy-header";
 import { LessonStatusSelect } from "@/components/hierarchy/lesson-status-select";
+import { Button } from "@/components/ui/button";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ExamTimer } from "@/components/workspace/exam-timer";
@@ -35,14 +37,27 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
   );
 }
 
+// localStorage throws when the browser blocks it
+const storage: LayoutStorage = {
+  getItem: (key) => {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  setItem: (key, value) => {
+    try {
+      localStorage.setItem(key, value);
+    } catch {}
+  },
+};
+
 // set on the Settings page
-function readDefaultMobileTab(): MobileTab {
-  try {
-    return localStorage.getItem("solvedesk:defaultMobileTab") === "notes" ? "notes" : "pdf";
-  } catch {
-    return "pdf";
-  }
-}
+const readDefaultMobileTab = (): MobileTab =>
+  storage.getItem("solvedesk:defaultMobileTab") === "notes" ? "notes" : "pdf";
+
+const SHOW_PDF_KEY = "solvedesk:lesson-show-pdf";
 
 export function LessonView({ id }: { id: string }) {
   const { data: lesson, error } = useLesson(id);
@@ -53,6 +68,12 @@ export function LessonView({ id }: { id: string }) {
   const notesApi = useRef<NotesApi>(null);
   const [rightTab, setRightTab] = useState<RightTab>("notes");
   const [mobileTab, setMobileTab] = useState<MobileTab>(readDefaultMobileTab);
+  const [showPdf, setShowPdf] = useState(() => storage.getItem(SHOW_PDF_KEY) === "true");
+
+  const togglePdf = () => {
+    setShowPdf(!showPdf);
+    storage.setItem(SHOW_PDF_KEY, String(!showPdf));
+  };
 
   const handleSnip = async ({ blob, page, rect, resourceId }: SnipResult & { resourceId: string }) => {
     if (!notesApi.current) throw new Error("Notes are still loading, try again in a moment");
@@ -67,6 +88,12 @@ export function LessonView({ id }: { id: string }) {
 
   const header = (
     <HierarchyHeader level="lesson" id={id}>
+      {lesson && isDesktop && (
+        <Button variant={showPdf ? "secondary" : "outline"} size="sm" aria-pressed={showPdf} onClick={togglePdf}>
+          <FileText />
+          {showPdf ? "Hide PDF" : "Show PDF"}
+        </Button>
+      )}
       <ExamTimer />
       {lesson && (
         <LessonStatusSelect
@@ -78,7 +105,7 @@ export function LessonView({ id }: { id: string }) {
     </HierarchyHeader>
   );
 
-  if (error || !lesson || isDesktop === null) {
+  if (!lesson || isDesktop === null) {
     return (
       <div className="flex flex-col h-full bg-background overflow-hidden">
         {header}
@@ -92,7 +119,12 @@ export function LessonView({ id }: { id: string }) {
   }
 
   const pdfPane = (
-    <ResourcePane lessonId={id} subjectId={lesson.subjectId} onSnip={canEdit ? handleSnip : undefined} />
+    <ResourcePane
+      lessonId={id}
+      subjectId={lesson.subjectId}
+      canEdit={canEdit}
+      onSnip={canEdit ? handleSnip : undefined}
+    />
   );
 
   const notesPane = (
@@ -119,28 +151,48 @@ export function LessonView({ id }: { id: string }) {
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
       {header}
-      {isDesktop ? (
-        <DesktopWorkspace left={pdfPane} right={notesPane} />
-      ) : (
-        <div className="flex-1 min-h-0 flex flex-col">
-          <div className="h-10 px-2 border-b border-border bg-card flex items-center shrink-0" role="tablist">
-            <TabButton active={mobileTab === "pdf"} onClick={() => setMobileTab("pdf")}>
-              PDF
-            </TabButton>
-            <TabButton active={mobileTab === "notes"} onClick={() => setMobileTab("notes")}>
-              Notes
-            </TabButton>
-          </div>
-          <div className={cn("flex-1 min-h-0", mobileTab !== "pdf" && "hidden")}>{pdfPane}</div>
-          <div className={cn("flex-1 min-h-0", mobileTab !== "notes" && "hidden")}>{notesPane}</div>
+      {!isDesktop && (
+        <div className="h-10 px-2 border-b border-border bg-card flex items-center shrink-0" role="tablist">
+          <TabButton active={mobileTab === "pdf"} onClick={() => setMobileTab("pdf")}>
+            PDF
+          </TabButton>
+          <TabButton active={mobileTab === "notes"} onClick={() => setMobileTab("notes")}>
+            Notes
+          </TabButton>
         </div>
       )}
+      <Workspace
+        pdf={pdfPane}
+        notes={notesPane}
+        showPdf={isDesktop ? showPdf : mobileTab === "pdf"}
+        showNotes={isDesktop || mobileTab === "notes"}
+      />
     </div>
   );
 }
 
-function DesktopWorkspace({ left, right }: { left: React.ReactNode; right: React.ReactNode }) {
-  const layout = useDefaultLayout({ id: "solvedesk-lesson-workspace" });
+interface WorkspaceProps {
+  pdf: React.ReactNode;
+  notes: React.ReactNode;
+  showPdf: boolean;
+  showNotes: boolean;
+}
+
+// Both panels always stay in the tree, at every screen size: moving or unmounting one would reset the notes editor.
+function Workspace({ pdf, notes, showPdf, showNotes }: WorkspaceProps) {
+  const layout = useDefaultLayout({ id: "solvedesk-lesson-workspace", storage });
+  const split = showPdf && showNotes;
+
+  // nothing is downloaded until the PDF is first shown; after that it stays mounted, keeping its place and edits
+  const [pdfOpened, setPdfOpened] = useState(showPdf);
+  if (showPdf && !pdfOpened) setPdfOpened(true);
+
+  // the panels library sets flex-grow and touch-action inline, hence the "!"
+  const panelProps = (visible: boolean) => ({
+    "data-only": visible && !split ? true : undefined,
+    "data-closed": visible ? undefined : true,
+    className: cn(!split && "touch-auto!"),
+  });
 
   return (
     <div className="flex-1 min-h-0">
@@ -148,13 +200,15 @@ function DesktopWorkspace({ left, right }: { left: React.ReactNode; right: React
         orientation="horizontal"
         defaultLayout={layout.defaultLayout}
         onLayoutChanged={layout.onLayoutChanged}
+        className={cn("[&>[data-only]]:grow! [&>[data-closed]]:grow-0!", !split && "touch-auto!")}
       >
-        <ResizablePanel id="pdf" defaultSize="50" minSize="25" collapsible collapsedSize="0">
-          {left}
+        <ResizablePanel id="pdf" defaultSize="50" minSize="25" {...panelProps(showPdf)}>
+          <div className={cn("h-full", !showPdf && "hidden")}>{pdfOpened && pdf}</div>
         </ResizablePanel>
-        <ResizableHandle withHandle />
-        <ResizablePanel id="notes" defaultSize="50" minSize="30">
-          {right}
+        {/* invisible, not removed: the library works out which panels it resizes from its position */}
+        <ResizableHandle withHandle disabled={!split} className={cn(!split && "invisible w-0")} />
+        <ResizablePanel id="notes" defaultSize="50" minSize="30" {...panelProps(showNotes)}>
+          <div className={cn("h-full", !showNotes && "hidden")}>{notes}</div>
         </ResizablePanel>
       </ResizablePanelGroup>
     </div>

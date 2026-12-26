@@ -13,7 +13,7 @@ A workspace for practising previous-year exam papers (GATE, JEE, UPSC and simila
 
 ## Getting started
 
-Requirements: Node 20.9+, pnpm, a PostgreSQL database and a Cloudinary account.
+Requirements: Node 22.18+, pnpm, a PostgreSQL database and a Cloudinary account.
 
 ```bash
 pnpm install

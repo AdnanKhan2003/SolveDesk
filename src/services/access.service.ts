@@ -6,6 +6,7 @@ import {
   lessonsRepo,
   semestersRepo,
   subjectsRepo,
+  unitsRepo,
   yearsRepo,
 } from "@/repositories/hierarchy.repository";
 
@@ -49,6 +50,9 @@ export const requireSemester = async (id: string, auth: AuthContext, mode: Acces
 
 export const requireSubject = async (id: string, auth: AuthContext, mode: AccessMode) =>
   assertAccess(await subjectsRepo.findById(id), auth, mode, LABELS.subject);
+
+export const requireUnit = async (id: string, auth: AuthContext, mode: AccessMode) =>
+  assertAccess(await unitsRepo.findById(id), auth, mode, "Unit");
 
 export const requireLesson = async (id: string, auth: AuthContext, mode: AccessMode) =>
   assertAccess(await lessonsRepo.findById(id), auth, mode, LABELS.lesson);

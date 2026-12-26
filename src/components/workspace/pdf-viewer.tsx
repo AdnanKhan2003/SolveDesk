@@ -34,10 +34,14 @@ export interface SnipResult {
 
 interface PdfViewerProps {
   resourceId: string;
+  // the uploaded file being shown; include it in the key so a replaced PDF opens fresh
+  fileVersion: number;
   // used for the downloaded file name
   title?: string;
   // shows saved annotations but hides every editing and saving control
   readOnly?: boolean;
+  // page to open at, clamped to the document
+  initialPage?: number;
   onSnip?: (snip: SnipResult) => Promise<void>;
 }
 
@@ -154,7 +158,7 @@ async function searchPdf(doc: PDFDocumentProxy, query: string, isCancelled: () =
 
 const errorText = (err: unknown, fallback: string) => (err as { message?: string } | null)?.message || fallback;
 
-export function PdfViewer({ resourceId, title, readOnly = false, onSnip }: PdfViewerProps) {
+export function PdfViewer({ resourceId, fileVersion, title, readOnly = false, initialPage, onSnip }: PdfViewerProps) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [baseSize, setBaseSize] = useState<{ width: number; height: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -170,7 +174,7 @@ export function PdfViewer({ resourceId, title, readOnly = false, onSnip }: PdfVi
   const [snipBusy, setSnipBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
 
-  const [annotationsState, setAnnotationsState] = useState<"loading" | "ready" | "error">("loading");
+  const [annotationsState, setAnnotationsState] = useState<"loading" | "ready" | "error" | "replaced">("loading");
   const [history, setHistory] = useState<History>({ doc: EMPTY_DOC, past: [], future: [] });
   // the document last confirmed by the server; anything else is unsaved
   const [savedDoc, setSavedDoc] = useState<PdfAnnotationDocument>(EMPTY_DOC);
@@ -198,7 +202,14 @@ export function PdfViewer({ resourceId, title, readOnly = false, onSnip }: PdfVi
       try {
         const [pdfjs, data] = await Promise.all([loadPdfJs(), fetchPdf(resourceId)]);
         if (cancelled) return;
-        task = pdfjs.getDocument({ data: new Uint8Array(data) });
+        task = pdfjs.getDocument({
+          data: new Uint8Array(data),
+          // filled by scripts/copy-pdfjs-assets.mjs; without the decoders, many scanned pages render blank
+          wasmUrl: "/pdfjs/wasm/",
+          cMapUrl: "/pdfjs/cmaps/",
+          cMapPacked: true,
+          standardFontDataUrl: "/pdfjs/standard_fonts/",
+        });
         const loaded = await task.promise;
         if (cancelled) return;
         const first = (await loaded.getPage(1)).getViewport({ scale: 1 });
@@ -248,16 +259,18 @@ export function PdfViewer({ resourceId, title, readOnly = false, onSnip }: PdfVi
     const snapshot = latest.current.doc;
     setSaving(true);
     try {
-      await apiClient.put(annotationsUrl(resourceId), snapshot);
+      await apiClient.put(annotationsUrl(resourceId), { fileVersion, document: snapshot });
       setSavedDoc(snapshot);
       setFailedDoc(null);
     } catch (err) {
       setFailedDoc(snapshot);
+      // these annotations belong to the old file, so editing and saving stop here
+      if ((err as { statusCode?: number } | null)?.statusCode === 409) setAnnotationsState("replaced");
       setNotice(errorText(err, "Could not save your annotations"));
     } finally {
       setSaving(false);
     }
-  }, [resourceId]);
+  }, [resourceId, fileVersion]);
 
   // autosave after a pause; a failed save waits for the next change or a manual save
   useEffect(() => {
@@ -270,9 +283,11 @@ export function PdfViewer({ resourceId, title, readOnly = false, onSnip }: PdfVi
   useEffect(() => {
     return () => {
       const { doc: pending, saved, canAnnotate: editable } = latest.current;
-      if (editable && pending !== saved) void apiClient.put(annotationsUrl(resourceId), pending).catch(() => {});
+      if (editable && pending !== saved) {
+        void apiClient.put(annotationsUrl(resourceId), { fileVersion, document: pending }).catch(() => {});
+      }
     };
-  }, [resourceId]);
+  }, [resourceId, fileVersion]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -369,14 +384,32 @@ export function PdfViewer({ resourceId, title, readOnly = false, onSnip }: PdfVi
 
   // scrolls so that a spot on a page (y as a fraction of its height) sits a third of the way down the view
   const scrollToSpot = useCallback(
-    (pageNumber: number, y = 0) => {
+    (pageNumber: number, y = 0, behavior: ScrollBehavior = "smooth") => {
       const page = scrollEl?.querySelector<HTMLElement>(`[data-page="${pageNumber}"]`);
       if (!scrollEl || !page) return;
       const top = y ? page.offsetTop + y * page.offsetHeight - scrollEl.clientHeight / 3 : page.offsetTop - PAGE_GAP;
-      scrollEl.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+      scrollEl.scrollTo({ top: Math.max(0, top), behavior });
     },
     [scrollEl]
   );
+
+  // depends on "laid out", not on the scale, so zooming or resizing never jumps back
+  const laidOut = scale > 0;
+  useEffect(() => {
+    const pages = scrollEl?.firstElementChild;
+    if (!doc || !laidOut || !initialPage || !pages) return;
+    const page = Math.min(Math.max(1, initialPage), doc.numPages);
+    // neighbouring pages change height once rendered, so hold the page in place until the first user input
+    const observer = new ResizeObserver(() => scrollToSpot(page, 0, "instant"));
+    observer.observe(pages);
+    const release = () => observer.disconnect();
+    const inputs = ["wheel", "pointerdown", "touchstart", "keydown"];
+    inputs.forEach((type) => window.addEventListener(type, release, { capture: true, passive: true }));
+    return () => {
+      release();
+      inputs.forEach((type) => window.removeEventListener(type, release, { capture: true }));
+    };
+  }, [doc, laidOut, initialPage, scrollEl, scrollToSpot]);
 
   useEffect(() => {
     const q = findQuery.trim().toLowerCase();

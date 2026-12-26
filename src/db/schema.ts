@@ -165,6 +165,25 @@ export const subjects = pgTable(
   ]
 );
 
+export const units = pgTable(
+  "units",
+  {
+    id: text("id").primaryKey(),
+    userId: ownerColumn(),
+    subjectId: text("subject_id")
+      .notNull()
+      .references(() => subjects.id, { onDelete: "cascade" }),
+    title: varchar("title", { length: 160 }).notNull(),
+    position: integer("position").notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [
+    index("units_user_id_idx").on(t.userId),
+    index("units_subject_id_idx").on(t.subjectId),
+    unique("units_subject_title_uq").on(t.subjectId, t.title),
+  ]
+);
+
 export const lessons = pgTable(
   "lessons",
   {
@@ -173,6 +192,7 @@ export const lessons = pgTable(
     subjectId: text("subject_id")
       .notNull()
       .references(() => subjects.id, { onDelete: "cascade" }),
+    unitId: text("unit_id").references(() => units.id, { onDelete: "set null" }),
     title: varchar("title", { length: 200 }).notNull(),
     position: integer("position").notNull().default(0),
     status: lessonStatus("status").notNull().default("not_started"),
@@ -181,6 +201,7 @@ export const lessons = pgTable(
   (t) => [
     index("lessons_user_id_idx").on(t.userId),
     index("lessons_subject_id_idx").on(t.subjectId),
+    index("lessons_unit_id_idx").on(t.unitId),
   ]
 );
 
@@ -189,13 +210,13 @@ export const resources = pgTable(
   {
     id: text("id").primaryKey(),
     userId: ownerColumn(),
-    subjectId: text("subject_id")
-      .notNull()
-      .references(() => subjects.id, { onDelete: "cascade" }),
+    subjectId: text("subject_id").references(() => subjects.id, { onDelete: "cascade" }),
+    semesterId: text("semester_id").references(() => semesters.id, { onDelete: "cascade" }),
     title: varchar("title", { length: 200 }).notNull(),
     kind: resourceKind("kind").notNull().default("other"),
     examYear: integer("exam_year"),
     hasFile: boolean("has_file").notNull().default(false),
+    fileVersion: integer("file_version").notNull().default(0),
     pageCount: integer("page_count"),
     annotations: jsonb("annotations").$type<PdfAnnotationDocument>(),
     ...timestamps,
@@ -203,6 +224,46 @@ export const resources = pgTable(
   (t) => [
     index("resources_user_id_idx").on(t.userId),
     index("resources_subject_id_idx").on(t.subjectId),
+    index("resources_semester_id_idx").on(t.semesterId),
+    check("resources_one_home", sql`num_nonnulls(${t.subjectId}, ${t.semesterId}) = 1`),
+  ]
+);
+
+export const resourceLinks = pgTable(
+  "resource_links",
+  {
+    id: text("id").primaryKey(),
+    userId: ownerColumn(),
+    resourceId: text("resource_id")
+      .notNull()
+      .references(() => resources.id, { onDelete: "cascade" }),
+    semesterId: text("semester_id").references(() => semesters.id, { onDelete: "cascade" }),
+    subjectId: text("subject_id").references(() => subjects.id, { onDelete: "cascade" }),
+    unitId: text("unit_id").references(() => units.id, { onDelete: "cascade" }),
+    lessonId: text("lesson_id").references(() => lessons.id, { onDelete: "cascade" }),
+    startPage: integer("start_page"),
+    endPage: integer("end_page"),
+    ...timestamps,
+  },
+  (t) => [
+    index("resource_links_user_id_idx").on(t.userId),
+    index("resource_links_resource_id_idx").on(t.resourceId),
+    index("resource_links_semester_id_idx").on(t.semesterId),
+    index("resource_links_subject_id_idx").on(t.subjectId),
+    index("resource_links_unit_id_idx").on(t.unitId),
+    index("resource_links_lesson_id_idx").on(t.lessonId),
+    unique("resource_links_resource_semester_uq").on(t.resourceId, t.semesterId),
+    unique("resource_links_resource_subject_uq").on(t.resourceId, t.subjectId),
+    unique("resource_links_resource_unit_uq").on(t.resourceId, t.unitId),
+    unique("resource_links_resource_lesson_uq").on(t.resourceId, t.lessonId),
+    check(
+      "resource_links_one_target",
+      sql`num_nonnulls(${t.semesterId}, ${t.subjectId}, ${t.unitId}, ${t.lessonId}) = 1`
+    ),
+    check(
+      "resource_links_pages",
+      sql`(${t.startPage} is null or ${t.startPage} >= 1) and (${t.endPage} is null or (${t.startPage} is not null and ${t.endPage} >= ${t.startPage}))`
+    ),
   ]
 );
 

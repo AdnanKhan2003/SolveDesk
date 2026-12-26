@@ -1,6 +1,6 @@
-import { sql } from "drizzle-orm";
+import { asc, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { lessons, programs, semesters, subjects, years } from "@/db/schema";
+import { lessons, programs, semesters, subjects, units, years } from "@/db/schema";
 import type { AuthContext } from "@/lib/auth-session";
 import type { CompiledScope } from "@/lib/validations/hierarchy";
 import {
@@ -14,7 +14,7 @@ import { formulasRepo, notesRepo, type FormulaRow, type NoteRow } from "@/reposi
 import { requireNode } from "@/services/access.service";
 
 export interface CompiledNode {
-  level: "course" | "year" | "semester" | "subject" | "lesson";
+  level: "course" | "year" | "semester" | "subject" | "unit" | "lesson";
   id: string;
   title: string;
   status?: string;
@@ -52,7 +52,14 @@ export async function getCompiled(scope: CompiledScope, scopeId: string, auth: A
     subjectIds: subjectRows.flatMap((r) => (r ? [r.id] : [])),
     lessonIds: lessonRows.map((r) => r.id),
   };
-  const [noteRows, formulaRows] = await Promise.all([
+  const [unitRows, noteRows, formulaRows] = await Promise.all([
+    ids.subjectIds.length
+      ? db
+          .select()
+          .from(units)
+          .where(inArray(units.subjectId, ids.subjectIds))
+          .orderBy(asc(units.position), asc(units.createdAt))
+      : [],
     notesRepo.findForScopes(ids),
     formulasRepo.listForScopes(ids),
   ]);
@@ -62,7 +69,10 @@ export async function getCompiled(scope: CompiledScope, scopeId: string, auth: A
   const formulasFor = (pick: (f: FormulaRow) => string | null, id: string) =>
     formulaRows.filter((f) => pick(f) === id);
 
-  const lessonsBySubject = byParent(lessonRows, (l) => l.subjectId);
+  // a lesson whose unit is missing (deleted between the queries) or in another subject stays directly under its own subject
+  const unitSubject = new Map(unitRows.map((u) => [u.id, u.subjectId]));
+  const lessonsByParent = byParent(lessonRows, (l) => (l.unitId && unitSubject.get(l.unitId) === l.subjectId ? l.unitId : l.subjectId));
+  const unitsBySubject = byParent(unitRows, (u) => u.subjectId);
   const subjectsBySemester = byParent(subjectRows.flatMap((s) => (s ? [s] : [])), (s) => s.semesterId);
   const semestersByYear = byParent(semesterRows.flatMap((s) => (s ? [s] : [])), (s) => s.yearId);
 
@@ -75,6 +85,14 @@ export async function getCompiled(scope: CompiledScope, scopeId: string, auth: A
     formulas: formulasFor((f) => f.lessonId, l.id),
     children: [],
   });
+  const unitNode = (u: (typeof unitRows)[number]): CompiledNode => ({
+    level: "unit",
+    id: u.id,
+    title: u.title,
+    notes: "",
+    formulas: [],
+    children: (lessonsByParent.get(u.id) ?? []).map(lessonNode),
+  });
   const subjectNode = (s: NonNullable<(typeof subjectRows)[number]>): CompiledNode => ({
     level: "subject",
     id: s.id,
@@ -82,7 +100,10 @@ export async function getCompiled(scope: CompiledScope, scopeId: string, auth: A
     notes: "",
     syllabus: noteFor((n) => n.subjectId, s.id, "syllabus"),
     formulas: [],
-    children: (lessonsBySubject.get(s.id) ?? []).map(lessonNode),
+    children: [
+      ...(unitsBySubject.get(s.id) ?? []).map(unitNode),
+      ...(lessonsByParent.get(s.id) ?? []).map(lessonNode),
+    ],
   });
   const semesterNode = (s: NonNullable<(typeof semesterRows)[number]>): CompiledNode => ({
     level: "semester",

@@ -40,6 +40,7 @@ const UNIQUE_VIOLATION_MESSAGES: Record<string, string> = {
   years_program_number_uq: "This course already has that year.",
   semesters_year_number_uq: "This year already has that semester.",
   subjects_semester_name_uq: "This semester already has a subject with that name.",
+  units_subject_title_uq: "This subject already has a unit with that title.",
 };
 
 const FOREIGN_KEY_MESSAGES: Record<string, string> = {};

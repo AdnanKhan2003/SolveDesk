@@ -5,14 +5,15 @@ import {
   coursesRepo,
   lessonsRepo,
   reorderRows,
-  resourceIdsForSubjects,
+  resourceIdsWithFiles,
   semestersRepo,
   subjectsRepo,
   subtreeIds,
+  unitsRepo,
   yearsRepo,
 } from "@/repositories/hierarchy.repository";
 import { assetsRepo, formulasRepo, notesRepo } from "@/repositories/content.repository";
-import { lessons, subjects } from "@/db/schema";
+import { lessons, subjects, units } from "@/db/schema";
 import {
   requireCourse,
   requireLesson,
@@ -20,6 +21,7 @@ import {
   requireRow,
   requireSemester,
   requireSubject,
+  requireUnit,
   requireYear,
 } from "@/services/access.service";
 import { assetImageId, deleteFilesQuietly, resourcePdfId } from "@/services/files.service";
@@ -111,6 +113,39 @@ export async function updateSubject(id: string, input: { name?: string; code?: s
   return subjectsRepo.update(id, input);
 }
 
+export async function listUnits(subjectId: string, auth: AuthContext) {
+  await requireSubject(subjectId, auth, "read");
+  return unitsRepo.listByParent(subjectId);
+}
+
+export const getUnit = (id: string, auth: AuthContext) => requireUnit(id, auth, "read");
+
+export async function createUnit(subjectId: string, input: { title: string }, auth: AuthContext) {
+  const subject = await requireSubject(subjectId, auth, "write");
+  return unitsRepo.insert({
+    id: newId(),
+    userId: subject.userId,
+    subjectId: subject.id,
+    title: input.title,
+    position: await unitsRepo.nextPosition(subject.id),
+  });
+}
+
+export async function updateUnit(id: string, input: { title?: string }, auth: AuthContext) {
+  await requireUnit(id, auth, "write");
+  return unitsRepo.update(id, input);
+}
+
+export async function deleteUnit(id: string, auth: AuthContext): Promise<void> {
+  await requireUnit(id, auth, "write");
+  await unitsRepo.delete(id);
+}
+
+async function assertUnitInSubject(unitId: string, subjectId: string, auth: AuthContext): Promise<void> {
+  const unit = await requireUnit(unitId, auth, "write");
+  if (unit.subjectId !== subjectId) throw new NotFoundError("Unit not found");
+}
+
 export async function listLessons(subjectId: string, auth: AuthContext) {
   await requireSubject(subjectId, auth, "read");
   return lessonsRepo.listByParent(subjectId);
@@ -118,12 +153,18 @@ export async function listLessons(subjectId: string, auth: AuthContext) {
 
 export const getLesson = (id: string, auth: AuthContext) => requireLesson(id, auth, "read");
 
-export async function createLesson(subjectId: string, input: { title: string }, auth: AuthContext) {
+export async function createLesson(
+  subjectId: string,
+  input: { title: string; unitId?: string },
+  auth: AuthContext
+) {
   const subject = await requireSubject(subjectId, auth, "write");
+  if (input.unitId) await assertUnitInSubject(input.unitId, subject.id, auth);
   return lessonsRepo.insert({
     id: newId(),
     userId: subject.userId,
     subjectId: subject.id,
+    unitId: input.unitId ?? null,
     title: input.title,
     position: await lessonsRepo.nextPosition(subject.id),
   });
@@ -131,10 +172,11 @@ export async function createLesson(subjectId: string, input: { title: string }, 
 
 export async function updateLesson(
   id: string,
-  input: { title?: string; status?: "not_started" | "in_progress" | "done" | "revise" },
+  input: { title?: string; status?: "not_started" | "in_progress" | "done" | "revise"; unitId?: string | null },
   auth: AuthContext
 ) {
-  await requireLesson(id, auth, "write");
+  const lesson = await requireLesson(id, auth, "write");
+  if (input.unitId) await assertUnitInSubject(input.unitId, lesson.subjectId, auth);
   return lessonsRepo.update(id, input);
 }
 
@@ -150,7 +192,7 @@ export async function deleteNode(level: NodeLevel, id: string, auth: AuthContext
   await requireNode(level, id, auth, "write");
 
   const subtree = await subtreeIds(level, id);
-  const resourceIds = await resourceIdsForSubjects(subtree.subjectIds);
+  const resourceIds = await resourceIdsWithFiles(subtree.semesterIds, subtree.subjectIds);
   const noteIds = (await notesRepo.findForScopes(subtree)).map((n) => n.id);
   const assetIds = await assetsRepo.idsForNotes(noteIds);
 
@@ -164,11 +206,15 @@ export async function deleteNode(level: NodeLevel, id: string, auth: AuthContext
   );
 }
 
-export async function reorder(level: "subject" | "lesson" | "formula", ids: string[], auth: AuthContext) {
+export async function reorder(level: "subject" | "unit" | "lesson" | "formula", ids: string[], auth: AuthContext) {
   if (level === "subject") {
     const first = await requireSubject(ids[0], auth, "write");
     await requireSemester(first.semesterId, auth, "write");
     await reorderRows(subjects, subjects.semesterId, first.semesterId, ids);
+  } else if (level === "unit") {
+    const first = await requireUnit(ids[0], auth, "write");
+    await requireSubject(first.subjectId, auth, "write");
+    await reorderRows(units, units.subjectId, first.subjectId, ids);
   } else if (level === "lesson") {
     const first = await requireLesson(ids[0], auth, "write");
     await requireSubject(first.subjectId, auth, "write");
@@ -185,7 +231,7 @@ export async function reorder(level: "subject" | "lesson" | "formula", ids: stri
 }
 
 export interface PathSegment {
-  level: NodeLevel;
+  level: NodeLevel | "unit";
   id: string;
   label: string;
 }
@@ -199,6 +245,11 @@ export async function getPath(level: NodeLevel, id: string, auth: AuthContext): 
     const lesson = await lessonsRepo.findById(id);
     if (!lesson) throw new NotFoundError("Lesson not found");
     path.unshift({ level: "lesson", id: lesson.id, label: lesson.title });
+    if (lesson.unitId) {
+      const unit = await unitsRepo.findById(lesson.unitId);
+      if (!unit) throw new NotFoundError("Unit not found");
+      path.unshift({ level: "unit", id: unit.id, label: unit.title });
+    }
     lessonSubjectId = lesson.subjectId;
   }
 

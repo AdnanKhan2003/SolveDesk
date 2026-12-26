@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { useEditor, EditorContent } from "@tiptap/react";
+import { useEditor, EditorContent, type MarkdownParseHelpers, type MarkdownToken } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "@tiptap/markdown";
 import { Mathematics } from "@tiptap/extension-mathematics";
@@ -53,6 +53,26 @@ const QUICK_LATEX_CHIPS = [
   { label: "≤", latex: "\\le" },
   { label: "≥", latex: "\\ge" },
 ] as const;
+
+// Images are inline because markdown images are: notes hold them inside sentences, list items and headings.
+// Paragraph's own parser lifts a lone image out to the top level, which is only valid for block images.
+const StarterKitWithInlineImages = StarterKit.extend({
+  addExtensions() {
+    return (this.parent?.() ?? []).map((extension) => {
+      // a text-only code block would delete the images of a paragraph turned into code
+      if (extension.name === "codeBlock") return extension.extend({ content: "(text | image)*" });
+      if (extension.name !== "paragraph") return extension;
+      return extension.extend({
+        parseMarkdown(token: MarkdownToken, helpers: MarkdownParseHelpers) {
+          const tokens = token.tokens ?? [];
+          return tokens.length === 1 && tokens[0].type === "image"
+            ? helpers.createNode("paragraph", undefined, helpers.parseInline(tokens))
+            : (this.parent?.(token, helpers) ?? []);
+        },
+      });
+    });
+  },
+});
 
 interface RichMarkdownEditorProps {
   value: string;
@@ -131,7 +151,7 @@ export function RichMarkdownEditor({
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
-      StarterKit.configure({
+      StarterKitWithInlineImages.configure({
         heading: { levels: [1, 2, 3] },
         link: {
           openOnClick: false,
@@ -143,7 +163,7 @@ export function RichMarkdownEditor({
       TableKit.configure({
         table: { resizable: false },
       }),
-      Image.configure({ inline: false }),
+      Image.configure({ inline: true }),
       Mathematics.configure({
         katexOptions: { throwOnError: false },
         inlineOptions: {

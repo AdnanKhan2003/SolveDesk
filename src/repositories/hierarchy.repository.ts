@@ -1,11 +1,12 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { db } from "@/db";
-import { lessons, programs, resources, semesters, subjects, years } from "@/db/schema";
+import { lessons, programs, resources, semesters, subjects, units, years } from "@/db/schema";
 
 export type CourseRow = typeof programs.$inferSelect;
 export type YearRow = typeof years.$inferSelect;
 export type SemesterRow = typeof semesters.$inferSelect;
 export type SubjectRow = typeof subjects.$inferSelect;
+export type UnitRow = typeof units.$inferSelect;
 export type LessonRow = typeof lessons.$inferSelect;
 
 export const coursesRepo = {
@@ -147,6 +148,42 @@ export const subjectsRepo = {
   },
 };
 
+export const unitsRepo = {
+  async findById(id: string) {
+    const [row] = await db.select().from(units).where(eq(units.id, id)).limit(1);
+    return row ?? null;
+  },
+  async listByParent(subjectId: string) {
+    return db
+      .select()
+      .from(units)
+      .where(eq(units.subjectId, subjectId))
+      .orderBy(asc(units.position), asc(units.createdAt));
+  },
+  async nextPosition(subjectId: string) {
+    const rows = await db
+      .select({ position: units.position })
+      .from(units)
+      .where(eq(units.subjectId, subjectId));
+    return rows.reduce((max, r) => Math.max(max, r.position + 1), 0);
+  },
+  async insert(values: typeof units.$inferInsert) {
+    const [row] = await db.insert(units).values(values).returning();
+    return row;
+  },
+  async update(id: string, values: Partial<typeof units.$inferInsert>) {
+    const [row] = await db
+      .update(units)
+      .set({ ...values, updatedAt: new Date() })
+      .where(eq(units.id, id))
+      .returning();
+    return row ?? null;
+  },
+  async delete(id: string) {
+    await db.delete(units).where(eq(units.id, id));
+  },
+};
+
 export const lessonsRepo = {
   async listByParents(subjectIds: string[]) {
     if (!subjectIds.length) return [];
@@ -226,8 +263,8 @@ export async function subtreeIds(
 }
 
 export async function reorderRows(
-  table: typeof subjects | typeof lessons,
-  parentColumn: typeof subjects.semesterId | typeof lessons.subjectId,
+  table: typeof subjects | typeof units | typeof lessons,
+  parentColumn: typeof subjects.semesterId | typeof units.subjectId | typeof lessons.subjectId,
   parentId: string,
   ids: string[]
 ): Promise<void> {
@@ -241,11 +278,16 @@ export async function reorderRows(
   });
 }
 
-export async function resourceIdsForSubjects(subjectIds: string[]): Promise<string[]> {
-  if (subjectIds.length === 0) return [];
+export async function resourceIdsWithFiles(semesterIds: string[], subjectIds: string[]): Promise<string[]> {
+  if (semesterIds.length === 0 && subjectIds.length === 0) return [];
   const rows = await db
     .select({ id: resources.id })
     .from(resources)
-    .where(and(inArray(resources.subjectId, subjectIds), eq(resources.hasFile, true)));
+    .where(
+      and(
+        or(inArray(resources.semesterId, semesterIds), inArray(resources.subjectId, subjectIds)),
+        eq(resources.hasFile, true)
+      )
+    );
   return rows.map((r) => r.id);
 }

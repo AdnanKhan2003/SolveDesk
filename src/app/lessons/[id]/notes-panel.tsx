@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import React, { useCallback, useImperativeHandle, useRef } from "react";
 import { AlertCircle, CheckCircle2, ImagePlus, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MarkdownMathEditor } from "@/components/workspace/markdown-math-editor";
 import { MathPreview } from "@/components/workspace/math-preview";
-import { errorMessage, useNote, useSaveNote, useUploadAsset } from "@/hooks/use-hierarchy";
+import { errorMessage, useNote, useUploadAsset } from "@/hooks/use-hierarchy";
+import { useNoteAutosave } from "@/hooks/use-note-autosave";
 
 export interface NotesApi {
   insert: (markdown: string) => void;
@@ -23,7 +24,8 @@ export function NotesPanel({ lessonId, title, canEdit, apiRef }: NotesPanelProps
   const { data: note, isLoading, error } = useNote("lesson", lessonId, "notes");
 
   if (isLoading) return <Skeleton className="h-full w-full rounded-none" />;
-  if (error || !note) return <p className="p-4 text-xs text-destructive">{errorMessage(error, "Could not load notes")}</p>;
+  // a failed background refetch keeps the last loaded note, so the open editor and its text stay
+  if (!note) return <p className="p-4 text-xs text-destructive">{errorMessage(error, "Could not load notes")}</p>;
 
   if (!canEdit) {
     return (
@@ -40,8 +42,17 @@ export function NotesPanel({ lessonId, title, canEdit, apiRef }: NotesPanelProps
   return <NotesEditor key={lessonId} lessonId={lessonId} initial={note.bodyMarkdown} apiRef={apiRef} exportTitle={title} />;
 }
 
-const AUTOSAVE_MS = 1500;
 const MAX_IMAGE_WIDTH = 2000;
+
+// blank lines on both sides, or markdown makes the image part of the neighbouring paragraph
+function insertBlock(text: string, at: number, markdown: string) {
+  const before = text.slice(0, at);
+  const after = text.slice(at);
+  const lead = !before || before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n";
+  const trail = after.startsWith("\n\n") ? "" : !after || after.startsWith("\n") ? "\n" : "\n\n";
+  const head = before + lead + markdown + trail;
+  return { text: head + after, caret: head.length };
+}
 
 async function imageFileToPng(file: File): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
@@ -67,60 +78,27 @@ function NotesEditor({
   apiRef?: React.Ref<NotesApi>;
   exportTitle?: string;
 }) {
-  const [value, setValue] = useState(initial);
-  const [saved, setSaved] = useState(initial);
-  const [failedValue, setFailedValue] = useState<string | null>(null);
-  const { mutate: saveNote, isPending: saving, error: saveError } = useSaveNote();
+  const { value, setValue, dirty, saving, failed, saveError, saveNow } = useNoteAutosave(
+    { scope: "lesson", scopeId: lessonId, kind: "notes" },
+    initial
+  );
   const { mutateAsync: uploadAsset, isPending: uploading, error: uploadError } = useUploadAsset();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const hasCursor = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const dirty = value !== saved;
-
-  const saveNow = useCallback(
-    (body: string) =>
-      saveNote(
-        { scope: "lesson", scopeId: lessonId, kind: "notes", bodyMarkdown: body },
-        {
-          onSuccess: (doc) => {
-            setSaved(doc.bodyMarkdown);
-            setFailedValue(null);
-          },
-          onError: () => setFailedValue(body),
-        }
-      ),
-    [saveNote, lessonId]
-  );
-
-  useEffect(() => {
-    if (!dirty || saving || value === failedValue) return;
-    const timer = setTimeout(() => saveNow(value), AUTOSAVE_MS);
-    return () => clearTimeout(timer);
-  }, [dirty, saving, value, failedValue, saveNow]);
-
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
 
   const insert = useCallback((markdown: string) => {
     const textarea = textareaRef.current;
     setValue((current) => {
       const at = textarea && hasCursor.current ? textarea.selectionEnd : current.length;
-      const before = current.slice(0, at);
-      const after = current.slice(at);
-      const block = `${before && !before.endsWith("\n") ? "\n" : ""}${markdown}\n`;
-      const next = before + block + after;
+      const { text, caret } = insertBlock(current, at, markdown);
       requestAnimationFrame(() => {
         if (!textarea) return;
-        const caret = before.length + block.length;
         textarea.setSelectionRange(caret, caret);
       });
-      return next;
+      return text;
     });
-  }, []);
+  }, [setValue]);
 
   useImperativeHandle(apiRef, () => ({ insert }), [insert]);
 
@@ -141,7 +119,7 @@ function NotesEditor({
     <span className="text-[10px] text-muted-foreground flex items-center gap-1">
       <Loader2 className="w-3 h-3 animate-spin" /> Saving
     </span>
-  ) : failedValue !== null && value === failedValue ? (
+  ) : failed ? (
     <button
       type="button"
       onClick={() => saveNow(value)}

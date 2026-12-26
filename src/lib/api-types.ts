@@ -44,25 +44,57 @@ export interface Subject {
   position: number;
 }
 
-export interface Lesson {
+export interface Unit {
   id: string;
   userId: string;
   subjectId: string;
   title: string;
   position: number;
+}
+
+export interface Lesson {
+  id: string;
+  userId: string;
+  subjectId: string;
+  unitId: string | null;
+  title: string;
+  position: number;
   status: LessonStatus;
+}
+
+export type LinkScope = "semester" | "subject" | "unit" | "lesson";
+
+export interface ResourceLink {
+  id: string;
+  resourceId: string;
+  scope: LinkScope;
+  scopeId: string;
+  startPage: number | null;
+  endPage: number | null;
+}
+
+export interface ResourceLinkInput {
+  scope: LinkScope;
+  scopeId: string;
+  startPage?: number;
+  endPage?: number;
 }
 
 export interface Resource {
   id: string;
   userId: string;
-  subjectId: string;
+  subjectId: string | null;
+  semesterId: string | null;
   title: string;
   kind: ResourceKind;
   examYear: number | null;
   hasFile: boolean;
+  fileVersion: number;
   pageCount: number | null;
+  links: ResourceLink[];
 }
+
+export type TopicResource = Omit<Resource, "links"> & { link: ResourceLink & { label: string } };
 
 export interface NoteDoc {
   id: string | null;
@@ -92,7 +124,7 @@ export interface UploadedAsset {
 }
 
 export interface PathSegment {
-  level: NodeLevel;
+  level: NodeLevel | "unit";
   id: string;
   label: string;
 }

@@ -3,7 +3,7 @@ import { searchRepository } from "@/repositories/search.repository";
 
 export interface SearchResult {
   id: string;
-  type: "course" | "subject" | "lesson" | "note" | "formula" | "resource";
+  type: "course" | "subject" | "unit" | "lesson" | "note" | "formula" | "resource";
   title: string;
   subtitle: string;
   href: string;
@@ -62,7 +62,14 @@ export async function search(q: string, auth: AuthContext): Promise<SearchResult
       subtitle: [r.code, r.semester].filter(Boolean).join(" · "),
       href: `/subjects/${r.id}`,
     })),
-    ...rows.lessonRows.map((r) => ({ id: r.id, type: "lesson" as const, title: r.title, subtitle: r.subject, href: `/lessons/${r.id}` })),
+    ...rows.unitRows.map((r) => ({ id: r.id, type: "unit" as const, title: r.title, subtitle: r.subject, href: `/subjects/${r.subjectId}` })),
+    ...rows.lessonRows.map((r) => ({
+      id: r.id,
+      type: "lesson" as const,
+      title: r.title,
+      subtitle: [r.subject, r.unit].filter(Boolean).join(" · "),
+      href: `/lessons/${r.id}`,
+    })),
     ...rows.noteRows.map((r) => ({
       id: r.id,
       type: "note" as const,
@@ -77,7 +84,13 @@ export async function search(q: string, auth: AuthContext): Promise<SearchResult
       subtitle: titles.get(scopeId(r)) ?? "",
       href: scopeHref(r),
     })),
-    ...rows.resourceRows.map((r) => ({ id: r.id, type: "resource" as const, title: r.title, subtitle: r.kind.toUpperCase(), href: `/subjects/${r.subjectId}` })),
+    ...rows.resourceRows.map((r) => ({
+      id: r.id,
+      type: "resource" as const,
+      title: r.title,
+      subtitle: r.kind.toUpperCase(),
+      href: r.subjectId ? `/subjects/${r.subjectId}` : `/semesters/${r.semesterId}`,
+    })),
   ];
 }
 

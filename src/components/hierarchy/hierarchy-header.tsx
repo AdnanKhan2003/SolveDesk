@@ -19,7 +19,10 @@ export function HierarchyHeader({ level, id, badge, children }: HierarchyHeaderP
   if (level && id) {
     path.forEach((segment, index) => {
       const isLast = index === path.length - 1;
-      crumbs.push({ label: segment.label, href: isLast ? undefined : levelHref(segment.level, segment.id) });
+      crumbs.push({
+        label: segment.label,
+        href: isLast || segment.level === "unit" ? undefined : levelHref(segment.level, segment.id),
+      });
     });
   } else {
     crumbs[0] = { label: "Courses" };

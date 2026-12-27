@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { toast } from "sonner";
 import Link from "next/link";
 import { useTheme } from "next-themes";
@@ -34,9 +34,14 @@ import {
 import { useSession } from "@/lib/auth-client";
 import { useSignOutConfirm } from "@/components/auth/sign-out-dialog";
 import { usePageTitle } from "@/hooks/use-page-title";
+import {
+  useDefaultMobileTab,
+  useDefaultTimerMinutes,
+} from "@/hooks/use-workspace-preferences";
 import { cn } from "@/lib/utils";
 
 const TIMER_PRESETS = [15, 30, 45, 60, 90, 180] as const;
+const noopSubscribe = () => () => {};
 
 export default function SettingsPage() {
   usePageTitle("Settings");
@@ -44,40 +49,20 @@ export default function SettingsPage() {
   const queryClient = useQueryClient();
   const { data: session, isPending } = useSession();
 
-  const [mounted, setMounted] = useState(false);
-  const [defaultTimerMins, setDefaultTimerMins] = useState<number>(60);
-  const [defaultMobileTab, setDefaultMobileTab] = useState<"pdf" | "notes">(
-    "pdf"
+  const mounted = React.useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false
   );
+  const [defaultTimerMins, setDefaultTimerMins] = useDefaultTimerMinutes();
+  const [defaultMobileTab, setDefaultMobileTab] = useDefaultMobileTab();
   const [cacheCleared, setCacheCleared] = useState(false);
   const [prefsSaved, setPrefsSaved] = useState(false);
   const { requestSignOut: handleSignOut, isSigningOut, signOutDialog } =
     useSignOutConfirm();
 
-  useEffect(() => {
-    setMounted(true);
-    try {
-      const savedTimer = localStorage.getItem("solvedesk:defaultTimerMins");
-      if (savedTimer) {
-        const parsed = Number(savedTimer);
-        if (!Number.isNaN(parsed) && parsed > 0) setDefaultTimerMins(parsed);
-      }
-      const savedTab = localStorage.getItem("solvedesk:defaultMobileTab");
-      if (savedTab === "pdf" || savedTab === "notes") {
-        setDefaultMobileTab(savedTab);
-      }
-    } catch {
-      // Ignore storage access issues
-    }
-  }, []);
-
   const handleTimerChange = (mins: number) => {
     setDefaultTimerMins(mins);
-    try {
-      localStorage.setItem("solvedesk:defaultTimerMins", String(mins));
-    } catch {
-      // Ignore storage errors
-    }
     setPrefsSaved(true);
     toast.success(`Default exam timer set to ${mins} mins`);
     setTimeout(() => setPrefsSaved(false), 2000);
@@ -85,11 +70,6 @@ export default function SettingsPage() {
 
   const handleMobileTabChange = (tab: "pdf" | "notes") => {
     setDefaultMobileTab(tab);
-    try {
-      localStorage.setItem("solvedesk:defaultMobileTab", tab);
-    } catch {
-      // Ignore storage errors
-    }
     setPrefsSaved(true);
     toast.success(`Default mobile tab set to ${tab === "pdf" ? "PDF" : "Notes"}`);
     setTimeout(() => setPrefsSaved(false), 2000);

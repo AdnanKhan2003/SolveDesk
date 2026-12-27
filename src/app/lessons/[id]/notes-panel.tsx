@@ -83,7 +83,10 @@ function NotesEditor({
     initial
   );
   const { mutateAsync: uploadAsset, isPending: uploading, error: uploadError } = useUploadAsset();
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const setTextareaRef = useCallback((el: HTMLTextAreaElement | null) => {
+    textareaRef.current = el;
+  }, []);
   const hasCursor = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -154,7 +157,7 @@ function NotesEditor({
       <MarkdownMathEditor
         value={value}
         onChange={setValue}
-        textareaRef={textareaRef}
+        onTextareaRef={setTextareaRef}
         helperText="Markdown & LaTeX"
         exportTitle={exportTitle}
         placeholder={"Write notes with $inline$ and $$block$$ math.\nUse Snip on the PDF to add a diagram here."}

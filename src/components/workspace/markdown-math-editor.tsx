@@ -43,7 +43,7 @@ interface MarkdownMathEditorProps {
   exportTitle?: string;
   exportSubtitle?: string;
   className?: string;
-  textareaRef?: React.Ref<HTMLTextAreaElement>;
+  onTextareaRef?: (el: HTMLTextAreaElement | null) => void;
   // on the wrapper, so shortcuts like Ctrl+S work in every mode
   onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
   onFocus?: React.FocusEventHandler<HTMLTextAreaElement>;
@@ -214,7 +214,7 @@ export function MarkdownMathEditor({
   exportTitle = "SolveDesk Notes",
   exportSubtitle,
   className,
-  textareaRef: externalTextareaRef,
+  onTextareaRef,
   onKeyDown,
   onFocus,
   actions,
@@ -230,10 +230,9 @@ export function MarkdownMathEditor({
   const setTextarea = useCallback(
     (el: HTMLTextAreaElement | null) => {
       textareaRef.current = el;
-      if (typeof externalTextareaRef === "function") externalTextareaRef(el);
-      else if (externalTextareaRef) externalTextareaRef.current = el;
+      onTextareaRef?.(el);
     },
-    [externalTextareaRef]
+    [onTextareaRef]
   );
 
   const handleExport = async (format: "pdf" | "docx" | "md") => {

@@ -1,149 +1,61 @@
-import {
-  v2 as cloudinary,
-  UploadApiResponse,
-  UploadApiErrorResponse,
-} from "cloudinary";
+import { v2 as cloudinary } from "cloudinary";
 
-const cloudName =
-  process.env.CLOUDINARY_CLOUD_NAME ||
-  process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+type ResourceType = "raw" | "image";
 
-const apiKey =
-  process.env.CLOUDINARY_API_KEY ||
-  process.env.NEXT_PUBLIC_CLOUDINARY_API_KEY;
+let configured = false;
 
-const apiSecret = process.env.CLOUDINARY_API_SECRET;
-
-cloudinary.config({
-  cloud_name: cloudName,
-  api_key: apiKey,
-  api_secret: apiSecret,
-  secure: true,
-});
-
-export interface CloudinaryUploadResult {
-  secureUrl: string;
-  publicId: string;
-  bytes: number;
-  format: string;
+function client() {
+  if (!configured) {
+    const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+    const apiKey = process.env.CLOUDINARY_API_KEY;
+    const apiSecret = process.env.CLOUDINARY_API_SECRET;
+    if (!cloudName || !apiKey || !apiSecret) {
+      throw new Error("Cloudinary is not configured (cloud name, API key and secret are required)");
+    }
+    cloudinary.config({ cloud_name: cloudName, api_key: apiKey, api_secret: apiSecret, secure: true });
+    configured = true;
+  }
+  return cloudinary;
 }
 
-function uploadBufferToCloudinary(
-  buffer: Buffer,
-  options: {
-    resourceType: "auto" | "image";
-    folder: string;
-    publicId?: string;
-    format?: string;
-  }
-): Promise<CloudinaryUploadResult> {
-  if (!cloudName || !apiKey || !apiSecret) {
-    throw new Error(
-      "Cloudinary credentials missing. Ensure NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET are set in .env.local"
-    );
-  }
-
-  return new Promise((resolve, reject) => {
-    const uploadStream = cloudinary.uploader.upload_stream(
-      {
-        resource_type: options.resourceType,
-        folder: options.folder,
-        public_id: options.publicId,
-        format: options.format,
-        use_filename: true,
-        unique_filename: !options.publicId,
-      },
-      (
-        error: UploadApiErrorResponse | undefined,
-        result: UploadApiResponse | undefined
-      ) => {
-        if (error || !result) {
-          reject(
-            new Error(error?.message || "Failed to upload asset to Cloudinary")
-          );
-        } else {
-          resolve({
-            secureUrl: result.secure_url,
-            publicId: result.public_id,
-            bytes: result.bytes,
-            format: result.format,
-          });
-        }
-      }
-    );
-
-    uploadStream.end(buffer);
+// authenticated assets have no public URL, only signed downloads work
+export async function uploadPrivateFile(
+  bytes: Buffer,
+  publicId: string,
+  resourceType: ResourceType
+): Promise<void> {
+  const cld = client();
+  await new Promise<void>((resolve, reject) => {
+    cld.uploader
+      .upload_stream(
+        { resource_type: resourceType, type: "authenticated", public_id: publicId, overwrite: true, invalidate: true },
+        (error) => (error ? reject(error) : resolve())
+      )
+      .end(bytes);
   });
 }
 
-/**
- * Uploads a PDF Buffer to Cloudinary under `solvedesk/papers`.
- */
-export async function uploadPdfBufferToCloudinary(
-  buffer: Buffer,
-  options: {
-    folder?: string;
-    publicId?: string;
-    fileName?: string;
-  } = {}
-): Promise<CloudinaryUploadResult> {
-  return uploadBufferToCloudinary(buffer, {
-    resourceType: "auto",
-    folder: options.folder || "solvedesk/papers",
-    publicId: options.publicId,
+export async function fetchPrivateFile(
+  publicId: string,
+  resourceType: ResourceType,
+  format = ""
+): Promise<Response | null> {
+  const url = client().utils.private_download_url(publicId, format, {
+    resource_type: resourceType,
+    type: "authenticated",
+    expires_at: Math.floor(Date.now() / 1000) + 60,
   });
+  const res = await fetch(url, { cache: "no-store" });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Cloudinary download failed with status ${res.status}`);
+  return res;
 }
 
-/**
- * Uploads a cropped snip image Buffer to Cloudinary under an organized user/paper folder.
- */
-export async function uploadImageBufferToCloudinary(
-  buffer: Buffer,
-  options: {
-    folder: string;
-    publicId?: string;
-    format?: string;
-  }
-): Promise<CloudinaryUploadResult> {
-  return uploadBufferToCloudinary(buffer, {
-    resourceType: "image",
-    folder: options.folder,
-    publicId: options.publicId,
-    format: options.format || "webp",
-  });
+export async function deletePrivateFiles(publicIds: string[], resourceType: ResourceType): Promise<void> {
+  if (publicIds.length === 0) return;
+  await client().api.delete_resources(publicIds, { resource_type: resourceType, type: "authenticated" });
 }
 
-/**
- * Generates a cryptographic signature for direct browser-to-Cloudinary uploads
- * without exposing `CLOUDINARY_API_SECRET`.
- */
-export function generateCloudinaryUploadSignature(options: {
-  folder: string;
-  publicId: string;
-}) {
-  if (!cloudName || !apiKey || !apiSecret) {
-    throw new Error(
-      "Cloudinary credentials missing. Ensure NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET are set in .env.local"
-    );
-  }
-
-  const timestamp = Math.round(Date.now() / 1000);
-  const paramsToSign = {
-    folder: options.folder,
-    public_id: options.publicId,
-    timestamp,
-  };
-
-  const signature = cloudinary.utils.api_sign_request(paramsToSign, apiSecret);
-
-  return {
-    signature,
-    timestamp,
-    cloudName,
-    apiKey,
-    folder: options.folder,
-    publicId: options.publicId,
-  };
+export async function deletePrivateFilesByPrefix(prefix: string, resourceType: ResourceType): Promise<void> {
+  await client().api.delete_resources_by_prefix(prefix, { resource_type: resourceType, type: "authenticated" });
 }
-
-export { cloudinary };

@@ -208,10 +208,10 @@ export default function SettingsPage() {
           <CardHeader className="pb-3">
             <CardTitle className="text-sm font-bold flex items-center gap-2">
               <Sliders className="w-4 h-4 text-primary" />
-              <span>Study &amp; Paper Workspace</span>
+              <span>Study &amp; Lesson Workspace</span>
             </CardTitle>
             <CardDescription className="text-xs">
-              Configure defaults for timed PYQ practice and mobile layout.
+              Configure defaults for the lesson timer and mobile layout.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
@@ -223,7 +223,7 @@ export default function SettingsPage() {
                   Default Exam Practice Timer
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  Preferred countdown duration for timed paper sessions.
+                  Preferred countdown duration for the timer in a lesson.
                 </p>
               </div>
               <div className="flex items-center gap-1.5 flex-wrap">
@@ -252,13 +252,13 @@ export default function SettingsPage() {
                   Default Mobile Workspace Tab
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  Which pane opens first when viewing a paper on mobile screens.
+                  Which pane opens first when you open a lesson on a phone.
                 </p>
               </div>
               <div className="flex items-center gap-1 bg-muted/40 p-1 rounded-lg border border-border w-fit">
                 {(
                   [
-                    { id: "pdf", label: "Question Paper" },
+                    { id: "pdf", label: "PDF" },
                     { id: "notes", label: "Notes & Formulas" },
                   ] as const
                 ).map((tab) => (
@@ -286,7 +286,7 @@ export default function SettingsPage() {
                   Workspace Query Cache
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  Clear cached papers, courses, and notes to force a fresh sync from the database.
+                  Clear cached courses, lessons and notes to force a fresh sync from the database.
                 </p>
               </div>
               <Button
@@ -396,7 +396,7 @@ export default function SettingsPage() {
             {[
               { keys: "Ctrl + K", desc: "Open Global Quick Search" },
               { keys: "Ctrl + B", desc: "Toggle Sidebar" },
-              { keys: "Enter", desc: "Save inline question label" },
+              { keys: "Ctrl + S", desc: "Save lesson notes now" },
               { keys: "Esc", desc: "Close active modal or dialog" },
             ].map((s) => (
               <div

@@ -1,140 +1,119 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
-import type { PDFDocumentProxy } from "pdfjs-dist";
+import React, { useEffect, useRef, useState } from "react";
+import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { cn } from "@/lib/utils";
-import type { PdfAnnotationItem } from "./pdf-editor-types";
 
 interface PdfThumbnailsSidebarProps {
-  pdfDoc: PDFDocumentProxy;
-  totalPages: number;
+  doc: PDFDocumentProxy;
   currentPage: number;
-  pageRotations: Record<string, number>;
-  annotations: PdfAnnotationItem[];
+  annotatedPages: ReadonlySet<number>;
   onSelectPage: (page: number) => void;
 }
 
 function ThumbnailItem({
-  pdfDoc,
+  doc,
   pageNumber,
   isActive,
-  rotation,
   hasAnnotations,
+  root,
   onSelect,
 }: {
-  pdfDoc: PDFDocumentProxy;
+  doc: PDFDocumentProxy;
   pageNumber: number;
   isActive: boolean;
-  rotation: number;
   hasAnnotations: boolean;
+  root: HTMLElement | null;
   onSelect: () => void;
 }) {
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
+    if (isActive) buttonRef.current?.scrollIntoView({ block: "nearest" });
+  }, [isActive]);
+
+  // render a thumbnail once it first scrolls near view, so long PDFs don't render every page up front
+  useEffect(() => {
+    const el = buttonRef.current;
+    if (!el || visible) return;
+    const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && setVisible(true), {
+      root,
+      rootMargin: "400px 0px",
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [root, visible]);
+
+  useEffect(() => {
+    if (!visible) return;
     let cancelled = false;
-    let renderTask: { cancel: () => void; promise: Promise<void> } | null =
-      null;
-
-    async function drawThumb() {
-      if (!canvasRef.current) return;
+    let task: RenderTask | null = null;
+    (async () => {
       try {
-        const page = await pdfDoc.getPage(pageNumber);
-        if (cancelled || !canvasRef.current) return;
-
-        const targetRotation = (page.rotate + rotation) % 360;
-        const baseViewport = page.getViewport({
-          scale: 1,
-          rotation: targetRotation,
-        });
-        const scale = Math.min(0.26, 132 / baseViewport.width);
-        const viewport = page.getViewport({
-          scale,
-          rotation: targetRotation,
-        });
-
+        const page = await doc.getPage(pageNumber);
         const canvas = canvasRef.current;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return;
-
+        if (cancelled || !canvas) return;
+        const base = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: Math.min(0.3, 132 / base.width) });
         canvas.width = Math.max(1, Math.floor(viewport.width));
         canvas.height = Math.max(1, Math.floor(viewport.height));
-        renderTask = page.render({
-          canvasContext: ctx,
-          canvas,
-          viewport,
-        });
-        await renderTask.promise;
+        task = page.render({ canvas, viewport });
+        await task.promise;
       } catch {
-        // Ignore cancelled thumbnail render
+        // cancelled renders are expected while scrolling
       }
-    }
-
-    drawThumb();
+    })();
     return () => {
       cancelled = true;
-      if (renderTask) renderTask.cancel();
+      task?.cancel();
     };
-  }, [pdfDoc, pageNumber, rotation]);
+  }, [doc, pageNumber, visible]);
 
   return (
     <button
+      ref={buttonRef}
       type="button"
       onClick={onSelect}
+      aria-label={`Go to page ${pageNumber}`}
+      aria-current={isActive ? "page" : undefined}
       className={cn(
-        "w-full flex flex-col items-center gap-1.5 p-2 rounded-lg border transition-all cursor-pointer group",
-        isActive
-          ? "border-primary bg-primary/10 shadow-xs"
-          : "border-transparent hover:border-border hover:bg-muted/40"
+        "w-full flex flex-col items-center gap-1.5 p-2 rounded-lg border transition-colors cursor-pointer group",
+        isActive ? "border-primary bg-primary/10" : "border-transparent hover:border-border hover:bg-muted/40"
       )}
     >
-      <div className="relative rounded border border-border/80 bg-white overflow-hidden shadow-xs">
+      <div className="relative rounded border border-border/80 bg-white overflow-hidden min-h-16 min-w-12">
         <canvas ref={canvasRef} className="block max-w-full" />
         {hasAnnotations && (
-          <span
-            className="absolute top-1 right-1 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white"
-            title="Has annotations"
-          />
+          <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white" title="Has annotations" />
         )}
       </div>
       <span
         className={cn(
           "text-[10px] font-mono",
-          isActive
-            ? "text-primary font-bold"
-            : "text-muted-foreground group-hover:text-foreground"
+          isActive ? "text-primary font-bold" : "text-muted-foreground group-hover:text-foreground"
         )}
       >
-        Page {pageNumber}
+        {pageNumber}
       </span>
     </button>
   );
 }
 
-export function PdfThumbnailsSidebar({
-  pdfDoc,
-  totalPages,
-  currentPage,
-  pageRotations,
-  annotations,
-  onSelectPage,
-}: PdfThumbnailsSidebarProps) {
-  const annotatedPages = new Set(annotations.map((a) => a.pageNumber));
-
+export function PdfThumbnailsSidebar({ doc, currentPage, annotatedPages, onSelectPage }: PdfThumbnailsSidebarProps) {
+  const [root, setRoot] = useState<HTMLElement | null>(null);
   return (
-    <aside className="w-36 sm:w-44 border-r border-border bg-card/60 shrink-0 overflow-y-auto p-2 space-y-2 hidden sm:block">
-      <div className="px-1.5 py-1 text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
-        Pages ({totalPages})
-      </div>
-      {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
+    <aside ref={setRoot} className="w-32 border-r border-border bg-card/60 shrink-0 overflow-y-auto p-2 space-y-1">
+      {Array.from({ length: doc.numPages }, (_, i) => i + 1).map((pageNumber) => (
         <ThumbnailItem
-          key={pageNum}
-          pdfDoc={pdfDoc}
-          pageNumber={pageNum}
-          isActive={pageNum === currentPage}
-          rotation={pageRotations[String(pageNum)] || 0}
-          hasAnnotations={annotatedPages.has(pageNum)}
-          onSelect={() => onSelectPage(pageNum)}
+          key={pageNumber}
+          doc={doc}
+          pageNumber={pageNumber}
+          isActive={pageNumber === currentPage}
+          hasAnnotations={annotatedPages.has(pageNumber)}
+          root={root}
+          onSelect={() => onSelectPage(pageNumber)}
         />
       ))}
     </aside>

@@ -1,57 +1,20 @@
-export interface ExportTopicNote {
-  id: string;
-  unitName: string;
-  title: string;
-  contentMarkdown: string;
-}
+"use client";
 
-export interface ExportFormula {
-  id: string;
-  title: string;
-  latexFormula: string;
-  description?: string | null;
-}
+import type { Formula, LessonStatus, NodeLevel } from "@/lib/api-types";
 
-export interface ExportPaperSummary {
+// mirrors CompiledNode in src/services/overview.service.ts (GET /api/v1/compiled)
+export interface CompiledNode {
+  level: NodeLevel | "unit";
   id: string;
   title: string;
-  examYear: string;
-  totalQuestions: number;
-  solvedCount?: number;
+  status?: LessonStatus;
+  notes: string;
+  syllabus?: string;
+  formulas: Formula[];
+  children: CompiledNode[];
 }
 
-export interface SubjectExportPayload {
-  subjectName: string;
-  subjectCode?: string | null;
-  courseTitle?: string | null;
-  notesMarkdown: string;
-  lmrMarkdown: string;
-  topicNotes: ExportTopicNote[];
-  formulas: ExportFormula[];
-  papers?: ExportPaperSummary[];
-}
-
-export interface CourseExportPayload {
-  courseTitle: string;
-  category: string;
-  description?: string | null;
-  subjects: SubjectExportPayload[];
-}
-
-function slugify(input: string): string {
-  return (
-    input
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "") || "solvedesk-export"
-  );
-}
-
-export function downloadTextFile(
-  filename: string,
-  content: string,
-  mimeType: string
-) {
+export function downloadTextFile(filename: string, content: string, mimeType: string) {
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -63,166 +26,39 @@ export function downloadTextFile(
   URL.revokeObjectURL(url);
 }
 
-function buildSubjectMarkdownSection(
-  subject: SubjectExportPayload,
-  headingLevel: "#" | "##" = "#"
-): string {
-  const h1 = headingLevel;
-  const h2 = `${headingLevel}#`;
-  const h3 = `${headingLevel}##`;
+const STATUS_LABELS: Record<string, string> = {
+  not_started: "Not started",
+  in_progress: "In progress",
+  done: "Done",
+  revise: "Revise",
+};
 
-  const lines: string[] = [];
-  const codePart = subject.subjectCode ? ` (${subject.subjectCode})` : "";
-  lines.push(`${h1} ${subject.subjectName}${codePart}`);
-  if (subject.courseTitle && headingLevel === "#") {
-    lines.push(`> Course / Exam: **${subject.courseTitle}**`);
-  }
-  lines.push("");
+// one markdown document for a node and everything under it; headings go one level deeper per level, capped at ######
+export function compiledToMarkdown(node: CompiledNode, depth = 1): string {
+  const h = "#".repeat(Math.min(depth, 6));
+  const sub = "#".repeat(Math.min(depth + 1, 6));
+  const parts: string[] = [`${h} ${node.title}`];
 
-  if (subject.notesMarkdown.trim()) {
-    lines.push(`${h2} General Notes`);
-    lines.push("");
-    lines.push(subject.notesMarkdown.trim());
-    lines.push("");
-  }
-
-  if (subject.topicNotes.length > 0) {
-    lines.push(`${h2} Units & Topic Notes`);
-    lines.push("");
-    const unitMap = new Map<string, ExportTopicNote[]>();
-    for (const note of subject.topicNotes) {
-      const unit = note.unitName?.trim() || "General";
-      const list = unitMap.get(unit) || [];
-      list.push(note);
-      unitMap.set(unit, list);
-    }
-
-    for (const [unitName, notes] of unitMap.entries()) {
-      lines.push(`${h3} ${unitName}`);
-      lines.push("");
-      for (const topic of notes) {
-        lines.push(`${h3}# ${topic.title}`);
-        lines.push("");
-        lines.push(
-          topic.contentMarkdown.trim() || "_No notes recorded for this topic yet._"
-        );
-        lines.push("");
-      }
+  if (node.status) parts.push(`*Status: ${STATUS_LABELS[node.status] ?? node.status}*`);
+  if (node.syllabus?.trim()) parts.push(`${sub} Syllabus`, node.syllabus.trim());
+  if (node.notes.trim()) parts.push(node.notes.trim());
+  if (node.formulas.length > 0) {
+    parts.push(`${sub} Formulas`);
+    for (const f of node.formulas) {
+      parts.push(`**${f.title}**`, `$$\n${f.latex}\n$$`);
+      if (f.description.trim()) parts.push(f.description.trim());
     }
   }
+  for (const child of node.children) parts.push(compiledToMarkdown(child, depth + 1));
 
-  if (subject.lmrMarkdown.trim()) {
-    lines.push(`${h2} Last Minute Revision (LMR)`);
-    lines.push("");
-    lines.push(subject.lmrMarkdown.trim());
-    lines.push("");
-  }
-
-  if (subject.formulas.length > 0) {
-    lines.push(`${h2} Formulas (${subject.formulas.length})`);
-    lines.push("");
-    for (const f of subject.formulas) {
-      lines.push(`- **${f.title}**`);
-      lines.push("");
-      lines.push("  $$");
-      lines.push(`  ${f.latexFormula}`);
-      lines.push("  $$");
-      if (f.description?.trim()) {
-        lines.push(`  ${f.description.trim()}`);
-      }
-      lines.push("");
-    }
-  }
-
-  if (subject.papers && subject.papers.length > 0) {
-    lines.push(`${h2} Linked Question Papers (${subject.papers.length})`);
-    lines.push("");
-    for (const p of subject.papers) {
-      const solvedLabel =
-        p.totalQuestions > 0
-          ? `${p.solvedCount ?? 0}/${p.totalQuestions} solved`
-          : `${p.solvedCount ?? 0} solved`;
-      lines.push(`- **${p.title}** (${p.examYear}) — ${solvedLabel}`);
-    }
-    lines.push("");
-  }
-
-  return lines.join("\n");
+  return parts.join("\n\n");
 }
 
-export function exportSubjectBackup(
-  payload: SubjectExportPayload,
-  format: "md" | "json"
-) {
-  const baseName = `${slugify(payload.subjectName)}-backup`;
-  if (format === "json") {
-    const json = JSON.stringify(
-      {
-        exportedAt: new Date().toISOString(),
-        type: "subject",
-        ...payload,
-      },
-      null,
-      2
-    );
-    downloadTextFile(`${baseName}.json`, json, "application/json;charset=utf-8");
-    return `${baseName}.json`;
-  }
-
-  const md = [
-    buildSubjectMarkdownSection(payload, "#"),
-    `---`,
-    `_Exported from SolveDesk on ${new Date().toLocaleDateString()}_`,
-  ].join("\n");
-  downloadTextFile(`${baseName}.md`, md, "text/markdown;charset=utf-8");
-  return `${baseName}.md`;
-}
-
-export function exportCourseBackup(
-  payload: CourseExportPayload,
-  format: "md" | "json"
-) {
-  const baseName = `${slugify(payload.courseTitle)}-backup`;
-  if (format === "json") {
-    const json = JSON.stringify(
-      {
-        exportedAt: new Date().toISOString(),
-        type: "course",
-        ...payload,
-      },
-      null,
-      2
-    );
-    downloadTextFile(`${baseName}.json`, json, "application/json;charset=utf-8");
-    return `${baseName}.json`;
-  }
-
-  const lines: string[] = [
-    `# ${payload.courseTitle}`,
-    `> Category: **${payload.category.toUpperCase()}**`,
-  ];
-  if (payload.description?.trim()) {
-    lines.push(`> ${payload.description.trim()}`);
-  }
-  lines.push("");
-  lines.push("---");
-  lines.push("");
-
-  if (payload.subjects.length === 0) {
-    lines.push("_No subjects added yet._");
-  } else {
-    for (const subj of payload.subjects) {
-      lines.push(buildSubjectMarkdownSection(subj, "##"));
-      lines.push("---");
-      lines.push("");
-    }
-  }
-
-  lines.push(`_Exported from SolveDesk on ${new Date().toLocaleDateString()}_`);
-  downloadTextFile(
-    `${baseName}.md`,
-    lines.join("\n"),
-    "text/markdown;charset=utf-8"
+export function slugify(input: string): string {
+  return (
+    input
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "solvedesk-export"
   );
-  return `${baseName}.md`;
 }

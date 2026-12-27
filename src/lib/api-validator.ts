@@ -5,36 +5,27 @@ import {
   BAD_REQUEST,
   PAYLOAD_TOO_LARGE,
   UNSUPPORTED_MEDIA_TYPE,
-} from "@/constants/http-status";
+} from "@/constants/http";
 
-const DEFAULT_MAX_BODY_BYTES = 2 * 1024 * 1024; // 2 Megabytes
+const DEFAULT_MAX_BODY_BYTES = 2 * 1024 * 1024;
 
-/**
- * Lightweight input sanitizer to strip dangerous script tags and null bytes.
- */
-export function sanitizeInput<T>(value: T): T {
+// Postgres rejects NUL in text columns. XSS is handled at render time, not here.
+export function stripNullBytes<T>(value: T): T {
   if (typeof value === "string") {
-    return value
-      .replace(/\0/g, "") // remove null bytes
-      .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "") // strip script tags
-      .trim() as unknown as T;
+    return value.replace(/\0/g, "") as unknown as T;
   }
   if (Array.isArray(value)) {
-    return value.map((item) => sanitizeInput(item)) as unknown as T;
+    return value.map((item) => stripNullBytes(item)) as unknown as T;
   }
   if (typeof value === "object" && value !== null) {
-    const sanitizedObj: Record<string, unknown> = {};
-    for (const [key, val] of Object.entries(value)) {
-      sanitizedObj[key] = sanitizeInput(val);
-    }
-    return sanitizedObj as unknown as T;
+    // fromEntries, so a "__proto__" key can't replace the prototype
+    return Object.fromEntries(
+      Object.entries(value).map(([key, val]) => [key, stripNullBytes(val)])
+    ) as T;
   }
   return value;
 }
 
-/**
- * Transport Validation: Checks Content-Type header and payload byte size.
- */
 export function validateTransport(
   request: NextRequest,
   maxBytes: number = DEFAULT_MAX_BODY_BYTES
@@ -82,25 +73,51 @@ export function validateTransport(
   return null;
 }
 
-/**
- * Parses and strictly validates JSON body against a Zod schema.
- * Enforces Transport, Syntactic (JSON parse), Structural, and Sanitization layers.
- */
+// Content-Length can be missing or wrong, so the limit is enforced on the bytes actually read
+async function readBodyWithLimit(request: NextRequest, maxBytes: number): Promise<string | null> {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 export async function validateJsonBody<T>(
   request: NextRequest,
   schema: ZodSchema<T>,
   maxBytes: number = DEFAULT_MAX_BODY_BYTES
 ): Promise<{ success: true; data: T } | { success: false; errorResponse: Response }> {
-  // 1. Transport validation
   const transportError = validateTransport(request, maxBytes);
   if (transportError) {
     return { success: false, ...transportError };
   }
 
-  // 2. Syntactic JSON Parsing validation
   let rawBodyText: string;
   try {
-    rawBodyText = await request.text();
+    const text = await readBodyWithLimit(request, maxBytes);
+    if (text === null) {
+      return {
+        success: false,
+        errorResponse: apiError(
+          `Payload Too Large: maximum allowed size is ${Math.round(maxBytes / (1024 * 1024))}MB`,
+          {
+            status: PAYLOAD_TOO_LARGE,
+            errors: [{ field: "body", message: "Payload size limit exceeded" }],
+          }
+        ),
+      };
+    }
+    rawBodyText = text;
   } catch {
     return {
       success: false,
@@ -136,8 +153,7 @@ export async function validateJsonBody<T>(
     };
   }
 
-  // 3. Sanitization & 4. Schema Validation
-  const sanitized = sanitizeInput(parsedJson);
+  const sanitized = stripNullBytes(parsedJson);
   const result = schema.safeParse(sanitized);
 
   if (!result.success) {
@@ -153,9 +169,6 @@ export async function validateJsonBody<T>(
   return { success: true, data: result.data };
 }
 
-/**
- * Validates Search / Query parameters from request URL against a Zod schema.
- */
 export function validateQueryParams<T>(
   request: NextRequest,
   schema: ZodSchema<T>
@@ -167,7 +180,7 @@ export function validateQueryParams<T>(
     queryObj[key] = val;
   });
 
-  const sanitized = sanitizeInput(queryObj);
+  const sanitized = stripNullBytes(queryObj);
   const result = schema.safeParse(sanitized);
 
   if (!result.success) {
@@ -183,14 +196,11 @@ export function validateQueryParams<T>(
   return { success: true, data: result.data };
 }
 
-/**
- * Validates Dynamic Route Path parameters (e.g. { id: string }) against a Zod schema.
- */
 export function validatePathParams<T>(
   params: unknown,
   schema: ZodSchema<T>
 ): { success: true; data: T } | { success: false; errorResponse: Response } {
-  const sanitized = sanitizeInput(params);
+  const sanitized = stripNullBytes(params);
   const result = schema.safeParse(sanitized);
 
   if (!result.success) {

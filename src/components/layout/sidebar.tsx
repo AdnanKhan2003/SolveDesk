@@ -1,58 +1,45 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   GraduationCap,
-  FileText,
   User,
   Settings,
   LogOut,
   LogIn,
   Loader2,
   Search,
-  PanelLeft,
-} from "@/components/icons/animated-icons";
+} from "lucide-react";
 import { SolveDeskLogo } from "@/components/brand/logo";
 import { useSidebar, SidebarTrigger } from "@/components/ui/sidebar";
-import { useSession } from "@/lib/auth-client";
+import { useAppUser } from "@/hooks/use-app-user";
+import { SyncStatus } from "@/components/layout/sync-status";
 import { useSignOutConfirm } from "@/components/auth/sign-out-dialog";
 import { UserAvatar } from "@/components/common/user-avatar";
-import {
-  GlobalSearchModal,
-  openGlobalSearch,
-} from "@/components/common/global-search-modal";
+import { GlobalSearchModal, openGlobalSearch } from "@/components/common/global-search-modal";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 export function Sidebar() {
   const pathname = usePathname();
-  const router = useRouter();
-  const { open, setOpen, toggleSidebar } = useSidebar();
-  const { data: session } = useSession();
-  const { requestSignOut: handleSignOut, isSigningOut, signOutDialog } =
-    useSignOutConfirm();
+  const { open, initializeOpen, setOpen, toggleSidebar } = useSidebar();
+  const { user } = useAppUser();
+  const { requestSignOut: handleSignOut, isSigningOut, signOutDialog } = useSignOutConfirm();
 
-  // Auto-close drawer on route changes on mobile screens
   React.useEffect(() => {
+    initializeOpen();
     if (typeof window !== "undefined" && window.innerWidth < 768) {
       setOpen(false);
     }
-  }, [pathname, setOpen]);
+  }, [initializeOpen, pathname, setOpen]);
 
   const handleNavClick = () => {
     if (typeof window !== "undefined" && window.innerWidth < 768) {
@@ -60,22 +47,17 @@ export function Sidebar() {
     }
   };
 
-  if (
-    pathname === "/login" ||
-    pathname === "/signup" ||
-    pathname === "/forgot-password" ||
-    pathname === "/reset-password"
-  ) {
+  if (pathname === "/login" || pathname === "/signup") {
     return null;
   }
 
-  const isAuthenticated = !!session?.user;
-  const userAny = session?.user as Record<string, unknown> | undefined;
-  const userName = session?.user?.name || "Adnan";
-  const role = (userAny?.role as string) || "user";
+  const isAuthenticated = !!user;
+  const userName = user?.name || "Adnan";
+  const role = user?.role || "user";
   const isAdmin = role === "admin";
-  const targetExam = (userAny?.targetExam as string) || "GATE 2025 Aspirant";
+  const targetExam = user?.targetExam || "GATE 2025 Aspirant";
   const userSubtitle = targetExam;
+  const userEmail = user?.email || userName;
 
   const navItems = [
     {
@@ -84,14 +66,9 @@ export function Sidebar() {
       icon: LayoutDashboard,
     },
     {
-      label: "Courses & Exams",
+      label: "Courses",
       href: "/courses",
       icon: GraduationCap,
-    },
-    {
-      label: "Question Papers",
-      href: "/papers",
-      icon: FileText,
     },
     {
       label: "Profile",
@@ -107,7 +84,6 @@ export function Sidebar() {
 
   return (
     <>
-      {/* Mobile Backdrop Overlay */}
       {open && (
         <div
           className="fixed inset-0 bg-black/60 backdrop-blur-xs z-40 md:hidden animate-in fade-in duration-200"
@@ -118,19 +94,17 @@ export function Sidebar() {
 
       <aside
         className={cn(
-          "border-r border-border bg-card md:bg-card/60 flex flex-col justify-between shrink-0 select-none h-screen overflow-hidden transition-[width,transform] duration-200 ease-out z-50",
-          // Mobile Drawer vs Desktop Collapsible Sidebar
+          "border-r border-border bg-card md:bg-card/60 flex flex-col justify-between shrink-0 select-none h-screen transition-all duration-300 ease-in-out z-50",
           "fixed inset-y-0 left-0 shadow-2xl md:shadow-none md:static",
           open
             ? "translate-x-0 w-64 md:translate-x-0 md:w-64"
             : "-translate-x-full md:translate-x-0 md:w-[68px]"
         )}
       >
-        {/* Brand Header */}
-        <div className="min-w-0">
+        <div>
           <div
             className={cn(
-              "h-14 border-b border-border bg-card/70 flex items-center shrink-0 overflow-hidden whitespace-nowrap",
+              "h-14 border-b border-border bg-card/70 flex items-center shrink-0 transition-all duration-300",
               open ? "px-3.5 justify-between" : "px-0 justify-center"
             )}
           >
@@ -159,16 +133,11 @@ export function Sidebar() {
                       variant="ghost"
                       size="icon-xs"
                       onClick={toggleSidebar}
-                      className="group/logo text-primary hover:bg-primary/10 rounded-md h-8 w-8 cursor-pointer flex items-center justify-center"
-                      aria-label="Expand sidebar"
+                      className="text-primary hover:bg-primary/10 rounded-md h-8 w-8 cursor-pointer flex items-center justify-center"
                     />
                   }
                 >
-                  <SolveDeskLogo
-                    size={20}
-                    className="group-hover/logo:hidden"
-                  />
-                  <PanelLeft className="w-4 h-4 hidden group-hover/logo:block text-foreground" />
+                  <SolveDeskLogo size={20} />
                 </TooltipTrigger>
                 <TooltipContent side="right">
                   Expand Sidebar (Ctrl+B)
@@ -216,16 +185,12 @@ export function Sidebar() {
             )}
           </div>
 
-          {/* Navigation Links */}
           <nav className={cn("p-2 space-y-1.5", !open && "px-2")}>
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive =
                 pathname === item.href ||
-                (item.href === "/courses" &&
-                  (pathname.startsWith("/courses") ||
-                    pathname.startsWith("/subjects"))) ||
-                (item.href === "/papers" && pathname.startsWith("/papers"));
+                (item.href === "/courses" && ["/courses", "/years", "/semesters", "/subjects", "/lessons"].some((p) => pathname.startsWith(p)));
 
               if (!open) {
                 return (
@@ -259,7 +224,7 @@ export function Sidebar() {
                   href={item.href}
                   onClick={handleNavClick}
                   className={cn(
-                    "flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap overflow-hidden",
+                    "flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer",
                     isActive
                       ? "bg-primary text-primary-foreground shadow-sm"
                       : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
@@ -273,17 +238,18 @@ export function Sidebar() {
           </nav>
         </div>
 
-      {/* User / Bottom info with Better Auth */}
       <div
         className={cn(
-          "border-t border-border/80 bg-muted/20 overflow-hidden",
+          "border-t border-border/80 bg-muted/20 transition-all duration-300",
           open ? "p-3" : "p-2"
         )}
       >
         {open ? (
-          <div className="flex items-center justify-between gap-2 whitespace-nowrap min-w-0">
+          <div className="space-y-1.5">
+            <SyncStatus />
+            <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 overflow-hidden">
-              <UserAvatar name={userName} email={session?.user?.email || userName} size="sm" />
+              <UserAvatar name={userName} email={userEmail} size="sm" />
               <div className="truncate">
                 <div className="flex items-center gap-1.5 truncate">
                   <span className="text-xs font-semibold text-foreground truncate">
@@ -309,7 +275,7 @@ export function Sidebar() {
                   onClick={handleSignOut}
                   disabled={isSigningOut}
                   className="text-muted-foreground hover:text-destructive h-7 w-7 rounded-md cursor-pointer"
-                  title={isSigningOut ? "Signing out..." : "Sign Out"}
+                  title={(isSigningOut ? "Signing out..." : "Sign Out")}
                 >
                   {isSigningOut ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -326,78 +292,82 @@ export function Sidebar() {
                   <LogIn className="w-3.5 h-3.5" />
                 </Link>
               )}
+              <Link
+                href="/profile"
+                onClick={handleNavClick}
+                className="text-muted-foreground hover:text-foreground p-1.5 rounded-md hover:bg-muted transition-colors cursor-pointer"
+                title="Settings & Profile"
+              >
+                <Settings className="w-3.5 h-3.5" />
+              </Link>
+            </div>
             </div>
           </div>
         ) : (
-          <div className="flex flex-col items-center">
-            <DropdownMenu>
-              <DropdownMenuTrigger
+          <div className="flex flex-col items-center gap-2">
+            <SyncStatus compact />
+            <Tooltip>
+              <TooltipTrigger
                 render={
-                  <button
-                    type="button"
-                    title={`${userName} (${userSubtitle})`}
-                    aria-label="Account menu"
-                    className="rounded-full hover:scale-105 transition-transform cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  <Link
+                    href={isAuthenticated ? "/profile" : "/login"}
+                    onClick={handleNavClick}
+                    className="hover:scale-105 transition-transform cursor-pointer"
                   />
                 }
               >
-                <UserAvatar
-                  name={userName}
-                  email={session?.user?.email || userName}
-                  size="md"
-                />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent side="right" align="end" sideOffset={8} className="w-52">
-                <div className="px-2 py-1.5">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-semibold text-foreground truncate">
-                      {userName}
-                    </span>
-                    {isAdmin && (
-                      <span className="px-1 py-0.5 bg-amber-500/20 text-amber-600 dark:text-amber-400 font-mono text-[9px] rounded font-bold uppercase shrink-0">
-                        ADMIN
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-muted-foreground truncate">
-                    {userSubtitle}
-                  </p>
-                </div>
-                <DropdownMenuSeparator />
-                {isAuthenticated ? (
-                  <DropdownMenuItem
-                    variant="destructive"
-                    disabled={isSigningOut}
-                    onClick={handleSignOut}
-                    className="cursor-pointer text-xs"
-                  >
-                    {isSigningOut ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <LogOut className="w-3.5 h-3.5" />
-                    )}
-                    <span>{isSigningOut ? "Signing out..." : "Sign Out"}</span>
-                  </DropdownMenuItem>
-                ) : (
-                  <DropdownMenuItem
-                    onClick={() => {
-                      handleNavClick();
-                      router.push("/login");
-                    }}
-                    className="cursor-pointer text-xs"
-                  >
-                    <LogIn className="w-3.5 h-3.5" />
-                    <span>Sign In</span>
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+                <UserAvatar name={userName} email={userSubtitle} size="md" />
+              </TooltipTrigger>
+              <TooltipContent side="right" className="text-xs">
+                {userName} ({userSubtitle})
+              </TooltipContent>
+            </Tooltip>
+            {isAuthenticated && (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      onClick={handleSignOut}
+                      disabled={isSigningOut}
+                      className="text-muted-foreground hover:text-destructive p-1.5 rounded-md hover:bg-muted transition-colors cursor-pointer"
+                    />
+                  }
+                >
+                  {isSigningOut ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <LogOut className="w-3.5 h-3.5" />
+                  )}
+                </TooltipTrigger>
+                <TooltipContent side="right" className="text-xs">
+                  {(isSigningOut ? "Signing out..." : "Sign Out")}
+                </TooltipContent>
+              </Tooltip>
+            )}
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Link
+                    href="/profile"
+                    onClick={handleNavClick}
+                    className="text-muted-foreground hover:text-foreground p-1.5 rounded-md hover:bg-muted transition-colors cursor-pointer"
+                  />
+                }
+              >
+                <Settings className="w-3.5 h-3.5" />
+              </TooltipTrigger>
+              <TooltipContent side="right" className="text-xs">
+                Settings & Profile
+              </TooltipContent>
+            </Tooltip>
           </div>
         )}
       </div>
     </aside>
-    <GlobalSearchModal />
     {signOutDialog}
+    <GlobalSearchModal />
   </>
   );
 }

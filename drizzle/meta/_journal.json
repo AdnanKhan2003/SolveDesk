@@ -15,6 +15,62 @@
       "when": 1795944442818,
       "tag": "0001_demonic_stephen_strange",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796030578589,
+      "tag": "0002_perfect_ironclad",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796193653960,
+      "tag": "0003_drop_papers_model",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796193695699,
+      "tag": "0004_course_hierarchy",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797230420834,
+      "tag": "0005_old_magneto",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798282137304,
+      "tag": "0006_units_and_resource_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798282900843,
+      "tag": "0007_resource_file_version",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798370411426,
+      "tag": "0008_red_james_howlett",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798374318764,
+      "tag": "0009_slug_backfill_runtime",
+      "breakpoints": true
     }
   ]
 }

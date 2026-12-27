@@ -2,15 +2,44 @@
 
 import * as React from "react";
 import { PanelLeft } from "lucide-react";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 const SIDEBAR_STORAGE_KEY = "solvedesk_sidebar_state";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
 
+// in-memory value wins once set, so a blocked or full storage can't freeze the toggle
+let memoryOpen: boolean | null = null;
+const openListeners = new Set<() => void>();
+
+function readOpen(fallback: boolean): boolean {
+  if (memoryOpen !== null) return memoryOpen;
+  try {
+    const saved = localStorage.getItem(SIDEBAR_STORAGE_KEY);
+    if (saved !== null) return saved === "true";
+  } catch {}
+  return fallback;
+}
+
+function writeOpen(value: boolean) {
+  memoryOpen = value;
+  try {
+    localStorage.setItem(SIDEBAR_STORAGE_KEY, String(value));
+  } catch {}
+  openListeners.forEach((listener) => listener());
+}
+
+function subscribeOpen(listener: () => void) {
+  openListeners.add(listener);
+  return () => {
+    openListeners.delete(listener);
+  };
+}
+
 type SidebarContextProps = {
   state: "expanded" | "collapsed";
   open: boolean;
+  initializeOpen: () => void;
   setOpen: (open: boolean | ((value: boolean) => boolean)) => void;
   toggleSidebar: () => void;
 };
@@ -36,42 +65,32 @@ export function SidebarProvider({
   children,
   className,
 }: SidebarProviderProps) {
-  const [open, setOpenState] = React.useState<boolean>(defaultOpen);
-  const [mounted, setMounted] = React.useState(false);
-
-  // Restore state from localStorage after mount
-  React.useEffect(() => {
-    setMounted(true);
-    try {
-      const saved = localStorage.getItem(SIDEBAR_STORAGE_KEY);
-      if (saved !== null) {
-        setOpenState(saved === "true");
-      }
-    } catch {
-      // Ignore localStorage read errors
-    }
-  }, []);
+  const open = React.useSyncExternalStore(
+    subscribeOpen,
+    () => memoryOpen ?? defaultOpen,
+    () => defaultOpen
+  );
 
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {
-      setOpenState((prev) => {
-        const next = typeof value === "function" ? value(prev) : value;
-        try {
-          localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
-        } catch {
-          // Ignore localStorage write errors
-        }
-        return next;
-      });
+      writeOpen(typeof value === "function" ? value(readOpen(defaultOpen)) : value);
     },
-    []
+    [defaultOpen]
   );
+
+  const initializeOpen = React.useCallback(() => {
+    if (memoryOpen !== null) return;
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem(SIDEBAR_STORAGE_KEY);
+    } catch {}
+    if (saved !== null) writeOpen(saved === "true");
+  }, []);
 
   const toggleSidebar = React.useCallback(() => {
     setOpen((prev) => !prev);
   }, [setOpen]);
 
-  // Keyboard shortcut: Ctrl+B or Cmd+B
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (
@@ -96,6 +115,7 @@ export function SidebarProvider({
       value={{
         state,
         open,
+        initializeOpen,
         setOpen,
         toggleSidebar,
       }}

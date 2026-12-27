@@ -1,6 +1,5 @@
-import React from "react";
-import { CoursesSkeleton } from "@/components/common/skeletons";
+import { HierarchySkeleton } from "@/components/common/skeletons";
 
-export default function CoursesLoading() {
-  return <CoursesSkeleton />;
+export default function Loading() {
+  return <HierarchySkeleton />;
 }

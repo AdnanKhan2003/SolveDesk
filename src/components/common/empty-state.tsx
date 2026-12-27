@@ -1,5 +1,5 @@
 import React, { isValidElement } from "react";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 interface EmptyStateProps {
   icon: React.ReactNode | React.ComponentType<{ className?: string }>;

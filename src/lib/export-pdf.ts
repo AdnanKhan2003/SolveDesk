@@ -4,10 +4,7 @@ import { jsPDF } from "jspdf";
 import html2canvas from "html2canvas-pro";
 import katex from "katex";
 import { Marked, type Tokens } from "marked";
-import type {
-  CourseExportPayload,
-  SubjectExportPayload,
-} from "./export-backup";
+
 
 function slugify(input: string): string {
   return (
@@ -32,7 +29,9 @@ function sanitizeImageUrl(url: string): string {
     trimmed.startsWith("https://") ||
     trimmed.startsWith("http://") ||
     trimmed.startsWith("data:image/") ||
-    trimmed.startsWith("blob:")
+    trimmed.startsWith("blob:") ||
+    // same-origin uploads such as /api/v1/assets/<id>
+    (trimmed.startsWith("/") && !trimmed.startsWith("//"))
   ) {
     return trimmed;
   }
@@ -109,8 +108,14 @@ function createPdfMarkdownRenderer(): Marked {
           text || "Attachment"
         )}" crossorigin="anonymous" /></div>`;
       },
-      link({ href, text }) {
-        return `<span class="sd-pdf-link">${text || escapeHtml(href || "")}</span>`;
+      // raw HTML in notes is shown as text: the export renders into the live page, so markup there would run
+      html({ text }) {
+        return escapeHtml(text);
+      },
+      // link text is parsed (not the raw token text) so embedded markup still goes through html() above
+      link({ href, tokens }) {
+        const label = this.parser.parseInline(tokens);
+        return `<span class="sd-pdf-link">${label || escapeHtml(href || "")}</span>`;
       },
     },
   });
@@ -125,86 +130,6 @@ function renderMarkdownToSafeHtml(markdown: string): string {
   return pdfMarkdown.parse(markdown) as string;
 }
 
-function renderSubjectHtmlSection(subject: SubjectExportPayload): string {
-  const parts: string[] = [];
-  const codePart = subject.subjectCode
-    ? ` <span class="sd-pdf-badge">${escapeHtml(subject.subjectCode)}</span>`
-    : "";
-
-  parts.push(
-    `<section class="sd-pdf-section"><h1>${escapeHtml(
-      subject.subjectName
-    )}${codePart}</h1>`
-  );
-
-  if (subject.notesMarkdown.trim()) {
-    parts.push(`<h2>General Notes</h2>`);
-    parts.push(renderMarkdownToSafeHtml(subject.notesMarkdown));
-  }
-
-  if (subject.topicNotes.length > 0) {
-    parts.push(`<h2>Units &amp; Topic Notes</h2>`);
-    for (const topic of subject.topicNotes) {
-      parts.push(
-        `<h3>${escapeHtml(topic.unitName || "General")} — ${escapeHtml(
-          topic.title
-        )}</h3>`
-      );
-      if (topic.contentMarkdown.trim()) {
-        parts.push(renderMarkdownToSafeHtml(topic.contentMarkdown));
-      } else {
-        parts.push(`<p class="sd-pdf-muted">No notes recorded yet.</p>`);
-      }
-    }
-  }
-
-  if (subject.lmrMarkdown.trim()) {
-    parts.push(`<h2>Last Minute Revision (LMR)</h2>`);
-    parts.push(renderMarkdownToSafeHtml(subject.lmrMarkdown));
-  }
-
-  if (subject.formulas.length > 0) {
-    parts.push(`<h2>Formulas (${subject.formulas.length})</h2>`);
-    for (const f of subject.formulas) {
-      const rendered = katex.renderToString(f.latexFormula, {
-        displayMode: true,
-        throwOnError: false,
-      });
-      parts.push(
-        `<div class="sd-pdf-formula-card"><div class="sd-pdf-formula-title">${escapeHtml(
-          f.title
-        )}</div><div class="sd-pdf-math-block">${rendered}</div>${
-          f.description?.trim()
-            ? `<div class="sd-pdf-muted">${escapeHtml(
-                f.description.trim()
-              )}</div>`
-            : ""
-        }</div>`
-      );
-    }
-  }
-
-  if (subject.papers && subject.papers.length > 0) {
-    parts.push(
-      `<h2>Linked Question Papers (${subject.papers.length})</h2><ul>`
-    );
-    for (const p of subject.papers) {
-      const solvedLabel =
-        p.totalQuestions > 0
-          ? `${p.solvedCount ?? 0}/${p.totalQuestions} solved`
-          : `${p.solvedCount ?? 0} solved`;
-      parts.push(
-        `<li><strong>${escapeHtml(p.title)}</strong> (${escapeHtml(
-          p.examYear
-        )}) — ${solvedLabel}</li>`
-      );
-    }
-    parts.push(`</ul>`);
-  }
-
-  parts.push(`</section>`);
-  return parts.join("");
-}
 
 /**
  * Renders HTML inside an off-screen white-paper A4 container, waits for KaTeX fonts & images,
@@ -257,6 +182,8 @@ async function renderHtmlToPdfDownload(options: {
       .sd-pdf-root h1 { font-size: 18px; font-weight: 700; color: #0f172a; margin: 18px 0 8px; }
       .sd-pdf-root h2 { font-size: 15px; font-weight: 700; color: #1e293b; margin: 16px 0 6px; border-bottom: 1px solid #f1f5f9; padding-bottom: 3px; }
       .sd-pdf-root h3 { font-size: 13.5px; font-weight: 700; color: #334155; margin: 12px 0 4px; }
+      .sd-pdf-root h4 { font-size: 12.5px; font-weight: 700; color: #334155; margin: 10px 0 4px; }
+      .sd-pdf-root h5, .sd-pdf-root h6 { font-size: 12px; font-weight: 600; color: #475569; margin: 10px 0 4px; }
       .sd-pdf-root p { margin: 0 0 9px; }
       .sd-pdf-root ul { margin: 0 0 10px; padding-left: 22px; list-style-type: disc; }
       .sd-pdf-root ol { margin: 0 0 10px; padding-left: 22px; list-style-type: decimal; }
@@ -473,87 +400,5 @@ export async function exportMarkdownToPdf(options: {
     subtitle: options.subtitle,
     bodyHtml: html || `<p class="sd-pdf-muted">Empty document.</p>`,
     filename: `${slugify(options.filename || options.title)}.pdf`,
-  });
-}
-
-export async function exportSubjectToPdf(
-  payload: SubjectExportPayload
-): Promise<string> {
-  const html = renderSubjectHtmlSection(payload);
-  return renderHtmlToPdfDownload({
-    title: payload.subjectName,
-    subtitle: payload.courseTitle
-      ? `${payload.courseTitle}${
-          payload.subjectCode ? ` · ${payload.subjectCode}` : ""
-        }`
-      : payload.subjectCode || undefined,
-    bodyHtml: html,
-    filename: `${slugify(payload.subjectName)}-notes.pdf`,
-  });
-}
-
-export async function exportCourseToPdf(
-  payload: CourseExportPayload
-): Promise<string> {
-  const html = payload.subjects
-    .map((subj) => renderSubjectHtmlSection(subj))
-    .join('<hr style="margin: 24px 0; border-top: 2px solid #e2e8f0;" />');
-
-  return renderHtmlToPdfDownload({
-    title: payload.courseTitle,
-    subtitle: `${payload.category.toUpperCase()}${
-      payload.description ? ` · ${payload.description}` : ""
-    }`,
-    bodyHtml: html || `<p class="sd-pdf-muted">No subjects added yet.</p>`,
-    filename: `${slugify(payload.courseTitle)}-backup.pdf`,
-  });
-}
-
-export async function exportPaperRevisionToPdf(options: {
-  paperTitle: string;
-  examYear?: string;
-  notes: Array<{ label: string; lmrMarkdown: string }>;
-  formulas: Array<{
-    title: string;
-    latexFormula: string;
-    description?: string | null;
-  }>;
-}): Promise<string> {
-  const parts: string[] = [];
-
-  if (options.notes.length > 0) {
-    parts.push(`<h2>High-Yield LMR Takeaways (${options.notes.length})</h2>`);
-    for (const n of options.notes) {
-      parts.push(`<h3>${escapeHtml(n.label)}</h3>`);
-      parts.push(renderMarkdownToSafeHtml(n.lmrMarkdown));
-    }
-  }
-
-  if (options.formulas.length > 0) {
-    parts.push(`<h2>Pinned Exam Formulas (${options.formulas.length})</h2>`);
-    for (const f of options.formulas) {
-      const rendered = katex.renderToString(f.latexFormula, {
-        displayMode: true,
-        throwOnError: false,
-      });
-      parts.push(
-        `<div class="sd-pdf-formula-card"><div class="sd-pdf-formula-title">${escapeHtml(
-          f.title
-        )}</div><div class="sd-pdf-math-block">${rendered}</div>${
-          f.description?.trim()
-            ? `<div class="sd-pdf-muted">${escapeHtml(
-                f.description.trim()
-              )}</div>`
-            : ""
-        }</div>`
-      );
-    }
-  }
-
-  return renderHtmlToPdfDownload({
-    title: `${options.paperTitle} — Revision Sheet`,
-    subtitle: options.examYear,
-    bodyHtml: parts.join("") || `<p class="sd-pdf-muted">No revision content yet.</p>`,
-    filename: `${slugify(options.paperTitle)}-revision.pdf`,
   });
 }

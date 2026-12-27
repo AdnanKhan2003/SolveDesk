@@ -1,18 +1,10 @@
 import { userRepository, UserRow } from "@/repositories/user.repository";
+import type { UserProfileRecord } from "@/lib/api-types";
 
 export interface UpdateUserProfileInput {
   name: string;
   targetExam?: string;
   targetScore?: string;
-}
-
-export interface UserProfileRecord {
-  id: string;
-  name: string;
-  email: string;
-  role: string;
-  targetExam?: string | null;
-  targetScore?: string | null;
 }
 
 function mapUserRow(u: UserRow): UserProfileRecord {
@@ -26,9 +18,6 @@ function mapUserRow(u: UserRow): UserProfileRecord {
   };
 }
 
-/**
- * Business service for user profile management
- */
 export async function updateUserProfileService(
   userId: string,
   input: UpdateUserProfileInput
@@ -46,9 +35,6 @@ export async function updateUserProfileService(
   return mapUserRow(updated);
 }
 
-/**
- * Retrieves user profile by ID
- */
 export async function getUserProfileService(
   userId: string
 ): Promise<UserProfileRecord | null> {

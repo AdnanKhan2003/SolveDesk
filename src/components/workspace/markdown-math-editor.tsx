@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   Bold,
@@ -43,6 +43,12 @@ interface MarkdownMathEditorProps {
   exportTitle?: string;
   exportSubtitle?: string;
   className?: string;
+  textareaRef?: React.Ref<HTMLTextAreaElement>;
+  // on the wrapper, so shortcuts like Ctrl+S work in every mode
+  onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
+  onFocus?: React.FocusEventHandler<HTMLTextAreaElement>;
+  actions?: React.ReactNode;
+  previewClassName?: string;
 }
 
 type FormatAction = {
@@ -208,6 +214,11 @@ export function MarkdownMathEditor({
   exportTitle = "SolveDesk Notes",
   exportSubtitle,
   className,
+  textareaRef: externalTextareaRef,
+  onKeyDown,
+  onFocus,
+  actions,
+  previewClassName,
 }: MarkdownMathEditorProps) {
   const [mode, setMode] = useState<EditorMode>(() =>
     getInitialMode(defaultMode)
@@ -215,7 +226,15 @@ export function MarkdownMathEditor({
   const [exportingFormat, setExportingFormat] = useState<
     "pdf" | "docx" | null
   >(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const setTextarea = useCallback(
+    (el: HTMLTextAreaElement | null) => {
+      textareaRef.current = el;
+      if (typeof externalTextareaRef === "function") externalTextareaRef(el);
+      else if (externalTextareaRef) externalTextareaRef.current = el;
+    },
+    [externalTextareaRef]
+  );
 
   const handleExport = async (format: "pdf" | "docx" | "md") => {
     if (!value.trim()) {
@@ -285,7 +304,7 @@ export function MarkdownMathEditor({
   };
 
   return (
-    <div className={cn("flex-1 overflow-hidden flex flex-col h-full", className)}>
+    <div className={cn("flex-1 overflow-hidden flex flex-col h-full", className)} onKeyDown={onKeyDown}>
       {/* Editor Controls Bar */}
       <div className="h-8 px-3 border-b border-border bg-card/60 flex items-center justify-between gap-2 shrink-0 select-none">
         <span className="text-[10px] text-muted-foreground font-mono truncate">
@@ -293,6 +312,7 @@ export function MarkdownMathEditor({
         </span>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          {actions}
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
@@ -425,9 +445,10 @@ export function MarkdownMathEditor({
                 )}
               >
                 <textarea
-                  ref={textareaRef}
+                  ref={setTextarea}
                   value={value}
                   onChange={(e) => onChange(e.target.value)}
+                  onFocus={onFocus}
                   placeholder={placeholder}
                   className="flex-1 p-3 sm:p-4 bg-transparent text-foreground font-mono text-xs leading-relaxed outline-none resize-none overflow-auto"
                 />
@@ -444,7 +465,7 @@ export function MarkdownMathEditor({
                 )}
               >
                 {value ? (
-                  <MathPreview content={value} />
+                  <MathPreview content={value} className={previewClassName} />
                 ) : (
                   <p className="text-muted-foreground text-xs italic">
                     Type markdown or math on the left to see live LaTeX preview.

@@ -18,3 +18,9 @@ export const {
   resetPassword,
   updateUser,
 } = authClient;
+
+// same-origin paths only, so ?callbackUrl= can't send users to another site
+export function safeCallbackUrl(value: string | null, fallback = "/courses"): string {
+  if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return fallback;
+  return value;
+}

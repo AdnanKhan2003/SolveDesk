@@ -1,6 +1,5 @@
-import React from "react";
 import { SettingsSkeleton } from "@/components/common/skeletons";
 
-export default function SettingsLoading() {
+export default function Loading() {
   return <SettingsSkeleton />;
 }

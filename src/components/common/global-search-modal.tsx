@@ -9,6 +9,7 @@ import {
   FileText,
   Sigma,
   StickyNote,
+
   Loader2,
   ArrowRight,
 } from "@/components/icons/animated-icons";
@@ -18,13 +19,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Folder, Layers } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { apiClient, ApiResponseEnvelope } from "@/lib/axios";
 import { cn } from "@/lib/utils";
 
 interface GlobalSearchItem {
   id: string;
-  type: "course" | "subject" | "topic" | "formula" | "paper";
+  type: "course" | "subject" | "unit" | "lesson" | "note" | "formula" | "resource";
   title: string;
   subtitle: string;
   href: string;
@@ -36,9 +38,11 @@ const TYPE_META: Record<
 > = {
   course: { label: "Course", icon: GraduationCap },
   subject: { label: "Subject", icon: BookOpen },
-  topic: { label: "Topic", icon: StickyNote },
+  unit: { label: "Unit", icon: Folder },
+  lesson: { label: "Lesson", icon: Layers },
+  note: { label: "Note", icon: StickyNote },
   formula: { label: "Formula", icon: Sigma },
-  paper: { label: "Paper", icon: FileText },
+  resource: { label: "PDF", icon: FileText },
 };
 
 export function openGlobalSearch() {
@@ -77,12 +81,10 @@ export function GlobalSearchModal() {
   useEffect(() => {
     if (!open) return;
     const trimmed = query.trim();
-    if (!trimmed) {
-      setResults([]);
-      setLoading(false);
-      return;
-    }
+    // the API needs 2+ characters
+    if (trimmed.length < 2) return;
 
+    let stale = false;
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
@@ -90,26 +92,39 @@ export function GlobalSearchModal() {
           unknown,
           ApiResponseEnvelope<GlobalSearchItem[]>
         >(`/search?q=${encodeURIComponent(trimmed)}`);
+        if (stale) return;
         setResults(res.data || []);
         setSelectedIndex(0);
       } catch (err) {
+        if (stale) return;
         console.error("[GlobalSearch] Error:", err);
         setResults([]);
       } finally {
-        setLoading(false);
+        if (!stale) setLoading(false);
       }
     }, 220);
 
-    return () => clearTimeout(timer);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
   }, [query, open]);
+
+  const changeQuery = useCallback((value: string) => {
+    setQuery(value);
+    if (value.trim().length < 2) {
+      setResults([]);
+      setLoading(false);
+    }
+  }, []);
 
   const navigateToItem = useCallback(
     (item: GlobalSearchItem) => {
       setOpen(false);
-      setQuery("");
+      changeQuery("");
       router.push(item.href);
     },
-    [router]
+    [router, changeQuery]
   );
 
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -141,9 +156,9 @@ export function GlobalSearchModal() {
             type="text"
             autoFocus
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => changeQuery(e.target.value)}
             onKeyDown={handleInputKeyDown}
-            placeholder="Search courses, subjects, topic notes, formulas, or papers..."
+            placeholder="Search courses, subjects, units, lessons, notes, formulas, or PDFs..."
             className="flex-1 bg-transparent text-xs sm:text-sm text-foreground placeholder:text-muted-foreground/60 outline-none"
           />
           {loading ? (
@@ -157,14 +172,14 @@ export function GlobalSearchModal() {
 
         {/* Results */}
         <div className="max-h-80 overflow-y-auto p-2 space-y-1">
-          {!query.trim() ? (
+          {query.trim().length < 2 ? (
             <div className="py-10 text-center text-xs text-muted-foreground space-y-1">
               <p className="font-medium text-foreground">
                 Quick Search Everything
               </p>
               <p className="text-[11px]">
-                Type to search across Courses, Subjects, Topic Notes, Formulas,
-                and Question Papers.
+                Type to search across courses, subjects, units, lessons, notes,
+                formulas and PDFs.
               </p>
             </div>
           ) : loading && results.length === 0 ? (

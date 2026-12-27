@@ -9,6 +9,7 @@ import {
   UNPROCESSABLE_CONTENT,
 } from "@/constants/http";
 import { apiError, formatZodErrors } from "@/lib/api-response";
+import { HttpError } from "@/lib/errors";
 import logger from "@/lib/logger";
 
 type RouteContext<T = Record<string, string | string[]>> = {
@@ -29,24 +30,20 @@ type PgError = Error & {
 
 const UNIQUE_VIOLATION = "23505";
 const FOREIGN_KEY_VIOLATION = "23503";
-// Postgres 18 reports a blocked ON DELETE RESTRICT under its own code rather than 23503.
 const RESTRICT_VIOLATION = "23001";
 const CHECK_VIOLATION = "23514";
 
 const UNIQUE_VIOLATION_MESSAGES: Record<string, string> = {
   user_email_unique: "An account with this email address already exists.",
   session_token_unique: "Active session token conflict. Please sign in again.",
-  papers_title_user_id_uq: "You already have a question paper with this title.",
+  programs_user_course_exam_uq: "You already have this course and exam.",
+  years_program_number_uq: "This course already has that year.",
+  semesters_year_number_uq: "This year already has that semester.",
+  subjects_semester_name_uq: "This semester already has a subject with that name.",
+  units_subject_title_uq: "This subject already has a unit with that title.",
 };
 
-const FOREIGN_KEY_MESSAGES: Record<string, string> = {
-  papers_user_id_user_id_fk: "User account associated with this paper could not be found.",
-  questions_paper_id_papers_id_fk: "The target question paper does not exist or has been removed.",
-  notes_question_id_questions_id_fk: "The target question does not exist or has been removed.",
-  notes_paper_id_papers_id_fk: "The associated question paper could not be found.",
-  formulas_paper_id_papers_id_fk: "The associated question paper could not be found.",
-  formulas_question_id_questions_id_fk: "The target question does not exist or has been removed.",
-};
+const FOREIGN_KEY_MESSAGES: Record<string, string> = {};
 
 function foreignKeyMessage(pgError: PgError, constraint: string): string {
   const known = FOREIGN_KEY_MESSAGES[constraint];
@@ -61,11 +58,7 @@ function foreignKeyMessage(pgError: PgError, constraint: string): string {
     : "This record is still in use elsewhere and cannot be removed.";
 }
 
-/**
- * Drizzle wraps every failed query in a DrizzleQueryError whose own message is the
- * SQL, with the driver's error as its cause, so the Postgres code sits one or more
- * causes down rather than on the error itself.
- */
+// Drizzle wraps the driver error, so the Postgres code sits on .cause.
 function pgErrorOf(error: unknown): PgError | null {
   let current: unknown = error;
   for (
@@ -111,11 +104,6 @@ function loggableError(error: unknown): Record<string, unknown> {
   };
 }
 
-/**
- * Higher-order function that wraps a Next.js App Router route handler in centralized
- * error handling. Catches Zod validation errors, Better Auth errors, PostgreSQL/Drizzle
- * constraint violations, and general runtime exceptions.
- */
 export function withErrorHandling<T = Record<string, string | string[]>>(
   handler: RouteHandler<T>
 ) {
@@ -126,7 +114,10 @@ export function withErrorHandling<T = Record<string, string | string[]>>(
     try {
       return await handler(req, context);
     } catch (error) {
-      // 1. Zod schema validation errors
+      if (error instanceof HttpError) {
+        return apiError(error.message, { status: error.status });
+      }
+
       if (error instanceof ZodError) {
         return apiError("Validation failed", {
           status: BAD_REQUEST,
@@ -134,7 +125,6 @@ export function withErrorHandling<T = Record<string, string | string[]>>(
         });
       }
 
-      // 2. Better Auth API errors
       if (isBetterAuthError(error)) {
         const authStatus =
           "statusCode" in error && typeof error.statusCode === "number"
@@ -147,7 +137,6 @@ export function withErrorHandling<T = Record<string, string | string[]>>(
         });
       }
 
-      // 3. PostgreSQL / Drizzle constraint violations
       const pgError = pgErrorOf(error);
       const code = pgError?.code ?? null;
       const constraint = pgError?.constraint_name ?? "";
@@ -184,7 +173,6 @@ export function withErrorHandling<T = Record<string, string | string[]>>(
         );
       }
 
-      // 4. Uncaught general exceptions
       logger.error(
         {
           err: loggableError(error),

@@ -1,43 +1,40 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { toast } from "sonner";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import React, { useState } from "react";
 import {
   Target,
-  Database,
   Save,
   CheckCircle2,
   LogOut,
-  LogIn,
   Loader2,
   ShieldCheck,
   Shield,
   Sparkles,
   Trophy,
   BookOpen,
-  BadgeCheck,
-  CalendarDays,
-  GraduationCap,
-  FileText,
-} from "@/components/icons/animated-icons";
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { useSession } from "@/lib/auth-client";
+import { useProfileQuery, useUpdateProfileMutation } from "@/hooks/use-profile";
 import { useSignOutConfirm } from "@/components/auth/sign-out-dialog";
+import type { UserProfileRecord } from "@/lib/api-types";
 import { PageHeader } from "@/components/common/page-header";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { ProfileSkeleton } from "@/components/common/skeletons";
-import { usePapersQuery } from "@/hooks/use-papers-query";
-import { useCoursesQuery } from "@/hooks/use-courses-query";
-import { usePageTitle } from "@/hooks/use-page-title";
-import {
-  TargetExamsInput,
-  parseTargetExams,
-} from "@/components/common/target-exams-input";
+
+const POPULAR_EXAMS = [
+  "GATE CSE 2025",
+  "GATE Mechanical",
+  "GATE ECE",
+  "JEE Advanced",
+  "NEET UG",
+  "UPSC CSAT",
+  "CAT 2025",
+  "GRE / GMAT",
+  "SSC CGL",
+];
 
 const POPULAR_SCORES = [
   "85+ Marks / Top 100 AIR",
@@ -48,258 +45,107 @@ const POPULAR_SCORES = [
 ];
 
 export default function ProfilePage() {
-  usePageTitle("Profile");
-  const router = useRouter();
-  const { data: session, isPending } = useSession();
-  const { data: papers = [] } = usePapersQuery();
-  const { data: courses = [] } = useCoursesQuery();
-  
-  const [name, setName] = useState("Adnan");
-  const [email, setEmail] = useState("adnan@solvedesk.app");
-  const [examTarget, setExamTarget] = useState("GATE CSE 2025");
-  const [targetScore, setTargetScore] = useState("Top 100 Rank / 85+ Marks");
-  const [role, setRole] = useState("user");
-  
-  const [isSaving, setIsSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const { requestSignOut: handleSignOut, isSigningOut, signOutDialog } =
-    useSignOutConfirm();
+  const { data: profile, isLoading, isError, error } = useProfileQuery();
 
-  useEffect(() => {
-    if (session?.user) {
-      if (session.user.name) setName(session.user.name);
-      if (session.user.email) setEmail(session.user.email);
-      const userAny = session.user as Record<string, unknown>;
-      if (userAny.targetExam && typeof userAny.targetExam === "string") {
-        setExamTarget(userAny.targetExam);
-      }
-      if (userAny.targetScore && typeof userAny.targetScore === "string") {
-        setTargetScore(userAny.targetScore);
-      }
-      if (userAny.role && typeof userAny.role === "string") {
-        setRole(userAny.role);
-      }
-    }
-  }, [session]);
-
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSaving(true);
-    setSaveError(null);
-    setSaved(false);
-
-    try {
-      const res = await fetch("/api/v1/user/profile", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: name.trim(),
-          targetExam: examTarget.trim(),
-          targetScore: targetScore.trim(),
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.message || "Failed to save profile");
-      }
-
-      setSaved(true);
-      toast.success("Profile & exam goals saved");
-      router.refresh();
-      setTimeout(() => setSaved(false), 3000);
-    } catch (err) {
-      console.error("[ProfilePage] Save error:", err);
-      const message = err instanceof Error ? err.message : "An error occurred";
-      setSaveError(message);
-      toast.error(message);
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  if (isPending) {
+  if (isLoading) {
     return <ProfileSkeleton />;
   }
+  if (isError || !profile) {
+    return (
+      <div className="p-6 text-xs text-destructive">
+        {(error as { message?: string } | null)?.message || "Could not load your profile."}
+      </div>
+    );
+  }
+  return <ProfileContent profile={profile} />;
+}
+
+function ProfileContent({ profile }: { profile: UserProfileRecord }) {
+  const { email, role } = profile;
+  const [name, setName] = useState(profile.name);
+  const [examTarget, setExamTarget] = useState(profile.targetExam ?? "");
+  const [targetScore, setTargetScore] = useState(profile.targetScore ?? "");
+  const [saved, setSaved] = useState(false);
+
+  const updateProfile = useUpdateProfileMutation();
+  const { requestSignOut: handleSignOut, isSigningOut, signOutDialog } = useSignOutConfirm();
+  const isSaving = updateProfile.isPending;
+  const saveError = updateProfile.isError
+    ? (updateProfile.error as { message?: string } | null)?.message || "Failed to save profile"
+    : null;
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaved(false);
+    updateProfile.mutate(
+      { name: name.trim(), targetExam: examTarget.trim(), targetScore: targetScore.trim() },
+      {
+        onSuccess: () => {
+          setSaved(true);
+          setTimeout(() => setSaved(false), 3000);
+        },
+      }
+    );
+  };
 
   const isAdmin = role === "admin";
 
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
-      {/* Reusable Page Header with Breadcrumbs */}
       <PageHeader
-        title={[{ label: "Profile" }]}
+        title={[
+          { label: "Dashboard", href: "/dashboard" },
+          { label: "Profile & Settings" },
+        ]}
         badge="Account"
-      />
+      >
+        <Button
+          variant="outline"
+          size="xs"
+          onClick={handleSignOut}
+          disabled={isSigningOut}
+          className="gap-1 text-xs text-destructive hover:text-destructive cursor-pointer h-7 px-2 sm:px-2.5"
+        >
+          {isSigningOut ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <LogOut className="w-3.5 h-3.5" />
+          )}
+          <span className="hidden xs:inline">{isSigningOut ? "Signing out..." : "Sign Out"}</span>
+        </Button>
+      </PageHeader>
+      {signOutDialog}
 
-      {/* Main Content Area */}
-      <div className="flex-1 overflow-auto px-3 sm:px-4 py-4 sm:py-6 max-w-4xl w-full space-y-4 sm:space-y-6">
+      <div className="flex-1 overflow-auto p-3.5 sm:p-6 max-w-4xl w-full mx-auto space-y-4 sm:space-y-6">
         <form onSubmit={handleSave} className="space-y-4 sm:space-y-6">
-          {/* X / Twitter-style Profile Header Card */}
-          <Card className="bg-card shadow-sm border-border overflow-hidden p-0">
-            {/* Cover Banner */}
-            <div className="relative h-28 sm:h-36 w-full bg-gradient-to-r from-primary/25 via-primary/10 to-amber-500/20 border-b border-border/60">
-              <div
-                className="absolute inset-0 opacity-20"
-                style={{
-                  backgroundImage:
-                    "radial-gradient(circle at 1px 1px, currentColor 1px, transparent 0)",
-                  backgroundSize: "20px 20px",
-                }}
-              />
-            </div>
-
-            {/* Avatar + Action Row + Identity */}
-            <div className="px-4 sm:px-6 pb-5">
-              <div className="flex items-end justify-between -mt-10 sm:-mt-12 mb-3 gap-3">
-                <div className="relative z-10 rounded-full ring-4 ring-card bg-background shadow-md shrink-0 overflow-hidden">
-                  <UserAvatar
-                    name={name}
-                    email={email}
-                    size="lg"
-                    className="w-20 h-20 sm:w-24 sm:h-24 text-xl sm:text-2xl bg-secondary text-foreground border-0"
-                  />
+          <Card className="bg-card shadow-sm border-border">
+            <CardHeader className="flex flex-col xs:flex-row xs:items-center justify-between pb-3 gap-2">
+              <CardTitle className="text-sm font-bold flex items-center gap-3">
+                <UserAvatar name={name} email={email} size="md" />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm font-bold text-foreground truncate">{name}</span>
+                    {isAdmin ? (
+                      <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 text-[10px] gap-1 font-semibold">
+                        <ShieldCheck className="w-3 h-3" />
+                        Admin Watcher
+                      </Badge>
+                    ) : (
+                      <Badge variant="secondary" className="text-[10px] font-medium">
+                        Student Aspirant
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground font-normal truncate">
+                    {email}
+                  </div>
                 </div>
-
-                <div className="flex items-center gap-2 pb-1">
-                  <a href="#account-details">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      className="rounded-full px-3.5 h-8 text-xs font-bold border-border hover:bg-muted cursor-pointer"
-                    >
-                      Edit profile
-                    </Button>
-                  </a>
-                  {session?.user ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      onClick={handleSignOut}
-                      disabled={isSigningOut}
-                      className="rounded-full px-3 h-8 text-xs font-semibold text-destructive hover:text-destructive border-border cursor-pointer gap-1"
-                    >
-                      {isSigningOut ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <LogOut className="w-3.5 h-3.5" />
-                      )}
-                      <span className="hidden xs:inline">
-                        {isSigningOut ? "Signing out..." : "Sign Out"}
-                      </span>
-                    </Button>
-                  ) : (
-                    <Link href="/login">
-                      <Button
-                        type="button"
-                        size="xs"
-                        variant="outline"
-                        className="rounded-full px-3 h-8 text-xs font-semibold cursor-pointer gap-1"
-                      >
-                        <LogIn className="w-3.5 h-3.5" />
-                        <span>Sign In</span>
-                      </Button>
-                    </Link>
-                  )}
-                </div>
-              </div>
-
-              {/* Name + Verified Badge + Handle */}
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <h1 className="text-lg sm:text-xl font-extrabold text-foreground tracking-tight">
-                    {name}
-                  </h1>
-                  {isAdmin ? (
-                    <span
-                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[10px] font-bold"
-                      title="Admin Watcher"
-                    >
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                      Admin
-                    </span>
-                  ) : (
-                    <BadgeCheck
-                      className="w-4 h-4 text-sky-500 shrink-0"
-                      aria-label="Verified Student"
-                    />
-                  )}
-                </div>
-                <p className="text-xs text-muted-foreground font-mono">
-                  @{email.split("@")[0]} · {email}
-                </p>
-              </div>
-
-              {/* Bio / Target Summary */}
-              <p className="text-xs sm:text-sm text-foreground/90 mt-2.5 leading-relaxed">
-                Preparing for{" "}
-                <span className="font-semibold text-primary">{examTarget}</span>{" "}
-                with goal{" "}
-                <span className="font-semibold text-foreground">
-                  {targetScore}
-                </span>
-                .
-              </p>
-
-              {/* Metadata Pills */}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-3 text-xs text-muted-foreground">
-                {parseTargetExams(examTarget).map((exam) => (
-                  <span
-                    key={exam}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-foreground border border-emerald-500/20 text-[11px] font-medium"
-                  >
-                    <Target className="w-3 h-3 text-emerald-500 shrink-0" />
-                    {exam}
-                  </span>
-                ))}
-                <span className="inline-flex items-center gap-1">
-                  <Trophy className="w-3.5 h-3.5 text-amber-500" />
-                  {targetScore}
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <CalendarDays className="w-3.5 h-3.5 text-muted-foreground" />
-                  SolveDesk Aspirant
-                </span>
-              </div>
-
-              {/* X-style Following / Stats Row */}
-              <div className="flex items-center gap-5 mt-3.5 pt-3 border-t border-border/60 text-xs">
-                <Link
-                  href="/courses"
-                  className="hover:underline inline-flex items-center gap-1"
-                >
-                  <GraduationCap className="w-3.5 h-3.5 text-primary" />
-                  <strong className="text-foreground font-bold">
-                    {courses.length}
-                  </strong>
-                  <span className="text-muted-foreground">Courses &amp; Exams</span>
-                </Link>
-                <Link
-                  href="/papers"
-                  className="hover:underline inline-flex items-center gap-1"
-                >
-                  <FileText className="w-3.5 h-3.5 text-primary" />
-                  <strong className="text-foreground font-bold">
-                    {papers.length}
-                  </strong>
-                  <span className="text-muted-foreground">Exam Papers</span>
-                </Link>
-              </div>
-            </div>
-          </Card>
-
-          {/* Account Details Card */}
-          <Card id="account-details" className="bg-card shadow-sm border-border">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-bold">Account Details</CardTitle>
-              <CardDescription className="text-xs">
-                Update your display name shown across your SolveDesk workspace.
-              </CardDescription>
+              </CardTitle>
+              <Badge variant="outline" className="text-[10px] font-mono self-start xs:self-center shrink-0">
+                Authenticated
+              </Badge>
             </CardHeader>
-            <CardContent className="space-y-4 pt-1">
+            <CardContent className="space-y-4 pt-2">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs font-medium text-foreground block mb-1">
@@ -331,7 +177,6 @@ export default function ProfilePage() {
             </CardContent>
           </Card>
 
-          {/* Exam Goals Card (Target Exam & Target Score) */}
           <Card className="bg-card shadow-sm border-border">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-bold flex items-center gap-2">
@@ -343,25 +188,47 @@ export default function ProfilePage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
-              {/* Primary Target Exams */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-medium text-foreground flex items-center gap-1.5">
                     <BookOpen className="w-3.5 h-3.5 text-primary" />
-                    Target Exams &amp; Courses
+                    Target Exam Name
                   </label>
                   <span className="text-[11px] text-muted-foreground">
-                    Add one or more exams / courses
+                    Free-text: Type any exam or pick below
                   </span>
                 </div>
-                <TargetExamsInput
+                <Input
                   value={examTarget}
-                  onChange={setExamTarget}
-                  placeholder="Add exam or course (e.g. GATE CSE 2026, MCA) & press Enter"
+                  onChange={(e) => setExamTarget(e.target.value)}
+                  placeholder="e.g. GATE CSE 2025, UPSC CSAT, BITS HD..."
+                  className="text-xs h-9 font-medium"
                 />
+
+                <div className="pt-1">
+                  <div className="text-[10px] font-semibold text-muted-foreground mb-1.5 flex items-center gap-1">
+                    <Sparkles className="w-3 h-3 text-amber-500" />
+                    Popular suggestions (click to auto-fill):
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {POPULAR_EXAMS.map((exam) => (
+                      <button
+                        key={exam}
+                        type="button"
+                        onClick={() => setExamTarget(exam)}
+                        className={`text-[11px] px-2.5 py-1 rounded-md border transition-all cursor-pointer ${
+                          examTarget === exam
+                            ? "bg-primary text-primary-foreground border-primary font-medium shadow-xs"
+                            : "bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground border-border/70"
+                        }`}
+                      >
+                        {exam}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
 
-              {/* Target Score / Goal */}
               <div className="space-y-2 pt-2 border-t border-border/50">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-medium text-foreground flex items-center gap-1.5">
@@ -379,7 +246,6 @@ export default function ProfilePage() {
                   className="text-xs h-9"
                 />
 
-                {/* Popular Target Scores */}
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {POPULAR_SCORES.map((score) => (
                     <button
@@ -400,7 +266,62 @@ export default function ProfilePage() {
             </CardContent>
           </Card>
 
-          {/* Save Action Bar */}
+          <Card className="bg-card shadow-sm border-border">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-bold flex items-center gap-2">
+                <Shield className="w-4 h-4 text-primary" />
+                <span>Access Level & Privacy Model</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg bg-muted/40 border border-border/60">
+                <div>
+                  <div className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                    {isAdmin ? (
+                      <>
+                        <ShieldCheck className="w-4 h-4 text-amber-500" />
+                        <span>Administrator / Universal Watcher</span>
+                      </>
+                    ) : (
+                      <>
+                        <Shield className="w-4 h-4 text-emerald-500" />
+                        <span>Student Workspace (Strict Isolation)</span>
+                      </>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                    {isAdmin
+                      ? "Universal Access: As an administrator, you can view papers across all registered students in Watcher Mode and audit test activity."
+                      : "Multi-Tenant Isolation: You read and mutate only your own paper attempts, questions, doubts, and revision notes. Your data is private."}
+                  </div>
+                </div>
+                <Badge
+                  variant={isAdmin ? "default" : "secondary"}
+                  className={`text-[10px] uppercase font-mono self-start sm:self-center shrink-0 ${
+                    isAdmin ? "bg-amber-500 hover:bg-amber-600 text-white" : ""
+                  }`}
+                >
+                  Role: {role}
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
+                <div className="p-2.5 rounded-md bg-muted/20 border border-border/50 text-[11px]">
+                  <span className="font-semibold text-foreground block">Tenant Guard</span>
+                  <span className="text-muted-foreground text-[10px]">Strict SQL row-level scoping by userId</span>
+                </div>
+                <div className="p-2.5 rounded-md bg-muted/20 border border-border/50 text-[11px]">
+                  <span className="font-semibold text-foreground block">Session Store</span>
+                  <span className="text-muted-foreground text-[10px]">Better Auth cryptographic tokens</span>
+                </div>
+                <div className="p-2.5 rounded-md bg-muted/20 border border-border/50 text-[11px]">
+                  <span className="font-semibold text-foreground block">Database Engine</span>
+                  <span className="text-muted-foreground text-[10px]">Supabase PostgreSQL + Drizzle</span>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
           <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-3 pt-2">
             {saveError && (
               <span className="text-xs text-destructive font-medium">
@@ -429,8 +350,6 @@ export default function ProfilePage() {
           </div>
         </form>
       </div>
-
-      {signOutDialog}
     </div>
   );
 }

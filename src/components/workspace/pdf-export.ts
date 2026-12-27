@@ -1,226 +1,130 @@
-"use client";
+import { BlendMode, LineCapStyle, PDFDocument, StandardFonts, degrees, rgb, type PDFFont } from "pdf-lib";
+import { BASE_PAGE_WIDTH, type NormalizedPoint, type PdfAnnotationDocument } from "./pdf-editor-types";
 
-import { PDFDocument, rgb, StandardFonts, degrees, LineCapStyle } from "pdf-lib";
-import type { PdfAnnotationDocument } from "./pdf-editor-types";
-
-function hexToRgbTuple(hex: string): { r: number; g: number; b: number } {
-  const clean = hex.replace("#", "").trim();
-  const full =
-    clean.length === 3
-      ? clean
-          .split("")
-          .map((c) => c + c)
-          .join("")
-      : clean;
-  const num = parseInt(full, 16);
-  if (Number.isNaN(num)) {
-    return { r: 0, g: 0, b: 0 };
-  }
-  return {
-    r: ((num >> 16) & 255) / 255,
-    g: ((num >> 8) & 255) / 255,
-    b: (num & 255) / 255,
-  };
+function hexToRgb(color: string) {
+  const rgbaMatch = color.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+  if (rgbaMatch) return rgb(+rgbaMatch[1] / 255, +rgbaMatch[2] / 255, +rgbaMatch[3] / 255);
+  let hex = color.replace("#", "");
+  if (hex.length === 3 || hex.length === 4) hex = [...hex].map((c) => c + c).join("");
+  const num = parseInt(hex.slice(0, 6), 16);
+  if (Number.isNaN(num)) return rgb(0, 0, 0);
+  return rgb(((num >> 16) & 255) / 255, ((num >> 8) & 255) / 255, (num & 255) / 255);
 }
 
-/**
- * Maps a normalized (0..1) coordinate from the 0°-user-rotation display space
- * into pdf-lib's MediaBox space, accounting for any inherent PDF page rotation.
- */
-function toPdfMediaBoxPoint(
-  nx: number,
-  ny: number,
-  mediaWidth: number,
-  mediaHeight: number,
-  inherentAngle: number
-): { x: number; y: number } {
-  const normAngle = ((inherentAngle % 360) + 360) % 360;
-  // Convert top-left normalized (nx, ny) back into unrotated MediaBox
+// annotation coords are normalized to the page as displayed (pdf.js applies the page's own /Rotate),
+// pdf-lib draws in the unrotated MediaBox, so undo that rotation here
+function toMediaBox(nx: number, ny: number, width: number, height: number, angle: number) {
   let rx = nx;
   let ry = ny;
-  if (normAngle === 90) {
-    rx = ny;
-    ry = 1 - nx;
-  } else if (normAngle === 180) {
-    rx = 1 - nx;
-    ry = 1 - ny;
-  } else if (normAngle === 270) {
-    rx = 1 - ny;
-    ry = nx;
-  }
-  return {
-    x: rx * mediaWidth,
-    y: (1 - ry) * mediaHeight,
-  };
+  if (angle === 90) [rx, ry] = [ny, 1 - nx];
+  else if (angle === 180) [rx, ry] = [1 - nx, 1 - ny];
+  else if (angle === 270) [rx, ry] = [1 - ny, nx];
+  return { x: rx * width, y: (1 - ry) * height };
 }
 
-/**
- * Flattens all vector pen strokes, highlights, text annotations, and page rotations
- * directly into a valid PDF binary using `pdf-lib`.
- */
-export async function exportAnnotatedPdfBytes(
-  sourceBuffer: ArrayBuffer,
-  annotations: PdfAnnotationDocument
-): Promise<Uint8Array> {
-  const pdfDoc = await PDFDocument.load(sourceBuffer, {
-    ignoreEncryption: true,
-  });
-  const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
-  const pages = pdfDoc.getPages();
+// Helvetica only covers WinAnsi, so swap characters it cannot encode instead of failing the whole export
+function encodable(font: PDFFont, line: string) {
+  return [...line]
+    .map((ch) => {
+      try {
+        font.encodeText(ch);
+        return ch;
+      } catch {
+        return "?";
+      }
+    })
+    .join("");
+}
+
+export async function exportAnnotatedPdfBytes(source: ArrayBuffer, annotations: PdfAnnotationDocument): Promise<Uint8Array> {
+  const pdf = await PDFDocument.load(source, { ignoreEncryption: true });
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const pages = pdf.getPages();
 
   for (let i = 0; i < pages.length; i++) {
-    const pageNumber = i + 1;
+    const items = annotations.items.filter((item) => item.pageNumber === i + 1);
+    if (items.length === 0) continue;
     const page = pages[i];
     const { width, height } = page.getSize();
-    const inherentAngle = page.getRotation().angle || 0;
-    const extraRotation = annotations.pageRotations[String(pageNumber)] || 0;
-    const pageItems = annotations.items.filter(
-      (item) => item.pageNumber === pageNumber
-    );
+    const angle = (((page.getRotation().angle || 0) % 360) + 360) % 360;
+    const displayWidth = angle === 90 || angle === 270 ? height : width;
+    const unit = displayWidth / BASE_PAGE_WIDTH;
+    const map = (p: NormalizedPoint) => toMediaBox(p.x, p.y, width, height, angle);
 
-    const scaleBase = Math.max(width, 612) / 612;
+    // one path per stroke so translucent highlights don't darken where segments overlap
+    const strokePath = (points: NormalizedPoint[]) =>
+      points
+        .map(map)
+        .map((p, idx) => `${idx === 0 ? "M" : "L"} ${p.x.toFixed(2)} ${(-p.y).toFixed(2)}`)
+        .join(" ") + (points.length === 1 ? " l 0.01 0" : "");
 
-    for (const item of pageItems) {
+    for (const item of items) {
+      const color = hexToRgb(item.color);
       if (item.type === "highlight") {
-        const c = hexToRgbTuple(item.color);
-        const color = rgb(c.r, c.g, c.b);
-
-        if (item.mode === "text" && item.rects && item.rects.length > 0) {
-          for (const rect of item.rects) {
-            const p1 = toPdfMediaBoxPoint(
-              rect.x,
-              rect.y,
-              width,
-              height,
-              inherentAngle
-            );
-            const p2 = toPdfMediaBoxPoint(
-              rect.x + rect.width,
-              rect.y + rect.height,
-              width,
-              height,
-              inherentAngle
-            );
-            const minX = Math.min(p1.x, p2.x);
-            const minY = Math.min(p1.y, p2.y);
-            const rectW = Math.abs(p2.x - p1.x);
-            const rectH = Math.abs(p2.y - p1.y);
-            if (rectW > 0 && rectH > 0) {
-              page.drawRectangle({
-                x: minX,
-                y: minY,
-                width: rectW,
-                height: rectH,
-                color,
-                opacity: 0.36,
-              });
-            }
-          }
-        } else if (item.points && item.points.length > 0) {
-          const pts = item.points.map((pt) =>
-            toPdfMediaBoxPoint(pt.x, pt.y, width, height, inherentAngle)
-          );
-          const strokeWidth = Math.max(2, item.thickness * scaleBase);
-          if (pts.length === 1) {
-            page.drawCircle({
-              x: pts[0].x,
-              y: pts[0].y,
-              size: strokeWidth / 2,
+        if (item.mode === "text" && item.rects) {
+          for (const r of item.rects) {
+            const a = map({ x: r.x, y: r.y });
+            const b = map({ x: r.x + r.width, y: r.y + r.height });
+            page.drawRectangle({
+              x: Math.min(a.x, b.x),
+              y: Math.min(a.y, b.y),
+              width: Math.abs(b.x - a.x),
+              height: Math.abs(b.y - a.y),
               color,
-              opacity: 0.36,
+              opacity: 0.4,
+              blendMode: BlendMode.Multiply,
             });
-          } else {
-            for (let j = 1; j < pts.length; j++) {
-              page.drawLine({
-                start: pts[j - 1],
-                end: pts[j],
-                thickness: strokeWidth,
-                color,
-                opacity: 0.36,
-                lineCap: LineCapStyle.Round,
-              });
-            }
           }
-        }
-      } else if (item.type === "pen" && item.points.length > 0) {
-        const c = hexToRgbTuple(item.color);
-        const color = rgb(c.r, c.g, c.b);
-        const pts = item.points.map((pt) =>
-          toPdfMediaBoxPoint(pt.x, pt.y, width, height, inherentAngle)
-        );
-        const strokeWidth = Math.max(0.75, item.thickness * scaleBase);
-        if (pts.length === 1) {
-          page.drawCircle({
-            x: pts[0].x,
-            y: pts[0].y,
-            size: strokeWidth / 2,
-            color,
+        } else if (item.points?.length) {
+          page.drawSvgPath(strokePath(item.points), {
+            x: 0,
+            y: 0,
+            borderColor: color,
+            borderWidth: Math.max(2, item.thickness * unit),
+            borderOpacity: 0.4,
+            borderLineCap: LineCapStyle.Round,
+            blendMode: BlendMode.Multiply,
           });
-        } else {
-          for (let j = 1; j < pts.length; j++) {
-            page.drawLine({
-              start: pts[j - 1],
-              end: pts[j],
-              thickness: strokeWidth,
-              color,
-              lineCap: LineCapStyle.Round,
-            });
-          }
         }
+      } else if (item.type === "pen" && item.points.length) {
+        page.drawSvgPath(strokePath(item.points), {
+          x: 0,
+          y: 0,
+          borderColor: color,
+          borderWidth: Math.max(0.75, item.thickness * unit),
+          borderLineCap: LineCapStyle.Round,
+        });
       } else if (item.type === "text" && item.text.trim()) {
-        const c = hexToRgbTuple(item.color);
-        const color = rgb(c.r, c.g, c.b);
-        const fontSize = Math.max(8, item.fontSize * scaleBase);
-        const origin = toPdfMediaBoxPoint(
-          item.x,
-          item.y,
-          width,
-          height,
-          inherentAngle
-        );
-        const lines = item.text.split("\n");
-        const lineHeight = fontSize * 1.25;
-        const normAngle = ((inherentAngle % 360) + 360) % 360;
-        const textRotate =
-          normAngle === 90
-            ? degrees(90)
-            : normAngle === 180
-            ? degrees(180)
-            : normAngle === 270
-            ? degrees(270)
-            : undefined;
-
-        lines.forEach((line, idx) => {
-          page.drawText(line, {
-            x: origin.x,
-            y: origin.y - fontSize - idx * lineHeight,
-            size: fontSize,
-            font: helvetica,
+        const size = Math.max(6, item.fontSize * unit);
+        const origin = map({ x: item.x, y: item.y });
+        // text runs along the displayed page, i.e. rotated with the page's own /Rotate
+        const rad = (angle * Math.PI) / 180;
+        item.text.split("\n").forEach((line, idx) => {
+          const down = size + idx * size * 1.25;
+          page.drawText(encodable(font, line), {
+            x: origin.x + down * Math.sin(rad),
+            y: origin.y - down * Math.cos(rad),
+            size,
+            font,
             color,
-            rotate: textRotate,
+            rotate: angle ? degrees(angle) : undefined,
           });
         });
       }
     }
-
-    if (extraRotation !== 0) {
-      page.setRotation(degrees((inherentAngle + extraRotation) % 360));
-    }
   }
 
-  return pdfDoc.save();
+  return pdf.save();
 }
 
-export function triggerPdfBlobDownload(bytes: Uint8Array, filename: string) {
-  const safeBytes = new Uint8Array(bytes.byteLength);
-  safeBytes.set(bytes);
-  const blob = new Blob([safeBytes.buffer], { type: "application/pdf" });
+export function downloadPdfBytes(bytes: Uint8Array, filename: string) {
+  const blob = new Blob([new Uint8Array(bytes)], { type: "application/pdf" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = filename.endsWith(".pdf") ? filename : `${filename}.pdf`;
+  link.download = filename.toLowerCase().endsWith(".pdf") ? filename : `${filename}.pdf`;
   document.body.appendChild(link);
   link.click();
-  document.body.removeChild(link);
+  link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

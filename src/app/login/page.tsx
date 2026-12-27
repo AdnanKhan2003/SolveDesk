@@ -11,7 +11,7 @@ import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 import { AuthCardSkeleton } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { signIn } from "@/lib/auth-client";
+import { safeCallbackUrl, signIn } from "@/lib/auth-client";
 import { usePageTitle } from "@/hooks/use-page-title";
 
 const loginSchema = z.object({
@@ -25,7 +25,7 @@ function LoginForm() {
   usePageTitle("Sign In");
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") || "/dashboard";
+  const callbackUrl = safeCallbackUrl(searchParams.get("callbackUrl"));
   const [authError, setAuthError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
 

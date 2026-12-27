@@ -12,7 +12,7 @@ import { AuthCardSkeleton } from "@/components/common/skeletons";
 import { TargetExamsInput } from "@/components/common/target-exams-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { signUp } from "@/lib/auth-client";
+import { safeCallbackUrl, signUp } from "@/lib/auth-client";
 import { usePageTitle } from "@/hooks/use-page-title";
 
 const signupSchema = z.object({
@@ -28,7 +28,7 @@ function SignupForm() {
   usePageTitle("Create Account");
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") || "/dashboard";
+  const callbackUrl = safeCallbackUrl(searchParams.get("callbackUrl"));
   const [authError, setAuthError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
 

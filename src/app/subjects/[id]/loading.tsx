@@ -1,6 +1,5 @@
-import React from "react";
-import { SubjectWorkspaceSkeleton } from "@/components/common/skeletons";
+import { HierarchySkeleton } from "@/components/common/skeletons";
 
-export default function SubjectWorkspaceLoading() {
-  return <SubjectWorkspaceSkeleton />;
+export default function Loading() {
+  return <HierarchySkeleton />;
 }

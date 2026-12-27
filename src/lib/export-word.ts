@@ -10,7 +10,6 @@ import {
   HeadingLevel,
   ImageRun,
   Packer,
-  PageBreak,
   PageNumber,
   Paragraph,
   ShadingType,

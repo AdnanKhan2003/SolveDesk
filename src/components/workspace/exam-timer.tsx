@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { Timer, Play, Pause, RotateCcw, ChevronDown } from "@/components/icons/animated-icons";
 import { Button } from "@/components/ui/button";
+import { useDefaultTimerMinutes } from "@/hooks/use-workspace-preferences";
 import { cn } from "@/lib/utils";
 
 type TimerMode = "stopwatch" | "countdown";
@@ -22,24 +23,12 @@ function formatDuration(totalSeconds: number): string {
 
 export function ExamTimer() {
   const [mode, setMode] = useState<TimerMode>("stopwatch");
-  const [targetMinutes, setTargetMinutes] = useState<number>(60);
+  const [defaultTargetMinutes] = useDefaultTimerMinutes();
+  const [selectedTargetMinutes, setSelectedTargetMinutes] = useState<number | null>(null);
+  const targetMinutes = selectedTargetMinutes ?? defaultTargetMinutes;
   const [seconds, setSeconds] = useState<number>(0);
   const [running, setRunning] = useState<boolean>(false);
   const [menuOpen, setMenuOpen] = useState<boolean>(false);
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("solvedesk:defaultTimerMins");
-      if (saved) {
-        const parsed = Number(saved);
-        if (!Number.isNaN(parsed) && parsed > 0) {
-          setTargetMinutes(parsed);
-        }
-      }
-    } catch {
-      // Ignore storage access issues
-    }
-  }, []);
 
   useEffect(() => {
     if (!running) return;
@@ -61,7 +50,7 @@ export function ExamTimer() {
   const switchMode = (nextMode: TimerMode, minutes = targetMinutes) => {
     setRunning(false);
     setMode(nextMode);
-    setTargetMinutes(minutes);
+    setSelectedTargetMinutes(minutes);
     setSeconds(nextMode === "countdown" ? minutes * 60 : 0);
     setMenuOpen(false);
   };

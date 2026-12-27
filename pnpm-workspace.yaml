@@ -1,8 +1,8 @@
 allowBuilds:
+  core-js: false
   esbuild: true
   sharp: false
   unrs-resolver: false
-  core-js: false
 minimumReleaseAgeExclude:
   - '@tanstack/query-core@5.108.11'
   - '@tanstack/query-persist-client-core@5.108.11'

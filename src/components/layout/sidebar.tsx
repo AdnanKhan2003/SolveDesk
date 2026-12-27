@@ -15,7 +15,8 @@ import {
 } from "lucide-react";
 import { SolveDeskLogo } from "@/components/brand/logo";
 import { useSidebar, SidebarTrigger } from "@/components/ui/sidebar";
-import { useSession } from "@/lib/auth-client";
+import { useAppUser } from "@/hooks/use-app-user";
+import { SyncStatus } from "@/components/layout/sync-status";
 import { useSignOutConfirm } from "@/components/auth/sign-out-dialog";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { GlobalSearchModal, openGlobalSearch } from "@/components/common/global-search-modal";
@@ -29,15 +30,16 @@ import { cn } from "@/lib/utils";
 
 export function Sidebar() {
   const pathname = usePathname();
-  const { open, setOpen, toggleSidebar } = useSidebar();
-  const { data: session } = useSession();
+  const { open, initializeOpen, setOpen, toggleSidebar } = useSidebar();
+  const { user } = useAppUser();
   const { requestSignOut: handleSignOut, isSigningOut, signOutDialog } = useSignOutConfirm();
 
   React.useEffect(() => {
+    initializeOpen();
     if (typeof window !== "undefined" && window.innerWidth < 768) {
       setOpen(false);
     }
-  }, [pathname, setOpen]);
+  }, [initializeOpen, pathname, setOpen]);
 
   const handleNavClick = () => {
     if (typeof window !== "undefined" && window.innerWidth < 768) {
@@ -49,13 +51,13 @@ export function Sidebar() {
     return null;
   }
 
-  const isAuthenticated = !!session?.user;
-  const userAny = session?.user as Record<string, unknown> | undefined;
-  const userName = session?.user?.name || "Adnan";
-  const role = (userAny?.role as string) || "user";
+  const isAuthenticated = !!user;
+  const userName = user?.name || "Adnan";
+  const role = user?.role || "user";
   const isAdmin = role === "admin";
-  const targetExam = (userAny?.targetExam as string) || "GATE 2025 Aspirant";
+  const targetExam = user?.targetExam || "GATE 2025 Aspirant";
   const userSubtitle = targetExam;
+  const userEmail = user?.email || userName;
 
   const navItems = [
     {
@@ -243,9 +245,11 @@ export function Sidebar() {
         )}
       >
         {open ? (
-          <div className="flex items-center justify-between">
+          <div className="space-y-1.5">
+            <SyncStatus />
+            <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 overflow-hidden">
-              <UserAvatar name={userName} email={session?.user?.email || userName} size="sm" />
+              <UserAvatar name={userName} email={userEmail} size="sm" />
               <div className="truncate">
                 <div className="flex items-center gap-1.5 truncate">
                   <span className="text-xs font-semibold text-foreground truncate">
@@ -297,9 +301,11 @@ export function Sidebar() {
                 <Settings className="w-3.5 h-3.5" />
               </Link>
             </div>
+            </div>
           </div>
         ) : (
           <div className="flex flex-col items-center gap-2">
+            <SyncStatus compact />
             <Tooltip>
               <TooltipTrigger
                 render={

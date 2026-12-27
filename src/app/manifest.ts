@@ -6,7 +6,9 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "SolveDesk",
     description:
       "A clean workspace for solving Previous Year Questions (PYQs), organizing courses & subjects, and crafting revision-ready notes.",
-    start_url: "/",
+    id: "/",
+    start_url: "/dashboard",
+    scope: "/",
     display: "standalone",
     background_color: "#09090b",
     theme_color: "#09090b",

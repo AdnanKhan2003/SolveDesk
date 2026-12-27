@@ -11,17 +11,17 @@ import { EmptyState } from "@/components/common/empty-state";
 import { DashboardSkeleton } from "@/components/common/skeletons";
 import { errorMessage, useCourses, useProgress, useRevisionQueue } from "@/hooks/use-hierarchy";
 import { cn } from "@/lib/utils";
+import { useAppUser } from "@/hooks/use-app-user";
 import type { Course, SubjectProgress } from "@/lib/api-types";
-import { useSession } from "@/lib/auth-client";
 
 export default function DashboardPage() {
-  const { data: session } = useSession();
+  const { user } = useAppUser();
   const { data: courses = [], isLoading: coursesLoading } = useCourses();
   const { data: progress = [], isLoading: progressLoading, error } = useProgress();
 
   if (coursesLoading || progressLoading) return <DashboardSkeleton />;
 
-  const userName = session?.user?.name || "Student";
+  const userName = user?.name || "Student";
   const totals = progress.reduce(
     (acc, p) => ({ total: acc.total + p.total, done: acc.done + p.done, revise: acc.revise + p.revise }),
     { total: 0, done: 0, revise: 0 }
@@ -81,7 +81,7 @@ export default function DashboardPage() {
                   const subjects = byCourse.get(course.id) ?? [];
                   return (
                     <div key={course.id} className="rounded-xl border border-border bg-card p-4 space-y-3">
-                      <Link href={`/courses/${course.id}`} className="flex items-center justify-between gap-2 group">
+                      <Link href={`/courses/${course.slug}`} className="flex items-center justify-between gap-2 group">
                         <h2 className="text-sm font-bold text-foreground truncate">
                           {course.course} · {course.exam}
                         </h2>
@@ -93,7 +93,7 @@ export default function DashboardPage() {
                         <ul className="space-y-2.5">
                           {subjects.map((s) => (
                             <li key={s.subjectId}>
-                              <Link href={`/subjects/${s.subjectId}`} className="block space-y-1 group">
+                              <Link href={s.href} className="block space-y-1 group">
                                 <div className="flex items-center justify-between gap-2 text-xs">
                                   <span className="font-medium text-foreground truncate group-hover:underline">{s.subjectName}</span>
                                   <span className="text-muted-foreground shrink-0">
@@ -196,7 +196,7 @@ function RevisionQueueCard({ courses }: { courses: Course[] }) {
         <ul className="space-y-1 max-h-96 overflow-auto">
           {items.map((item) => (
             <li key={item.id}>
-              <Link href={`/lessons/${item.id}`} className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 hover:bg-muted">
+              <Link href={item.href} className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 hover:bg-muted">
                 <span className="min-w-0">
                   <span className="block text-xs text-foreground truncate">{item.title}</span>
                   <span className="block text-[11px] text-muted-foreground truncate">{item.subjectName}</span>

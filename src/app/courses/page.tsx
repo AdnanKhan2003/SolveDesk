@@ -24,7 +24,7 @@ export default function CoursesPage() {
         noun="course"
         items={courses.map((c) => ({
           id: c.id,
-          href: `/courses/${c.id}`,
+          href: `/courses/${c.slug}`,
           title: `${c.course} · ${c.exam}`,
         }))}
         isLoading={isLoading}

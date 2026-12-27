@@ -3,7 +3,8 @@
 import React from "react";
 import { PageHeader, type BreadcrumbSegment } from "@/components/common/page-header";
 import { usePath } from "@/hooks/use-hierarchy";
-import { levelHref, type NodeLevel } from "@/lib/api-types";
+import { hierarchyHref } from "@/lib/hierarchy-routes";
+import type { NodeLevel } from "@/lib/api-types";
 
 interface HierarchyHeaderProps {
   level?: NodeLevel;
@@ -21,7 +22,7 @@ export function HierarchyHeader({ level, id, badge, children }: HierarchyHeaderP
       const isLast = index === path.length - 1;
       crumbs.push({
         label: segment.label,
-        href: isLast || segment.level === "unit" ? undefined : levelHref(segment.level, segment.id),
+        href: isLast || segment.level === "unit" ? undefined : hierarchyHref(path.slice(0, index + 1)),
       });
     });
   } else {

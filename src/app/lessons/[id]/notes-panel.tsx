@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useImperativeHandle, useRef } from "react";
-import { AlertCircle, CheckCircle2, ImagePlus, Loader2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, CloudOff, ImagePlus, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MarkdownMathEditor } from "@/components/workspace/markdown-math-editor";
@@ -78,7 +78,7 @@ function NotesEditor({
   apiRef?: React.Ref<NotesApi>;
   exportTitle?: string;
 }) {
-  const { value, setValue, dirty, saving, failed, saveError, saveNow } = useNoteAutosave(
+  const { value, setValue, dirty, saving, failed, saveError, saveNow, queued } = useNoteAutosave(
     { scope: "lesson", scopeId: lessonId, kind: "notes" },
     initial
   );
@@ -130,6 +130,13 @@ function NotesEditor({
     </button>
   ) : dirty ? (
     <span className="text-[10px] text-muted-foreground">Unsaved</span>
+  ) : queued ? (
+    <span
+      className="text-[10px] text-amber-600 dark:text-amber-400 flex items-center gap-1"
+      title="Saved on this device. It will sync to the server automatically."
+    >
+      <CloudOff className="w-3 h-3" /> Saved offline
+    </span>
   ) : (
     <span className="text-[10px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
       <CheckCircle2 className="w-3 h-3" /> Saved

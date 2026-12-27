@@ -20,6 +20,25 @@ if (!process.env.DATABASE_URL) {
 
 const sql = postgres(process.env.DATABASE_URL, { max: 1, prepare: false, onnotice: () => {} });
 
+function makeSlug(label, taken) {
+  const base = label
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 160)
+    .replace(/-+$/g, "") || "item";
+  let slug = base;
+  for (let suffix = 2; taken.has(slug); suffix += 1) {
+    const tail = `-${suffix}`;
+    slug = `${base.slice(0, 180 - tail.length).replace(/-+$/g, "")}${tail}`;
+  }
+  taken.add(slug);
+  return slug;
+}
+
 const DEMO_ACCOUNTS = [
   { email: "demo@solvedesk.test", name: "Demo Student", role: "user", targetExam: "GATE CSE 2026" },
   { email: "admin@solvedesk.test", name: "Demo Admin", role: "admin", targetExam: "SolveDesk admin" },
@@ -181,25 +200,36 @@ async function ensureUser(tx, account, passwordHash) {
 
 async function seedHierarchy(tx, userId) {
   // re-running replaces this demo user's courses; cascades remove everything under them
+  await tx`delete from hierarchy_route_aliases where user_id = ${userId}`;
   await tx`delete from programs where user_id = ${userId}`;
 
+  const courseSlugs = new Set();
   for (const c of COURSES) {
     const programId = randomUUID();
-    await tx`insert into programs (id, user_id, course, exam) values (${programId}, ${userId}, ${c.course}, ${c.exam})`;
+    const courseSlug = makeSlug(`${c.course} ${c.exam}`, courseSlugs);
+    await tx`insert into programs (id, user_id, course, exam, slug) values (${programId}, ${userId}, ${c.course}, ${c.exam}, ${courseSlug})`;
 
+    const yearSlugs = new Set();
     for (const y of c.years) {
       const yearId = randomUUID();
-      await tx`insert into years (id, user_id, program_id, number, label) values (${yearId}, ${userId}, ${programId}, ${y.number}, ${`Year ${y.number}`})`;
+      const yearLabel = `Year ${y.number}`;
+      const yearSlug = makeSlug(yearLabel, yearSlugs);
+      await tx`insert into years (id, user_id, program_id, number, label, slug) values (${yearId}, ${userId}, ${programId}, ${y.number}, ${yearLabel}, ${yearSlug})`;
 
+      const semesterSlugs = new Set();
       for (const s of y.semesters) {
         const semesterId = randomUUID();
-        await tx`insert into semesters (id, user_id, year_id, number, label) values (${semesterId}, ${userId}, ${yearId}, ${s.number}, ${`Semester ${s.number}`})`;
+        const semesterLabel = `Semester ${s.number}`;
+        const semesterSlug = makeSlug(semesterLabel, semesterSlugs);
+        await tx`insert into semesters (id, user_id, year_id, number, label, slug) values (${semesterId}, ${userId}, ${yearId}, ${s.number}, ${semesterLabel}, ${semesterSlug})`;
 
+        const subjectSlugs = new Set();
         for (const [subjectPos, subj] of s.subjects.entries()) {
           const subjectId = randomUUID();
+          const subjectSlug = makeSlug(subj.name, subjectSlugs);
           await tx`
-            insert into subjects (id, user_id, semester_id, name, code, position)
-            values (${subjectId}, ${userId}, ${semesterId}, ${subj.name}, ${subj.code}, ${subjectPos})
+            insert into subjects (id, user_id, semester_id, name, slug, code, position)
+            values (${subjectId}, ${userId}, ${semesterId}, ${subj.name}, ${subjectSlug}, ${subj.code}, ${subjectPos})
           `;
           await tx`
             insert into notes (id, user_id, kind, subject_id, body_markdown)
@@ -207,20 +237,24 @@ async function seedHierarchy(tx, userId) {
           `;
 
           const unitIds = new Map();
+          const unitSlugs = new Set();
           for (const [unitPos, title] of subj.units.entries()) {
             const unitId = randomUUID();
+            const unitSlug = makeSlug(title, unitSlugs);
             await tx`
-              insert into units (id, user_id, subject_id, title, position)
-              values (${unitId}, ${userId}, ${subjectId}, ${title}, ${unitPos})
+              insert into units (id, user_id, subject_id, title, slug, position)
+              values (${unitId}, ${userId}, ${subjectId}, ${title}, ${unitSlug}, ${unitPos})
             `;
             unitIds.set(title, unitId);
           }
 
+          const lessonSlugs = new Set();
           for (const [lessonPos, lesson] of subj.lessons.entries()) {
             const lessonId = randomUUID();
+            const lessonSlug = makeSlug(lesson.title, lessonSlugs);
             await tx`
-              insert into lessons (id, user_id, subject_id, unit_id, title, position, status)
-              values (${lessonId}, ${userId}, ${subjectId}, ${unitIds.get(lesson.unit)}, ${lesson.title}, ${lessonPos}, ${lesson.status})
+              insert into lessons (id, user_id, subject_id, unit_id, title, slug, position, status)
+              values (${lessonId}, ${userId}, ${subjectId}, ${unitIds.get(lesson.unit)}, ${lesson.title}, ${lessonSlug}, ${lessonPos}, ${lesson.status})
             `;
             await tx`
               insert into notes (id, user_id, kind, lesson_id, body_markdown)

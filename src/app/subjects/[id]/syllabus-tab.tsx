@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { CheckCircle2, Loader2, Save } from "lucide-react";
+import { CheckCircle2, CloudOff, Loader2, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MarkdownMathEditor } from "@/components/workspace/markdown-math-editor";
@@ -32,7 +32,7 @@ export function SyllabusTab({ subjectId, canEdit }: { subjectId: string; canEdit
 }
 
 function SyllabusEditor({ subjectId, initial }: { subjectId: string; initial: string }) {
-  const { value, setValue, dirty, saving, failed, saveError, saveNow } = useNoteAutosave(
+  const { value, setValue, dirty, saving, failed, saveError, saveNow, queued } = useNoteAutosave(
     { scope: "subject", scopeId: subjectId, kind: "syllabus" },
     initial
   );
@@ -44,7 +44,15 @@ function SyllabusEditor({ subjectId, initial }: { subjectId: string; initial: st
         <div className="flex items-center gap-2">
           {failed && !saving && <span className="text-xs text-destructive">{errorMessage(saveError, "Save failed")}</span>}
           {dirty && !failed && !saving && <span className="text-xs text-muted-foreground">Unsaved</span>}
-          {!dirty && value && !saving && (
+          {!dirty && queued && !saving && (
+            <span
+              className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1"
+              title="Saved on this device. It will sync to the server automatically."
+            >
+              <CloudOff className="w-3.5 h-3.5" /> Saved offline
+            </span>
+          )}
+          {!dirty && !queued && value && !saving && (
             <span className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
               <CheckCircle2 className="w-3.5 h-3.5" /> Saved
             </span>

@@ -8,10 +8,12 @@ import {
   useCanEdit,
   useCreateNode,
   useDeleteNode,
+  usePath,
   useSemesters,
   useUpdateNode,
   useYear,
 } from "@/hooks/use-hierarchy";
+import { hierarchyHref } from "@/lib/hierarchy-routes";
 
 const fields = [
   { name: "number", label: "Semester number", type: "number" as const, required: true, min: 1, max: 20 },
@@ -25,6 +27,7 @@ const toInput = (v: Record<string, string>) => ({
 
 export function YearView({ id }: { id: string }) {
   const { data: year, error: yearError } = useYear(id);
+  const { data: path = [] } = usePath("year", id);
   const { data: semesters = [], isLoading, error } = useSemesters(id);
   const canEdit = useCanEdit(year?.userId);
   const create = useCreateNode("semester", id);
@@ -41,7 +44,12 @@ export function YearView({ id }: { id: string }) {
       <ChildrenSection
         title="Semesters"
         noun="semester"
-        items={semesters.map((s) => ({ id: s.id, href: `/semesters/${s.id}`, title: s.label, subtitle: `Semester ${s.number}` }))}
+        items={semesters.map((s) => ({
+          id: s.id,
+          href: hierarchyHref([...path, { level: "semester", slug: s.slug }]),
+          title: s.label,
+          subtitle: `Semester ${s.number}`,
+        }))}
         isLoading={isLoading}
         error={error}
         canEdit={canEdit}

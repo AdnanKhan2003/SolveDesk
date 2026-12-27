@@ -11,6 +11,7 @@ import {
   useCanEdit,
   useCreateNode,
   useDeleteNode,
+  usePath,
   useProgress,
   useReorder,
   useSemester,
@@ -18,6 +19,7 @@ import {
   useSubjects,
   useUpdateNode,
 } from "@/hooks/use-hierarchy";
+import { hierarchyHref } from "@/lib/hierarchy-routes";
 
 const fields = [
   { name: "name", label: "Subject name", placeholder: "e.g. Operating Systems", required: true, maxLength: 160 },
@@ -31,6 +33,7 @@ const toInput = (v: Record<string, string>) => ({
 
 export function SemesterView({ id }: { id: string }) {
   const { data: semester, error: semesterError } = useSemester(id);
+  const { data: path = [] } = usePath("semester", id);
   const { data: loadedSubjects, isLoading, error } = useSubjects(id);
   const subjects = loadedSubjects ?? [];
   const resources = useSemesterResources(id);
@@ -55,7 +58,7 @@ export function SemesterView({ id }: { id: string }) {
           const p = progress.find((x) => x.subjectId === s.id);
           return {
             id: s.id,
-            href: `/subjects/${s.id}`,
+            href: hierarchyHref([...path, { level: "subject", slug: s.slug }]),
             title: s.name,
             subtitle: s.code ?? undefined,
             meta: p && p.total > 0 ? (

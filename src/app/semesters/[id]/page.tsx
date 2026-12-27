@@ -1,6 +1,6 @@
-import { SemesterView } from "./semester-view";
+import { redirectLegacyNode } from "@/lib/server-hierarchy-route";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <SemesterView id={id} />;
+  await redirectLegacyNode("semester", id);
 }

@@ -14,7 +14,14 @@ import {
   BreadcrumbLink,
   BreadcrumbPage,
   BreadcrumbSeparator,
+  BreadcrumbEllipsis,
 } from "@/components/ui/breadcrumb";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
 export interface BreadcrumbSegment {
@@ -71,42 +78,86 @@ export function PageHeader({
 
         <div className="flex items-center gap-1.5 sm:gap-2 overflow-hidden min-w-0">
           {isBreadcrumbArray ? (
-            <Breadcrumb className="overflow-hidden">
-              <BreadcrumbList className="flex-nowrap overflow-hidden text-xs">
-                {title.map((segment, index) => {
-                  const isLast = index === title.length - 1;
-                  const isHiddenOnMobile = title.length > 2 && index < title.length - 2;
+            (() => {
+              const hiddenEnd = title.length - 3;
+              const hasOverflow = title.length > 4;
+              const hiddenSegments = hasOverflow ? title.slice(1, hiddenEnd) : [];
+              const visibleSegments = hasOverflow
+                ? [...title.slice(0, 1), ...title.slice(hiddenEnd)]
+                : title;
 
-                  return (
-                    <React.Fragment key={index}>
-                      <BreadcrumbItem
-                        className={cn(
-                          "truncate max-w-[120px] sm:max-w-none",
-                          isHiddenOnMobile && "hidden sm:inline-flex"
-                        )}
-                      >
-                        {isLast ? (
-                          <BreadcrumbPage className="truncate font-semibold text-foreground">
-                            {segment.label}
-                          </BreadcrumbPage>
-                        ) : segment.href ? (
-                          <BreadcrumbLink render={<Link href={segment.href} className="block truncate" />}>
-                            {segment.label}
-                          </BreadcrumbLink>
-                        ) : (
-                          <span className="block truncate font-medium">{segment.label}</span>
-                        )}
-                      </BreadcrumbItem>
-                      {!isLast && (
-                        <BreadcrumbSeparator
-                          className={cn(isHiddenOnMobile && "hidden sm:inline-flex")}
-                        />
-                      )}
-                    </React.Fragment>
-                  );
-                })}
-              </BreadcrumbList>
-            </Breadcrumb>
+              return (
+                <Breadcrumb className="min-w-0">
+                  <BreadcrumbList className="flex-nowrap min-w-0 overflow-hidden text-xs">
+                    {visibleSegments.map((segment, visibleIndex) => {
+                      const segmentIndex = hasOverflow && visibleIndex > 0
+                        ? hiddenEnd + visibleIndex - 1
+                        : visibleIndex;
+                      const isLast = segmentIndex === title.length - 1;
+
+                      return (
+                        <React.Fragment key={segmentIndex}>
+                          {hasOverflow && visibleIndex === 1 && (
+                            <>
+                              <BreadcrumbSeparator />
+                              <BreadcrumbItem className="shrink-0">
+                                <DropdownMenu>
+                                  <DropdownMenuTrigger
+                                    render={
+                                      <button
+                                        type="button"
+                                        aria-label="Show earlier breadcrumb levels"
+                                        className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                      />
+                                    }
+                                  >
+                                    <BreadcrumbEllipsis />
+                                  </DropdownMenuTrigger>
+                                  <DropdownMenuContent align="start" className="w-64">
+                                    {hiddenSegments.map((hiddenSegment, hiddenIndex) => (
+                                      <DropdownMenuItem
+                                        key={hiddenSegment.href ?? `${hiddenSegment.label}-${hiddenIndex}`}
+                                        render={
+                                          hiddenSegment.href
+                                            ? <Link href={hiddenSegment.href} />
+                                            : undefined
+                                        }
+                                        className="cursor-pointer truncate"
+                                      >
+                                        {hiddenSegment.label}
+                                      </DropdownMenuItem>
+                                    ))}
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
+                              </BreadcrumbItem>
+                            </>
+                          )}
+                          {visibleIndex > 0 && <BreadcrumbSeparator />}
+                          <BreadcrumbItem className="min-w-0 max-w-[96px] shrink sm:max-w-[150px]">
+                            {isLast ? (
+                              <BreadcrumbPage className="block truncate font-semibold text-foreground">
+                                {segment.label}
+                              </BreadcrumbPage>
+                            ) : segment.href ? (
+                              <BreadcrumbLink
+                                title={segment.label}
+                                render={<Link href={segment.href} className="block truncate" />}
+                              >
+                                {segment.label}
+                              </BreadcrumbLink>
+                            ) : (
+                              <span title={segment.label} className="block truncate font-medium">
+                                {segment.label}
+                              </span>
+                            )}
+                          </BreadcrumbItem>
+                        </React.Fragment>
+                      );
+                    })}
+                  </BreadcrumbList>
+                </Breadcrumb>
+              );
+            })()
           ) : typeof title === "string" ? (
             <h2 className="text-xs font-bold text-foreground truncate max-w-[140px] xs:max-w-xs sm:max-w-sm">
               {title}

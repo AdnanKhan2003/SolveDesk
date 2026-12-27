@@ -4,6 +4,7 @@ import React from "react";
 import { CalendarRange } from "lucide-react";
 import { ChildrenSection } from "@/components/hierarchy/children-section";
 import { PageShell } from "@/components/hierarchy/page-shell";
+import { hierarchyHrefFromSlugs } from "@/lib/hierarchy-routes";
 import {
   useCanEdit,
   useCourse,
@@ -41,7 +42,12 @@ export function CourseView({ id }: { id: string }) {
       <ChildrenSection
         title="Years"
         noun="year"
-        items={years.map((y) => ({ id: y.id, href: `/years/${y.id}`, title: y.label, subtitle: `Year ${y.number}` }))}
+        items={years.map((y) => ({
+          id: y.id,
+          href: course ? hierarchyHrefFromSlugs({ course: course.slug, year: y.slug }) : "/courses",
+          title: y.label,
+          subtitle: `Year ${y.number}`,
+        }))}
         isLoading={isLoading}
         error={error}
         canEdit={canEdit}

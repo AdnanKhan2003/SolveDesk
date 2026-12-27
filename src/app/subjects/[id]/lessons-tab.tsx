@@ -14,10 +14,13 @@ import {
   useCreateNode,
   useDeleteNode,
   useLessons,
+  usePath,
   useReorder,
   useUnits,
+  useUpdateLessonStatus,
   useUpdateNode,
 } from "@/hooks/use-hierarchy";
+import { hierarchyHref } from "@/lib/hierarchy-routes";
 import type { Lesson, Unit } from "@/lib/api-types";
 import { changedLessonOrder, groupLessons, type LessonGroup } from "./lesson-groups";
 
@@ -44,8 +47,10 @@ const doneCount = (lessons: Lesson[]) => `${lessons.filter((l) => l.status === "
 export function LessonsTab({ subjectId, canEdit }: { subjectId: string; canEdit: boolean }) {
   const lessonsQuery = useLessons(subjectId);
   const unitsQuery = useUnits(subjectId);
+  const { data: path = [] } = usePath("subject", subjectId);
   const createLesson = useCreateNode<Lesson>("lesson", subjectId);
   const updateLesson = useUpdateNode("lesson");
+  const updateLessonStatus = useUpdateLessonStatus();
   const removeLesson = useDeleteNode("lesson");
   const lessonOrder = useReorder("lesson");
   const createUnit = useCreateNode<Unit>("unit", subjectId);
@@ -163,33 +168,38 @@ export function LessonsTab({ subjectId, canEdit }: { subjectId: string; canEdit:
     </div>
   ) : null;
 
-  const lessonList = (group: LessonGroup) => (
-    <NodeList
-      items={group.lessons.map((l) => ({
-        id: l.id,
-        href: `/lessons/${l.id}`,
-        title: `${numbers.get(l.id)}. ${l.title}`,
-        meta: (
-          <LessonStatusSelect
-            value={l.status}
-            disabled={!canEdit}
-            onChange={(status) => updateLesson.mutate({ id: l.id, input: { status } })}
-          />
-        ),
-      }))}
-      onEdit={canEdit ? (id) => setDialog({ kind: "edit-lesson", id }) : undefined}
-      editTitle={units.length ? "Rename or change unit" : undefined}
-      onDelete={canEdit ? (id) => setDialog({ kind: "delete-lesson", id }) : undefined}
-      onMove={canEdit ? (id, direction) => moveLesson(group, id, direction) : undefined}
-      moving={moving}
-      empty={{
-        icon: ListChecks,
-        title: "No lessons yet",
-        description: "Break this subject into lessons to take notes and track progress.",
-        action: addButtons,
-      }}
-    />
-  );
+  const lessonList = (group: LessonGroup) => {
+    const lessonPath = group.unit
+      ? [...path, { level: "unit" as const, slug: group.unit.slug }]
+      : path;
+    return (
+      <NodeList
+        items={group.lessons.map((l) => ({
+          id: l.id,
+          href: hierarchyHref([...lessonPath, { level: "lesson" as const, slug: l.slug }]),
+          title: `${numbers.get(l.id)}. ${l.title}`,
+          meta: (
+            <LessonStatusSelect
+              value={l.status}
+              disabled={!canEdit}
+              onChange={(status) => updateLessonStatus.mutate({ id: l.id, status, subjectId })}
+            />
+          ),
+        }))}
+        onEdit={canEdit ? (id) => setDialog({ kind: "edit-lesson", id }) : undefined}
+        editTitle={units.length ? "Rename or change unit" : undefined}
+        onDelete={canEdit ? (id) => setDialog({ kind: "delete-lesson", id }) : undefined}
+        onMove={canEdit ? (id, direction) => moveLesson(group, id, direction) : undefined}
+        moving={moving}
+        empty={{
+          icon: ListChecks,
+          title: "No lessons yet",
+          description: "Break this subject into lessons to take notes and track progress.",
+          action: addButtons,
+        }}
+      />
+    );
+  };
 
   return (
     <section className="space-y-3">

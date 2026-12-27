@@ -10,7 +10,7 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/componen
 import { Skeleton } from "@/components/ui/skeleton";
 import { ExamTimer } from "@/components/workspace/exam-timer";
 import type { SnipResult } from "@/components/workspace/pdf-viewer";
-import { useCanEdit, useLesson, useUpdateNode, useUploadAsset } from "@/hooks/use-hierarchy";
+import { useCanEdit, useLesson, useUpdateLessonStatus, useUploadAsset } from "@/hooks/use-hierarchy";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { FormulasPanel } from "./formulas-panel";
@@ -62,7 +62,7 @@ const SHOW_PDF_KEY = "solvedesk:lesson-show-pdf";
 export function LessonView({ id }: { id: string }) {
   const { data: lesson, error } = useLesson(id);
   const canEdit = useCanEdit(lesson?.userId);
-  const update = useUpdateNode("lesson");
+  const updateStatus = useUpdateLessonStatus();
   const { mutateAsync: uploadAsset } = useUploadAsset();
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   const notesApi = useRef<NotesApi>(null);
@@ -99,7 +99,7 @@ export function LessonView({ id }: { id: string }) {
         <LessonStatusSelect
           value={lesson.status}
           disabled={!canEdit}
-          onChange={(status) => update.mutate({ id, input: { status } })}
+          onChange={(status) => updateStatus.mutate({ id, status, subjectId: lesson.subjectId })}
         />
       )}
     </HierarchyHeader>

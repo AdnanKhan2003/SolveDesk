@@ -100,11 +100,13 @@ export const programs = pgTable(
     userId: ownerColumn(),
     course: varchar("course", { length: 120 }).notNull(),
     exam: varchar("exam", { length: 120 }).notNull(),
+    slug: varchar("slug", { length: 180 }).notNull(),
     ...timestamps,
   },
   (t) => [
     index("programs_user_id_idx").on(t.userId),
     unique("programs_user_course_exam_uq").on(t.userId, t.course, t.exam),
+    unique("programs_user_slug_uq").on(t.userId, t.slug),
   ]
 );
 
@@ -118,11 +120,13 @@ export const years = pgTable(
       .references(() => programs.id, { onDelete: "cascade" }),
     number: integer("number").notNull(),
     label: varchar("label", { length: 80 }).notNull(),
+    slug: varchar("slug", { length: 180 }).notNull(),
     ...timestamps,
   },
   (t) => [
     index("years_user_id_idx").on(t.userId),
     unique("years_program_number_uq").on(t.programId, t.number),
+    unique("years_program_slug_uq").on(t.programId, t.slug),
     check("years_number_positive", sql`${t.number} > 0`),
   ]
 );
@@ -137,11 +141,13 @@ export const semesters = pgTable(
       .references(() => years.id, { onDelete: "cascade" }),
     number: integer("number").notNull(),
     label: varchar("label", { length: 80 }).notNull(),
+    slug: varchar("slug", { length: 180 }).notNull(),
     ...timestamps,
   },
   (t) => [
     index("semesters_user_id_idx").on(t.userId),
     unique("semesters_year_number_uq").on(t.yearId, t.number),
+    unique("semesters_year_slug_uq").on(t.yearId, t.slug),
     check("semesters_number_positive", sql`${t.number} > 0`),
   ]
 );
@@ -155,6 +161,7 @@ export const subjects = pgTable(
       .notNull()
       .references(() => semesters.id, { onDelete: "cascade" }),
     name: varchar("name", { length: 160 }).notNull(),
+    slug: varchar("slug", { length: 180 }).notNull(),
     code: varchar("code", { length: 40 }),
     position: integer("position").notNull().default(0),
     ...timestamps,
@@ -162,6 +169,7 @@ export const subjects = pgTable(
   (t) => [
     index("subjects_user_id_idx").on(t.userId),
     unique("subjects_semester_name_uq").on(t.semesterId, t.name),
+    unique("subjects_semester_slug_uq").on(t.semesterId, t.slug),
   ]
 );
 
@@ -174,6 +182,7 @@ export const units = pgTable(
       .notNull()
       .references(() => subjects.id, { onDelete: "cascade" }),
     title: varchar("title", { length: 160 }).notNull(),
+    slug: varchar("slug", { length: 180 }).notNull(),
     position: integer("position").notNull().default(0),
     ...timestamps,
   },
@@ -181,6 +190,7 @@ export const units = pgTable(
     index("units_user_id_idx").on(t.userId),
     index("units_subject_id_idx").on(t.subjectId),
     unique("units_subject_title_uq").on(t.subjectId, t.title),
+    unique("units_subject_slug_uq").on(t.subjectId, t.slug),
   ]
 );
 
@@ -194,6 +204,7 @@ export const lessons = pgTable(
       .references(() => subjects.id, { onDelete: "cascade" }),
     unitId: text("unit_id").references(() => units.id, { onDelete: "set null" }),
     title: varchar("title", { length: 200 }).notNull(),
+    slug: varchar("slug", { length: 180 }).notNull(),
     position: integer("position").notNull().default(0),
     status: lessonStatus("status").notNull().default("not_started"),
     ...timestamps,
@@ -202,6 +213,28 @@ export const lessons = pgTable(
     index("lessons_user_id_idx").on(t.userId),
     index("lessons_subject_id_idx").on(t.subjectId),
     index("lessons_unit_id_idx").on(t.unitId),
+    unique("lessons_subject_slug_uq").on(t.subjectId, t.slug),
+  ]
+);
+
+export const hierarchyRouteAliases = pgTable(
+  "hierarchy_route_aliases",
+  {
+    id: text("id").primaryKey(),
+    userId: ownerColumn(),
+    level: varchar("level", { length: 16 }).notNull(),
+    nodeId: text("node_id").notNull(),
+    parentId: text("parent_id").notNull(),
+    slug: varchar("slug", { length: 180 }).notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique("hierarchy_route_aliases_scope_slug_uq").on(t.userId, t.level, t.parentId, t.slug),
+    index("hierarchy_route_aliases_node_idx").on(t.userId, t.nodeId),
+    check(
+      "hierarchy_route_aliases_level_check",
+      sql`${t.level} in ('course', 'year', 'semester', 'subject', 'unit', 'lesson')`
+    ),
   ]
 );
 

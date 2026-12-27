@@ -1,11 +1,15 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useMemo } from "react";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { apiClient, type ApiResponseEnvelope } from "@/lib/axios";
-import { useSession } from "@/lib/auth-client";
+import { useAppUser } from "@/hooks/use-app-user";
+import { usePendingMutations } from "@/hooks/use-pending-mutations";
 import type {
   Course,
   Formula,
   FormulaScope,
   Lesson,
+  LessonStatus,
   NodeLevel,
   NoteDoc,
   PathSegment,
@@ -19,24 +23,35 @@ import type {
   UploadedAsset,
   Year,
 } from "@/lib/api-types";
-
-const ROOT = "hierarchy";
+import { HIERARCHY_ROOT, hierarchyKeys as keys } from "@/lib/hierarchy-keys";
+import { registerBackgroundSync } from "@/lib/offline/background-sync";
+import {
+  adjustSubjectProgress,
+  applyLessonStatusMap,
+  isRetryableMutationError,
+  lessonStatusMutationKey,
+  noteMutationKey,
+  optimisticNoteDoc,
+  overlayNoteDoc,
+  withLessonStatus,
+  type NoteSaveInput,
+} from "@/lib/offline/offline-core";
+import {
+  enqueueLessonStatus,
+  enqueueNoteSave,
+  ensurePendingMutationsLoaded,
+  findPendingLessonStatus,
+  findPendingNote,
+  getMemoryPendingMutation,
+  pendingLessonOverlays,
+  pendingLessonStatusMap,
+  removePendingMutationUpTo,
+} from "@/lib/offline/queue";
 
 async function get<T>(url: string): Promise<T> {
   const res = await apiClient.get<unknown, ApiResponseEnvelope<T>>(url);
   return res.data;
 }
-
-const keys = {
-  courses: [ROOT, "courses"],
-  item: (level: string, id: string) => [ROOT, level, id],
-  children: (level: string, parentId: string) => [ROOT, level, "children", parentId],
-  path: (level: NodeLevel, id: string) => [ROOT, "path", level, id],
-  progress: [ROOT, "progress"],
-  revisionQueue: [ROOT, "revision-queue"],
-  note: (scope: string, id: string, kind: string) => [ROOT, "note", scope, id, kind],
-  formulas: (scope: string, id: string) => [ROOT, "formulas", scope, id],
-};
 
 export const useCourses = () => useQuery({ queryKey: keys.courses, queryFn: () => get<Course[]>("/courses") });
 export const useCourse = (id: string) =>
@@ -47,8 +62,20 @@ export const useSemester = (id: string) =>
   useQuery({ queryKey: keys.item("semester", id), queryFn: () => get<Semester>(`/semesters/${id}`), enabled: !!id });
 export const useSubject = (id: string) =>
   useQuery({ queryKey: keys.item("subject", id), queryFn: () => get<Subject>(`/subjects/${id}`), enabled: !!id });
-export const useLesson = (id: string) =>
-  useQuery({ queryKey: keys.item("lesson", id), queryFn: () => get<Lesson>(`/lessons/${id}`), enabled: !!id });
+export const useLesson = (id: string) => {
+  const pending = usePendingMutations();
+  const pendingStatus = findPendingLessonStatus(id, pending)?.payload.status;
+  const select = useCallback(
+    (lesson: Lesson) => (pendingStatus ? withLessonStatus(lesson, id, pendingStatus) : lesson),
+    [pendingStatus, id]
+  );
+  return useQuery({
+    queryKey: keys.item("lesson", id),
+    queryFn: () => get<Lesson>(`/lessons/${id}`),
+    enabled: !!id,
+    select,
+  });
+};
 
 export const useYears = (courseId: string) =>
   useQuery({ queryKey: keys.children("year", courseId), queryFn: () => get<Year[]>(`/courses/${courseId}/years`) });
@@ -67,11 +94,19 @@ export const useUnits = (subjectId: string) =>
     queryKey: keys.children("unit", subjectId),
     queryFn: () => get<Unit[]>(`/subjects/${subjectId}/units`),
   });
-export const useLessons = (subjectId: string) =>
-  useQuery({
+export const useLessons = (subjectId: string) => {
+  const pending = usePendingMutations();
+  const statusMap = useMemo(() => pendingLessonStatusMap(pending), [pending]);
+  const select = useCallback(
+    (lessons: Lesson[]) => applyLessonStatusMap(lessons, statusMap),
+    [statusMap]
+  );
+  return useQuery({
     queryKey: keys.children("lesson", subjectId),
     queryFn: () => get<Lesson[]>(`/subjects/${subjectId}/lessons`),
+    select,
   });
+};
 export const useResources = (subjectId: string) =>
   useQuery({
     queryKey: keys.children("resource", subjectId),
@@ -99,8 +134,26 @@ export const usePath = (level: NodeLevel, id: string) =>
     enabled: !!id,
   });
 
-export const useProgress = () =>
-  useQuery({ queryKey: keys.progress, queryFn: () => get<SubjectProgress[]>("/stats") });
+export const useProgress = () => {
+  const pending = usePendingMutations();
+  const overlays = useMemo(() => pendingLessonOverlays(pending), [pending]);
+  const select = useCallback(
+    (rows: SubjectProgress[]) => {
+      let next = rows;
+      for (const overlay of overlays) {
+        if (!overlay.subjectId) continue;
+        next = adjustSubjectProgress(next, overlay.subjectId, overlay.baseStatus, overlay.status);
+      }
+      return next;
+    },
+    [overlays]
+  );
+  return useQuery({
+    queryKey: keys.progress,
+    queryFn: () => get<SubjectProgress[]>("/stats"),
+    select,
+  });
+};
 
 export interface RevisionQueueItem {
   id: string;
@@ -112,19 +165,65 @@ export interface RevisionQueueItem {
   courseId: string;
   courseTitle: string;
   exam: string;
+  href: string;
 }
 
 // lessons marked revise or in progress, newest first; under ROOT so status changes refresh it
-export const useRevisionQueue = () =>
-  useQuery({ queryKey: keys.revisionQueue, queryFn: () => get<RevisionQueueItem[]>("/revision-queue") });
+export const useRevisionQueue = () => {
+  const pending = usePendingMutations();
+  const overlayById = useMemo(
+    () => new Map(pendingLessonOverlays(pending).map((overlay) => [overlay.id, overlay])),
+    [pending]
+  );
+  const select = useCallback(
+    (items: RevisionQueueItem[]) => {
+      if (overlayById.size === 0) return items;
+      let changed = false;
+      const next = items.flatMap((item) => {
+        const overlay = overlayById.get(item.id);
+        if (!overlay) return [item];
+        if (overlay.status !== "revise" && overlay.status !== "in_progress") {
+          changed = true;
+          return [];
+        }
+        if (item.status !== overlay.status) {
+          changed = true;
+          return [{ ...item, status: overlay.status }];
+        }
+        return [item];
+      });
+      return changed ? next : items;
+    },
+    [overlayById]
+  );
+  return useQuery({
+    queryKey: keys.revisionQueue,
+    queryFn: () => get<RevisionQueueItem[]>("/revision-queue"),
+    select,
+  });
+};
 
-export const useNote = (scope: NoteDoc["scope"], scopeId: string, kind: NoteDoc["kind"]) =>
-  useQuery({
+export const useNote = (scope: NoteDoc["scope"], scopeId: string, kind: NoteDoc["kind"]) => {
+  const pending = usePendingMutations();
+  const pendingBody = findPendingNote(scope, scopeId, kind, pending)?.payload.bodyMarkdown;
+  const select = useCallback(
+    (doc: NoteDoc) => (pendingBody === undefined ? doc : overlayNoteDoc(doc, pendingBody)),
+    [pendingBody]
+  );
+  const query = useQuery({
     queryKey: keys.note(scope, scopeId, kind),
     queryFn: () =>
       get<NoteDoc>(`/notes?scope=${scope}&scopeId=${encodeURIComponent(scopeId)}&kind=${kind}`),
     enabled: !!scopeId,
+    select,
   });
+  // A queued edit is still editable/readable even if the GET never cached the note on this device.
+  if (pendingBody !== undefined && query.data === undefined) {
+    const localDoc = optimisticNoteDoc({ scope, scopeId, kind, bodyMarkdown: pendingBody }, null);
+    return { ...query, data: localDoc, error: null, isLoading: false };
+  }
+  return query;
+};
 
 export type CreatableLevel = NodeLevel | "unit" | "resource" | "semester-resource";
 
@@ -166,7 +265,7 @@ const LEVEL_LABELS: Record<CreatableLevel, string> = {
 function useInvalidateHierarchy() {
   const queryClient = useQueryClient();
   return () => {
-    void queryClient.invalidateQueries({ queryKey: [ROOT] });
+    void queryClient.invalidateQueries({ queryKey: [HIERARCHY_ROOT] });
   };
 }
 
@@ -215,18 +314,157 @@ export function useReorder(level: "subject" | "unit" | "lesson" | "formula") {
   });
 }
 
+export interface SaveNoteResult {
+  doc: NoteDoc;
+  queued: boolean;
+}
+
 export function useSaveNote() {
   const queryClient = useQueryClient();
+  const { user } = useAppUser();
+
   return useMutation({
-    mutationFn: async (input: Pick<NoteDoc, "scope" | "scopeId" | "kind" | "bodyMarkdown">) => {
-      const res = await apiClient.put<unknown, ApiResponseEnvelope<NoteDoc>>("/notes", input, { timeout: 60_000 });
-      return res.data;
+    // must run while offline so the edit reaches the queue instead of pausing in memory
+    networkMode: "always",
+    mutationFn: async (input: NoteSaveInput): Promise<SaveNoteResult> => {
+      const userId = user?.id;
+      await ensurePendingMutationsLoaded();
+      const key = userId ? noteMutationKey(userId, input) : null;
+      const existing = key ? getMemoryPendingMutation(key) : undefined;
+
+      const enqueue = async (): Promise<SaveNoteResult> => {
+        if (!userId) throw new Error("Sign in to save notes.");
+        const cached = queryClient.getQueryData<NoteDoc>(keys.note(input.scope, input.scopeId, input.kind));
+        await enqueueNoteSave(userId, input);
+        void registerBackgroundSync();
+        return { doc: optimisticNoteDoc(input, cached), queued: true };
+      };
+
+      const offline = typeof navigator !== "undefined" && !navigator.onLine;
+      if (offline && userId) return enqueue();
+
+      try {
+        const res = await apiClient.put<unknown, ApiResponseEnvelope<NoteDoc>>("/notes", input, { timeout: 60_000 });
+        if (key && existing) {
+          // The direct save carries the latest text; drop the queued copy it supersedes.
+          await removePendingMutationUpTo(key, existing.updatedAt);
+        }
+        return { doc: res.data, queued: false };
+      } catch (error) {
+        if (userId && isRetryableMutationError(error)) {
+          try {
+            return await enqueue();
+          } catch {
+            throw error;
+          }
+        }
+        throw error;
+      }
     },
-    onSuccess: async (doc) => {
+    onSuccess: async ({ doc, queued }) => {
       const queryKey = keys.note(doc.scope, doc.scopeId, doc.kind);
       // a slow GET started before the save would otherwise put the old text back
       await queryClient.cancelQueries({ queryKey, exact: true });
       queryClient.setQueryData(queryKey, doc);
+      if (queued) toast.info("Saved offline — it will sync automatically.", { id: "offline-saved" });
+    },
+  });
+}
+
+export interface UpdateLessonStatusInput {
+  id: string;
+  status: LessonStatus;
+  subjectId?: string;
+}
+
+export interface UpdateLessonStatusResult {
+  status: LessonStatus;
+  queued: boolean;
+}
+
+function findLessonBase(
+  queryClient: QueryClient,
+  lessonId: string,
+  subjectId?: string
+): { status?: LessonStatus; subjectId?: string } {
+  const item = queryClient.getQueryData<Lesson>(keys.item("lesson", lessonId));
+  if (item?.id === lessonId) return { status: item.status, subjectId: item.subjectId };
+
+  if (subjectId) {
+    const list = queryClient.getQueryData<Lesson[]>(keys.children("lesson", subjectId));
+    const found = list?.find((lesson) => lesson.id === lessonId);
+    if (found) return { status: found.status, subjectId: found.subjectId };
+  }
+
+  const lists = queryClient.getQueriesData<Lesson[]>({ queryKey: [HIERARCHY_ROOT, "lesson", "children"] });
+  for (const [, lessons] of lists) {
+    const found = lessons?.find((lesson) => lesson.id === lessonId);
+    if (found) return { status: found.status, subjectId: found.subjectId };
+  }
+  return { subjectId };
+}
+
+export function useUpdateLessonStatus() {
+  const queryClient = useQueryClient();
+  const { user } = useAppUser();
+
+  return useMutation({
+    // must run while offline so the change reaches the queue instead of pausing in memory
+    networkMode: "always",
+    mutationFn: async ({ id, status, subjectId }: UpdateLessonStatusInput): Promise<UpdateLessonStatusResult> => {
+      const userId = user?.id;
+      await ensurePendingMutationsLoaded();
+      const key = userId ? lessonStatusMutationKey(userId, id) : null;
+      const existing = key ? getMemoryPendingMutation(key) : undefined;
+      const pending = existing?.type === "lesson.status" ? existing.payload : null;
+      const base = pending ?? findLessonBase(queryClient, id, subjectId);
+      const baseStatus = pending ? pending.baseStatus : base.status;
+      const resolvedSubjectId = subjectId ?? base.subjectId;
+
+      const enqueue = async (): Promise<UpdateLessonStatusResult> => {
+        if (!userId) throw new Error("Sign in to change lesson status.");
+        await enqueueLessonStatus(userId, id, status, resolvedSubjectId, baseStatus);
+        void registerBackgroundSync();
+        return { status, queued: true };
+      };
+
+      const offline = typeof navigator !== "undefined" && !navigator.onLine;
+      if (offline && userId) return enqueue();
+
+      try {
+        const res = await apiClient.patch<unknown, ApiResponseEnvelope<Lesson>>(`/lessons/${id}`, { status });
+        if (key && existing) {
+          await removePendingMutationUpTo(key, existing.updatedAt);
+        }
+        return { status: res.data?.status ?? status, queued: false };
+      } catch (error) {
+        if (userId && isRetryableMutationError(error)) {
+          try {
+            return await enqueue();
+          } catch {
+            throw error;
+          }
+        }
+        throw error;
+      }
+    },
+    onSuccess: (result, { id, status, subjectId }) => {
+      if (result.queued) {
+        toast.info("Saved offline — it will sync automatically.", { id: "offline-saved" });
+        return;
+      }
+      const savedStatus = result.status ?? status;
+      queryClient.setQueryData<Lesson>(keys.item("lesson", id), (old) =>
+        old ? { ...old, status: savedStatus } : old
+      );
+      const resolvedSubjectId = subjectId ?? queryClient.getQueryData<Lesson>(keys.item("lesson", id))?.subjectId;
+      if (resolvedSubjectId) {
+        queryClient.setQueryData<Lesson[]>(keys.children("lesson", resolvedSubjectId), (old) =>
+          old ? old.map((lesson) => (lesson.id === id ? { ...lesson, status: savedStatus } : lesson)) : old
+        );
+      }
+      void queryClient.invalidateQueries({ queryKey: [HIERARCHY_ROOT] });
+      toast.success("Lesson updated");
     },
   });
 }
@@ -331,6 +569,6 @@ export const errorMessage = (error: unknown, fallback: string) =>
   (error as { message?: string } | null)?.message || fallback;
 
 export function useCanEdit(ownerId: string | undefined): boolean {
-  const { data: session } = useSession();
-  return !!ownerId && session?.user?.id === ownerId;
+  const { user } = useAppUser();
+  return !!ownerId && user?.id === ownerId;
 }

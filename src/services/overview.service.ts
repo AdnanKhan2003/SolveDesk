@@ -2,6 +2,7 @@ import { asc, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { lessons, programs, semesters, subjects, units, years } from "@/db/schema";
 import type { AuthContext } from "@/lib/auth-session";
+import { hierarchyHrefFromSlugs } from "@/lib/hierarchy-routes";
 import type { CompiledScope } from "@/lib/validations/hierarchy";
 import {
   coursesRepo,
@@ -142,12 +143,17 @@ export type SubjectProgress = {
   courseId: string;
   course: string;
   exam: string;
+  courseSlug: string;
   yearId: string;
   yearLabel: string;
+  yearSlug: string;
   semesterId: string;
   semesterLabel: string;
+  semesterSlug: string;
   subjectId: string;
   subjectName: string;
+  subjectSlug: string;
+  href: string;
   total: number;
   notStarted: number;
   inProgress: number;
@@ -156,12 +162,13 @@ export type SubjectProgress = {
 };
 
 export async function getProgress(auth: AuthContext): Promise<SubjectProgress[]> {
-  return db.execute<SubjectProgress>(sql`
+  const rows = await db.execute<Omit<SubjectProgress, "href">>(sql`
     select
       ${programs.id} as "courseId", ${programs.course} as "course", ${programs.exam} as "exam",
-      ${years.id} as "yearId", ${years.label} as "yearLabel",
-      ${semesters.id} as "semesterId", ${semesters.label} as "semesterLabel",
-      ${subjects.id} as "subjectId", ${subjects.name} as "subjectName",
+      ${programs.slug} as "courseSlug",
+      ${years.id} as "yearId", ${years.label} as "yearLabel", ${years.slug} as "yearSlug",
+      ${semesters.id} as "semesterId", ${semesters.label} as "semesterLabel", ${semesters.slug} as "semesterSlug",
+      ${subjects.id} as "subjectId", ${subjects.name} as "subjectName", ${subjects.slug} as "subjectSlug",
       count(${lessons.id})::int as "total",
       count(${lessons.id}) filter (where ${lessons.status} = 'not_started')::int as "notStarted",
       count(${lessons.id}) filter (where ${lessons.status} = 'in_progress')::int as "inProgress",
@@ -176,4 +183,13 @@ export async function getProgress(auth: AuthContext): Promise<SubjectProgress[]>
     group by ${programs.id}, ${years.id}, ${semesters.id}, ${subjects.id}
     order by ${programs.course}, ${programs.exam}, ${years.number}, ${semesters.number}, ${subjects.position}
   `);
+  return rows.map((row) => ({
+    ...row,
+    href: hierarchyHrefFromSlugs({
+      course: row.courseSlug,
+      year: row.yearSlug,
+      semester: row.semesterSlug,
+      subject: row.subjectSlug,
+    }),
+  }));
 }

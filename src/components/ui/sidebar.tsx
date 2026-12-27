@@ -39,6 +39,7 @@ function subscribeOpen(listener: () => void) {
 type SidebarContextProps = {
   state: "expanded" | "collapsed";
   open: boolean;
+  initializeOpen: () => void;
   setOpen: (open: boolean | ((value: boolean) => boolean)) => void;
   toggleSidebar: () => void;
 };
@@ -66,7 +67,7 @@ export function SidebarProvider({
 }: SidebarProviderProps) {
   const open = React.useSyncExternalStore(
     subscribeOpen,
-    () => readOpen(defaultOpen),
+    () => memoryOpen ?? defaultOpen,
     () => defaultOpen
   );
 
@@ -76,6 +77,15 @@ export function SidebarProvider({
     },
     [defaultOpen]
   );
+
+  const initializeOpen = React.useCallback(() => {
+    if (memoryOpen !== null) return;
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem(SIDEBAR_STORAGE_KEY);
+    } catch {}
+    if (saved !== null) writeOpen(saved === "true");
+  }, []);
 
   const toggleSidebar = React.useCallback(() => {
     setOpen((prev) => !prev);
@@ -105,6 +115,7 @@ export function SidebarProvider({
       value={{
         state,
         open,
+        initializeOpen,
         setOpen,
         toggleSidebar,
       }}

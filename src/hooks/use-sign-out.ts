@@ -1,7 +1,11 @@
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { signOut } from "@/lib/auth-client";
+import { clearCachedUser } from "@/hooks/use-app-user";
+import { clearUserOfflineCaches } from "@/lib/offline/cache-cleanup";
 
 export function useSignOut() {
+  const queryClient = useQueryClient();
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -17,6 +21,10 @@ export function useSignOut() {
       setIsSigningOut(false);
       return;
     }
+    // Drop cached pages/queries for this user but keep queued mutations for the next sign-in.
+    queryClient.clear();
+    await clearUserOfflineCaches();
+    clearCachedUser();
     // full reload so no cached user data survives in memory
     window.location.replace("/login");
   };

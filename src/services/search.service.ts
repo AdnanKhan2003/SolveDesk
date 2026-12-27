@@ -1,4 +1,5 @@
 import type { AuthContext } from "@/lib/auth-session";
+import { hierarchyHrefFromSlugs } from "@/lib/hierarchy-routes";
 import { searchRepository } from "@/repositories/search.repository";
 
 export interface SearchResult {
@@ -19,6 +20,7 @@ export interface RevisionQueueItem {
   courseId: string;
   courseTitle: string;
   exam: string;
+  href: string;
 }
 
 const SNIPPET_RADIUS = 50;
@@ -31,69 +33,120 @@ function snippet(body: string, q: string): string {
   return `${start > 0 ? "…" : ""}${text}${at + q.length + SNIPPET_RADIUS < body.length ? "…" : ""}`;
 }
 
-const scopeHref = (row: { lessonId: string | null; subjectId?: string | null; semesterId: string | null; yearId: string | null }) =>
-  row.lessonId
-    ? `/lessons/${row.lessonId}`
-    : row.subjectId
-      ? `/subjects/${row.subjectId}`
-      : row.semesterId
-        ? `/semesters/${row.semesterId}`
-        : `/years/${row.yearId}`;
-
 const scopeId = (row: { lessonId: string | null; subjectId?: string | null; semesterId: string | null; yearId: string | null }) =>
   row.lessonId ?? row.subjectId ?? row.semesterId ?? row.yearId ?? "";
 
 export async function search(q: string, auth: AuthContext): Promise<SearchResult[]> {
   const rows = await searchRepository.search(auth.userId, q);
   const scoped = [...rows.noteRows, ...rows.formulaRows];
-  const titles = await searchRepository.scopeTitles({
+  const destinations = await searchRepository.scopeDestinations({
     lessonIds: scoped.flatMap((r) => (r.lessonId ? [r.lessonId] : [])),
-    semesterIds: scoped.flatMap((r) => (r.semesterId ? [r.semesterId] : [])),
+    semesterIds: [
+      ...scoped.flatMap((r) => (r.semesterId ? [r.semesterId] : [])),
+      ...rows.resourceRows.flatMap((r) => (r.semesterId ? [r.semesterId] : [])),
+    ],
     yearIds: scoped.flatMap((r) => (r.yearId ? [r.yearId] : [])),
-    subjectIds: rows.noteRows.flatMap((r) => (r.subjectId ? [r.subjectId] : [])),
+    subjectIds: [
+      ...rows.noteRows.flatMap((r) => (r.subjectId ? [r.subjectId] : [])),
+      ...rows.resourceRows.flatMap((r) => (r.subjectId ? [r.subjectId] : [])),
+    ],
   });
 
+  const destinationFor = (id: string | null | undefined) => (id ? destinations.get(id) : undefined);
+  const hrefForScope = (row: { lessonId: string | null; subjectId?: string | null; semesterId: string | null; yearId: string | null }) =>
+    destinationFor(scopeId(row))?.href ?? "/courses";
+  const titleForScope = (row: { lessonId: string | null; subjectId?: string | null; semesterId: string | null; yearId: string | null }) =>
+    destinationFor(scopeId(row))?.title ?? "";
+
   return [
-    ...rows.courseRows.map((r) => ({ id: r.id, type: "course" as const, title: r.course, subtitle: r.exam, href: `/courses/${r.id}` })),
+    ...rows.courseRows.map((r) => ({
+      id: r.id,
+      type: "course" as const,
+      title: r.course,
+      subtitle: r.exam,
+      href: hierarchyHrefFromSlugs({ course: r.slug }),
+    })),
     ...rows.subjectRows.map((r) => ({
       id: r.id,
       type: "subject" as const,
       title: r.name,
       subtitle: [r.code, r.semester].filter(Boolean).join(" · "),
-      href: `/subjects/${r.id}`,
+      href: hierarchyHrefFromSlugs({
+        course: r.courseSlug,
+        year: r.yearSlug,
+        semester: r.semesterSlug,
+        subject: r.subjectSlug,
+      }),
     })),
-    ...rows.unitRows.map((r) => ({ id: r.id, type: "unit" as const, title: r.title, subtitle: r.subject, href: `/subjects/${r.subjectId}` })),
+    ...rows.unitRows.map((r) => ({
+      id: r.id,
+      type: "unit" as const,
+      title: r.title,
+      subtitle: r.subject,
+      href: hierarchyHrefFromSlugs({
+        course: r.courseSlug,
+        year: r.yearSlug,
+        semester: r.semesterSlug,
+        subject: r.subjectSlug,
+      }),
+    })),
     ...rows.lessonRows.map((r) => ({
       id: r.id,
       type: "lesson" as const,
       title: r.title,
       subtitle: [r.subject, r.unit].filter(Boolean).join(" · "),
-      href: `/lessons/${r.id}`,
+      href: hierarchyHrefFromSlugs({
+        course: r.courseSlug,
+        year: r.yearSlug,
+        semester: r.semesterSlug,
+        subject: r.subjectSlug,
+        unit: r.unitSlug,
+        lesson: r.lessonSlug,
+      }),
     })),
     ...rows.noteRows.map((r) => ({
       id: r.id,
       type: "note" as const,
-      title: `${r.kind === "syllabus" ? "Syllabus" : "Notes"} · ${titles.get(scopeId(r)) ?? ""}`,
+      title: `${r.kind === "syllabus" ? "Syllabus" : "Notes"} · ${titleForScope(r)}`,
       subtitle: snippet(r.body, q),
-      href: scopeHref(r),
+      href: hrefForScope(r),
     })),
     ...rows.formulaRows.map((r) => ({
       id: r.id,
       type: "formula" as const,
       title: r.title,
-      subtitle: titles.get(scopeId(r)) ?? "",
-      href: scopeHref(r),
+      subtitle: titleForScope(r),
+      href: hrefForScope(r),
     })),
     ...rows.resourceRows.map((r) => ({
       id: r.id,
       type: "resource" as const,
       title: r.title,
       subtitle: r.kind.toUpperCase(),
-      href: r.subjectId ? `/subjects/${r.subjectId}` : `/semesters/${r.semesterId}`,
+      href: destinationFor(r.subjectId ?? r.semesterId)?.href ?? "/courses",
     })),
   ];
 }
 
 export async function revisionQueue(auth: AuthContext): Promise<RevisionQueueItem[]> {
-  return (await searchRepository.revisionQueue(auth.userId)) as RevisionQueueItem[];
+  const rows = await searchRepository.revisionQueue(auth.userId);
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    status: row.status as RevisionQueueItem["status"],
+    updatedAt: row.updatedAt,
+    subjectId: row.subjectId,
+    subjectName: row.subjectName,
+    courseId: row.courseId,
+    courseTitle: row.courseTitle,
+    exam: row.exam,
+    href: hierarchyHrefFromSlugs({
+      course: row.courseSlug,
+      year: row.yearSlug,
+      semester: row.semesterSlug,
+      subject: row.subjectSlug,
+      unit: row.unitSlug,
+      lesson: row.lessonSlug,
+    }),
+  }));
 }

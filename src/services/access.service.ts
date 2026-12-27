@@ -8,6 +8,7 @@ import {
   subjectsRepo,
   unitsRepo,
   yearsRepo,
+  type DbExecutor,
 } from "@/repositories/hierarchy.repository";
 
 export type AccessMode = "read" | "write";
@@ -39,41 +40,42 @@ function assertAccess<T extends { userId: string }>(
   return row;
 }
 
-export const requireCourse = async (id: string, auth: AuthContext, mode: AccessMode) =>
-  assertAccess(await coursesRepo.findById(id), auth, mode, LABELS.course);
+export const requireCourse = async (id: string, auth: AuthContext, mode: AccessMode, executor?: DbExecutor) =>
+  assertAccess(await coursesRepo.findById(id, executor), auth, mode, LABELS.course);
 
-export const requireYear = async (id: string, auth: AuthContext, mode: AccessMode) =>
-  assertAccess(await yearsRepo.findById(id), auth, mode, LABELS.year);
+export const requireYear = async (id: string, auth: AuthContext, mode: AccessMode, executor?: DbExecutor) =>
+  assertAccess(await yearsRepo.findById(id, executor), auth, mode, LABELS.year);
 
-export const requireSemester = async (id: string, auth: AuthContext, mode: AccessMode) =>
-  assertAccess(await semestersRepo.findById(id), auth, mode, LABELS.semester);
+export const requireSemester = async (id: string, auth: AuthContext, mode: AccessMode, executor?: DbExecutor) =>
+  assertAccess(await semestersRepo.findById(id, executor), auth, mode, LABELS.semester);
 
-export const requireSubject = async (id: string, auth: AuthContext, mode: AccessMode) =>
-  assertAccess(await subjectsRepo.findById(id), auth, mode, LABELS.subject);
+export const requireSubject = async (id: string, auth: AuthContext, mode: AccessMode, executor?: DbExecutor) =>
+  assertAccess(await subjectsRepo.findById(id, executor), auth, mode, LABELS.subject);
 
-export const requireUnit = async (id: string, auth: AuthContext, mode: AccessMode) =>
-  assertAccess(await unitsRepo.findById(id), auth, mode, "Unit");
+export const requireUnit = async (id: string, auth: AuthContext, mode: AccessMode, executor?: DbExecutor) =>
+  assertAccess(await unitsRepo.findById(id, executor), auth, mode, "Unit");
 
-export const requireLesson = async (id: string, auth: AuthContext, mode: AccessMode) =>
-  assertAccess(await lessonsRepo.findById(id), auth, mode, LABELS.lesson);
+export const requireLesson = async (id: string, auth: AuthContext, mode: AccessMode, executor?: DbExecutor) =>
+  assertAccess(await lessonsRepo.findById(id, executor), auth, mode, LABELS.lesson);
 
 export async function requireNode(
   level: NodeLevel,
   id: string,
   auth: AuthContext,
-  mode: AccessMode
+  mode: AccessMode,
+  executor?: DbExecutor
 ): Promise<{ id: string; userId: string }> {
   switch (level) {
     case "course":
-      return requireCourse(id, auth, mode);
+      return requireCourse(id, auth, mode, executor);
     case "year":
-      return requireYear(id, auth, mode);
+      return requireYear(id, auth, mode, executor);
     case "semester":
-      return requireSemester(id, auth, mode);
+      return requireSemester(id, auth, mode, executor);
     case "subject":
-      return requireSubject(id, auth, mode);
+      return requireSubject(id, auth, mode, executor);
     case "lesson":
-      return requireLesson(id, auth, mode);
+      return requireLesson(id, auth, mode, executor);
   }
 }
 

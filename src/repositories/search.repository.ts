@@ -1,6 +1,7 @@
 import { and, desc, eq, ilike, inArray, or } from "drizzle-orm";
 import { db } from "@/db";
 import { formulas, lessons, notes, programs, resources, semesters, subjects, units, years } from "@/db/schema";
+import { hierarchyHrefFromSlugs } from "@/lib/hierarchy-routes";
 
 const PER_TYPE = 8;
 
@@ -12,26 +13,64 @@ export const searchRepository = {
     const p = containsPattern(q);
     const [courseRows, subjectRows, unitRows, lessonRows, noteRows, formulaRows, resourceRows] = await Promise.all([
       db
-        .select({ id: programs.id, course: programs.course, exam: programs.exam })
+        .select({ id: programs.id, course: programs.course, exam: programs.exam, slug: programs.slug })
         .from(programs)
         .where(and(eq(programs.userId, userId), or(ilike(programs.course, p), ilike(programs.exam, p))))
         .limit(PER_TYPE),
       db
-        .select({ id: subjects.id, name: subjects.name, code: subjects.code, semester: semesters.label })
+        .select({
+          id: subjects.id,
+          name: subjects.name,
+          code: subjects.code,
+          semester: semesters.label,
+          subjectSlug: subjects.slug,
+          semesterSlug: semesters.slug,
+          yearSlug: years.slug,
+          courseSlug: programs.slug,
+        })
         .from(subjects)
         .innerJoin(semesters, eq(semesters.id, subjects.semesterId))
+        .innerJoin(years, eq(years.id, semesters.yearId))
+        .innerJoin(programs, eq(programs.id, years.programId))
         .where(and(eq(subjects.userId, userId), or(ilike(subjects.name, p), ilike(subjects.code, p))))
         .limit(PER_TYPE),
       db
-        .select({ id: units.id, title: units.title, subjectId: units.subjectId, subject: subjects.name })
+        .select({
+          id: units.id,
+          title: units.title,
+          subjectId: units.subjectId,
+          subject: subjects.name,
+          subjectSlug: subjects.slug,
+          semesterSlug: semesters.slug,
+          yearSlug: years.slug,
+          courseSlug: programs.slug,
+        })
         .from(units)
         .innerJoin(subjects, eq(subjects.id, units.subjectId))
+        .innerJoin(semesters, eq(semesters.id, subjects.semesterId))
+        .innerJoin(years, eq(years.id, semesters.yearId))
+        .innerJoin(programs, eq(programs.id, years.programId))
         .where(and(eq(units.userId, userId), ilike(units.title, p)))
         .limit(PER_TYPE),
       db
-        .select({ id: lessons.id, title: lessons.title, status: lessons.status, subject: subjects.name, unit: units.title })
+        .select({
+          id: lessons.id,
+          title: lessons.title,
+          status: lessons.status,
+          subject: subjects.name,
+          unit: units.title,
+          lessonSlug: lessons.slug,
+          unitSlug: units.slug,
+          subjectSlug: subjects.slug,
+          semesterSlug: semesters.slug,
+          yearSlug: years.slug,
+          courseSlug: programs.slug,
+        })
         .from(lessons)
         .innerJoin(subjects, eq(subjects.id, lessons.subjectId))
+        .innerJoin(semesters, eq(semesters.id, subjects.semesterId))
+        .innerJoin(years, eq(years.id, semesters.yearId))
+        .innerJoin(programs, eq(programs.id, years.programId))
         .leftJoin(units, eq(units.id, lessons.unitId))
         .where(and(eq(lessons.userId, userId), ilike(lessons.title, p)))
         .limit(PER_TYPE),
@@ -77,15 +116,121 @@ export const searchRepository = {
     return { courseRows, subjectRows, unitRows, lessonRows, noteRows, formulaRows, resourceRows };
   },
 
-  // titles for the scopes notes and formulas hang off, so results can say where they are
-  async scopeTitles(ids: { lessonIds: string[]; semesterIds: string[]; yearIds: string[]; subjectIds: string[] }) {
-    const [l, sem, y, sub] = await Promise.all([
-      ids.lessonIds.length ? db.select({ id: lessons.id, title: lessons.title }).from(lessons).where(inArray(lessons.id, ids.lessonIds)) : [],
-      ids.semesterIds.length ? db.select({ id: semesters.id, title: semesters.label }).from(semesters).where(inArray(semesters.id, ids.semesterIds)) : [],
-      ids.yearIds.length ? db.select({ id: years.id, title: years.label }).from(years).where(inArray(years.id, ids.yearIds)) : [],
-      ids.subjectIds.length ? db.select({ id: subjects.id, title: subjects.name }).from(subjects).where(inArray(subjects.id, ids.subjectIds)) : [],
+  // canonical titles and hrefs for the scopes notes, formulas and resources hang off
+  async scopeDestinations(ids: { lessonIds: string[]; semesterIds: string[]; yearIds: string[]; subjectIds: string[] }) {
+    const unique = (values: string[]) => [...new Set(values)];
+    const lessonIds = unique(ids.lessonIds);
+    const semesterIds = unique(ids.semesterIds);
+    const yearIds = unique(ids.yearIds);
+    const subjectIds = unique(ids.subjectIds);
+
+    const [lessonRows, semesterRows, yearRows, subjectRows] = await Promise.all([
+      lessonIds.length
+        ? db
+            .select({
+              id: lessons.id,
+              title: lessons.title,
+              lessonSlug: lessons.slug,
+              unitSlug: units.slug,
+              subjectSlug: subjects.slug,
+              semesterSlug: semesters.slug,
+              yearSlug: years.slug,
+              courseSlug: programs.slug,
+            })
+            .from(lessons)
+            .innerJoin(subjects, eq(subjects.id, lessons.subjectId))
+            .innerJoin(semesters, eq(semesters.id, subjects.semesterId))
+            .innerJoin(years, eq(years.id, semesters.yearId))
+            .innerJoin(programs, eq(programs.id, years.programId))
+            .leftJoin(units, eq(units.id, lessons.unitId))
+            .where(inArray(lessons.id, lessonIds))
+        : [],
+      semesterIds.length
+        ? db
+            .select({
+              id: semesters.id,
+              title: semesters.label,
+              semesterSlug: semesters.slug,
+              yearSlug: years.slug,
+              courseSlug: programs.slug,
+            })
+            .from(semesters)
+            .innerJoin(years, eq(years.id, semesters.yearId))
+            .innerJoin(programs, eq(programs.id, years.programId))
+            .where(inArray(semesters.id, semesterIds))
+        : [],
+      yearIds.length
+        ? db
+            .select({
+              id: years.id,
+              title: years.label,
+              yearSlug: years.slug,
+              courseSlug: programs.slug,
+            })
+            .from(years)
+            .innerJoin(programs, eq(programs.id, years.programId))
+            .where(inArray(years.id, yearIds))
+        : [],
+      subjectIds.length
+        ? db
+            .select({
+              id: subjects.id,
+              title: subjects.name,
+              subjectSlug: subjects.slug,
+              semesterSlug: semesters.slug,
+              yearSlug: years.slug,
+              courseSlug: programs.slug,
+            })
+            .from(subjects)
+            .innerJoin(semesters, eq(semesters.id, subjects.semesterId))
+            .innerJoin(years, eq(years.id, semesters.yearId))
+            .innerJoin(programs, eq(programs.id, years.programId))
+            .where(inArray(subjects.id, subjectIds))
+        : [],
     ]);
-    return new Map([...l, ...sem, ...y, ...sub].map((r) => [r.id, r.title]));
+
+    const destinations = new Map<string, { title: string; href: string }>();
+    for (const row of lessonRows) {
+      destinations.set(row.id, {
+        title: row.title,
+        href: hierarchyHrefFromSlugs({
+          course: row.courseSlug,
+          year: row.yearSlug,
+          semester: row.semesterSlug,
+          subject: row.subjectSlug,
+          unit: row.unitSlug,
+          lesson: row.lessonSlug,
+        }),
+      });
+    }
+    for (const row of subjectRows) {
+      destinations.set(row.id, {
+        title: row.title,
+        href: hierarchyHrefFromSlugs({
+          course: row.courseSlug,
+          year: row.yearSlug,
+          semester: row.semesterSlug,
+          subject: row.subjectSlug,
+        }),
+      });
+    }
+    for (const row of semesterRows) {
+      destinations.set(row.id, {
+        title: row.title,
+        href: hierarchyHrefFromSlugs({
+          course: row.courseSlug,
+          year: row.yearSlug,
+          semester: row.semesterSlug,
+        }),
+      });
+    }
+    for (const row of yearRows) {
+      destinations.set(row.id, {
+        title: row.title,
+        href: hierarchyHrefFromSlugs({ course: row.courseSlug, year: row.yearSlug }),
+      });
+    }
+    return destinations;
   },
 
   async revisionQueue(userId: string) {
@@ -100,12 +245,19 @@ export const searchRepository = {
         courseId: programs.id,
         courseTitle: programs.course,
         exam: programs.exam,
+        lessonSlug: lessons.slug,
+        unitSlug: units.slug,
+        subjectSlug: subjects.slug,
+        semesterSlug: semesters.slug,
+        yearSlug: years.slug,
+        courseSlug: programs.slug,
       })
       .from(lessons)
       .innerJoin(subjects, eq(subjects.id, lessons.subjectId))
       .innerJoin(semesters, eq(semesters.id, subjects.semesterId))
       .innerJoin(years, eq(years.id, semesters.yearId))
       .innerJoin(programs, eq(programs.id, years.programId))
+      .leftJoin(units, eq(units.id, lessons.unitId))
       .where(and(eq(lessons.userId, userId), inArray(lessons.status, ["revise", "in_progress"])))
       .orderBy(desc(lessons.updatedAt))
       .limit(100);

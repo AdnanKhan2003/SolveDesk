@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSaveNote } from "@/hooks/use-hierarchy";
+import { usePendingMutations } from "@/hooks/use-pending-mutations";
 import type { NoteDoc } from "@/lib/api-types";
+import { findPendingNote } from "@/lib/offline/queue";
 
 const AUTOSAVE_MS = 1500;
 
@@ -18,6 +20,8 @@ export function useNoteAutosave(
   const [saved, setSaved] = useState(initial);
   const [failedValue, setFailedValue] = useState<string | null>(null);
   const { mutateAsync: saveNote, isPending: saving, error: saveError } = useSaveNote();
+  const pendingMutations = usePendingMutations();
+  const queued = findPendingNote(scope, scopeId, kind, pendingMutations) !== undefined;
   const dirty = value !== saved;
 
   const saveNow = useCallback(
@@ -26,7 +30,7 @@ export function useNoteAutosave(
       const done = previous
         .then(() => saveNote({ scope, scopeId, kind, bodyMarkdown: body }))
         .then(
-          (doc) => {
+          ({ doc }) => {
             if (unsaved.get(key) === entry) unsaved.delete(key);
             setSaved(doc.bodyMarkdown);
             setFailedValue(null);
@@ -65,5 +69,14 @@ export function useNoteAutosave(
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  return { value, setValue, dirty, saving, failed: failedValue !== null && value === failedValue, saveError, saveNow };
+  return {
+    value,
+    setValue,
+    dirty,
+    saving,
+    failed: failedValue !== null && value === failedValue,
+    saveError,
+    saveNow,
+    queued,
+  };
 }

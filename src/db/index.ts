@@ -12,7 +12,7 @@ const client =
   globalForDb.pgClient ??
   postgres(connectionString, {
     max: process.env.NODE_ENV === "production" ? 10 : 5,
-    idle_timeout: 20,
+    idle_timeout: 120,
     connect_timeout: 10,
     // Supabase's 6543 pooler hangs on prepared statements and pipelined queries.
     prepare: false,

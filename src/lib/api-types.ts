@@ -16,6 +16,7 @@ export interface Course {
   userId: string;
   course: string;
   exam: string;
+  slug: string;
   createdAt: string;
 }
 
@@ -25,6 +26,7 @@ export interface Year {
   programId: string;
   number: number;
   label: string;
+  slug: string;
 }
 
 export interface Semester {
@@ -33,6 +35,7 @@ export interface Semester {
   yearId: string;
   number: number;
   label: string;
+  slug: string;
 }
 
 export interface Subject {
@@ -40,6 +43,7 @@ export interface Subject {
   userId: string;
   semesterId: string;
   name: string;
+  slug: string;
   code: string | null;
   position: number;
 }
@@ -49,6 +53,7 @@ export interface Unit {
   userId: string;
   subjectId: string;
   title: string;
+  slug: string;
   position: number;
 }
 
@@ -58,6 +63,7 @@ export interface Lesson {
   subjectId: string;
   unitId: string | null;
   title: string;
+  slug: string;
   position: number;
   status: LessonStatus;
 }
@@ -127,18 +133,24 @@ export interface PathSegment {
   level: NodeLevel | "unit";
   id: string;
   label: string;
+  slug: string;
 }
 
 export interface SubjectProgress {
   courseId: string;
   course: string;
   exam: string;
+  courseSlug: string;
   yearId: string;
   yearLabel: string;
+  yearSlug: string;
   semesterId: string;
   semesterLabel: string;
+  semesterSlug: string;
   subjectId: string;
   subjectName: string;
+  subjectSlug: string;
+  href: string;
   total: number;
   notStarted: number;
   inProgress: number;
@@ -160,11 +172,4 @@ export const RESOURCE_KIND_LABELS: Record<ResourceKind, string> = {
   other: "Other",
 };
 
-export const levelHref = (level: NodeLevel, id: string) =>
-  ({
-    course: `/courses/${id}`,
-    year: `/years/${id}`,
-    semester: `/semesters/${id}`,
-    subject: `/subjects/${id}`,
-    lesson: `/lessons/${id}`,
-  })[level];
+
